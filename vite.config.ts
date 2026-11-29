@@ -3,6 +3,16 @@
 
 import effect from "@enfect/oxlint";
 import { defineConfig } from "vite-plus";
+import eslintPluginSvelte from "eslint-plugin-svelte";
+
+// eslint-plugin-svelte's `recommended` rules. oxlint lints only the `<script>`
+// blocks, so its template rules never fire.
+const svelteRecommended = Object.assign(
+  {},
+  ...eslintPluginSvelte.configs.recommended.flatMap((c) =>
+    c.name === "svelte:recommended:rules" ? [c.rules] : [],
+  ),
+);
 
 export default defineConfig({
   // oxfmt cannot format `.svelte`, so Svelte files go through lint alone.
@@ -112,24 +122,7 @@ export default defineConfig({
       // hook is named `useEffect`. Apps that call the hook need the same line.
       "effect/avoid-react-hooks": "off",
       "vite-plus/prefer-vite-plus-imports": "error",
-      // A new `$effect` or `$bindable` is a decision, not a default: each
-      // hook's runtime edge carries a disable comment with its reason.
-      "eslint/no-restricted-globals": [
-        "error",
-        {
-          name: "$effect",
-          message:
-            "Derive values with `$derived`, react to input in its event handler, and touch the DOM from an attachment or `onMount`. Where an effect really is the tool (a hook's runtime edge), disable this with the reason.",
-        },
-        {
-          name: "$bindable",
-          message:
-            "Take the value as a prop and report changes through a callback prop (`onchange`), or let the caller pass a function binding. Where two-way binding is the API, disable this with the reason.",
-        },
-      ],
-      // eslint-plugin-svelte's script-level rules; its template rules need
-      // svelte-eslint-parser, which oxlint doesn't run.
-      "svelte/prefer-writable-derived": "error",
+      ...svelteRecommended,
       // The suites assert through their own helpers (`expectFailsWith`,
       // `expectFailure`, ...) as well as `expect` / `assert`.
       "vitest/expect-expect": [
@@ -145,12 +138,6 @@ export default defineConfig({
       ],
     },
     overrides: [
-      // The suites mount hooks under `$effect.root` owners and play the
-      // consumer's own `$effect`, which is what they test.
-      {
-        files: ["packages/*/tests/**"],
-        rules: { "eslint/no-restricted-globals": "off" },
-      },
       // The fallback signatures of the `Forms` type-level tests: each exists
       // to accept what the real signature rejects — explicit type arguments
       // (`deserialize<string, undefined>()`), or a handlers object of any type,

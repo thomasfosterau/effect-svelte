@@ -82,7 +82,6 @@ export function useWritableRef<A, R = never>(
   // Keep `value` in sync with updates made anywhere else in the app. The
   // `changes` stream re-emits the current value on subscribe, so no update is
   // missed between the synchronous initial read and the subscription starting.
-  // oxlint-disable-next-line eslint/no-restricted-globals -- the hook's runtime edge: it runs the Effect and tracks its inputs.
   $effect(() => {
     const fiber = runFork(runtime)(
       Stream.runForEach(SubscriptionRef.changes(ref), (next) =>

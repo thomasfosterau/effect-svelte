@@ -27,7 +27,7 @@ Fallow is a guide, not dogma: use it to polish your work. Before deleting "unuse
 ## Coding guidelines
 
 - **Effect.** Use Effect (v4) idioms throughout, and strongly prefer Effect's own modules (`Option`, `Array`, `Match`, `Schema`, `effect/http`, `effect/reactivity`, …) over hand-rolled equivalents; convert existing code where practical. Exceptions: Svelte component code, non-Effect APIs adapted at the edge (Svelte and SvelteKit callbacks), and hot paths where measured performance needs plain code. Read the installed `node_modules/effect` (its `AGENTS.md`, `ai-docs/`, typings) rather than guessing an API.
-- **Runes.** The hooks are the `$effect` layer, so consumers don't need one: each hook's `$effect` carries a disable comment for the lint's `$effect` / `$bindable` restriction, and a new one needs its own reason. eslint-plugin-svelte's script-level rules run as an oxlint JS plugin.
+- **Runes.** The hooks are the `$effect` layer, so consumers don't need one. The lint runs eslint-plugin-svelte's `recommended` preset as an oxlint JS plugin, which checks only the `<script>` blocks.
 - Import Effect modules by path as namespaces (`import * as Effect from "effect/Effect"`; `Arr`, `P`, `R`, `Str`, `Eq`, `Bool` for the helper modules). Relative imports use `.js`.
 - Exports follow Effect's layout: `index.ts` re-exports PascalCase module namespaces (`export * as Runtime from "./Runtime.js"`), and each module is also importable from a PascalCase subpath (`"./Runtime"`).
 - Absence is `Option`. `exactOptionalPropertyTypes` is on: options-bag members are `readonly x?: T`, optional parameters `x?: T`.

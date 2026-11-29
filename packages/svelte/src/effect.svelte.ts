@@ -131,7 +131,6 @@ export function useEffect<A, E, R>(
   };
 
   // Set up effect lifecycle
-  // oxlint-disable-next-line eslint/no-restricted-globals -- `useEffect` is this hook: it runs the Effect and tracks its inputs.
   $effect(() => {
     if (immediate) {
       // Untracked, like a `run()` from an event handler: nothing read while

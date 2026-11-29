@@ -85,7 +85,6 @@ export function useMutation<A, E, I, R, C = unknown>(
   const core = MutationCore.makeMutation(runtime, state, fn, options);
 
   // Interrupt any in-flight mutation when the component unmounts.
-  // oxlint-disable-next-line eslint/no-restricted-globals -- interrupts an in-flight mutation when the component is destroyed.
   $effect(() => () => core.interrupt());
 
   return {

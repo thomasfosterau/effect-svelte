@@ -101,6 +101,7 @@ const fromNavigation = <A>(
  * rendering. For an external URL, set `window.location` instead.
  */
 export const goto = (...args: Parameters<typeof kitGoto>): Effect.Effect<void, NavigationError> =>
+  // oxlint-disable-next-line svelte/no-navigation-without-resolve -- a pass-through: the caller resolves its own URL.
   fromNavigation("goto", () => kitGoto(...args));
 
 /**
