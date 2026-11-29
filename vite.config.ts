@@ -3,6 +3,16 @@
 
 import effect from "@enfect/oxlint";
 import { defineConfig } from "vite-plus";
+import eslintPluginSvelte from "eslint-plugin-svelte";
+
+// eslint-plugin-svelte's `recommended` rules. oxlint lints only the `<script>`
+// blocks, so its template rules never fire.
+const svelteRecommended = Object.assign(
+  {},
+  ...eslintPluginSvelte.configs.recommended.flatMap((c) =>
+    c.name === "svelte:recommended:rules" ? [c.rules] : [],
+  ),
+);
 
 export default defineConfig({
   // oxfmt cannot format `.svelte`, so Svelte files go through lint alone.
@@ -112,6 +122,7 @@ export default defineConfig({
       // hook is named `useEffect`. Apps that call the hook need the same line.
       "effect/avoid-react-hooks": "off",
       "vite-plus/prefer-vite-plus-imports": "error",
+      ...svelteRecommended,
       // The suites assert through their own helpers (`expectFailsWith`,
       // `expectFailure`, ...) as well as `expect` / `assert`.
       "vitest/expect-expect": [
@@ -281,6 +292,10 @@ export default defineConfig({
       {
         name: "vite-plus",
         specifier: "vite-plus/oxlint-plugin",
+      },
+      {
+        name: "svelte",
+        specifier: "eslint-plugin-svelte",
       },
     ],
   },
