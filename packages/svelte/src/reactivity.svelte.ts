@@ -89,6 +89,7 @@ export function useReactiveQuery<A, E, R>(
   const state = ResultState.makeResult<A, E>();
   let fiber: Option.Option<Fiber.Fiber<void>> = Option.none();
 
+  // oxlint-disable-next-line eslint/no-restricted-globals -- the hook's runtime edge: it runs the Effect and tracks its inputs.
   $effect(() => {
     // Get the current keys and effect: the reads these thunks make are the
     // only tracked dependencies.
@@ -303,6 +304,7 @@ export function useReactiveMutation<A, E, R>(
       trackFiber(runtime)(slot, runningFiber, (exit) => state.settle(exit));
     });
 
+  // oxlint-disable-next-line eslint/no-restricted-globals -- the hook's runtime edge: it runs the Effect and tracks its inputs.
   $effect(() => {
     // Cleanup: interrupt any running fiber on unmount
     return () => {

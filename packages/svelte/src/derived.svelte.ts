@@ -92,6 +92,7 @@ export function useDerived<A, E, R>(
   const state = ResultState.makeResult<A, E>();
   const slot = emptyFiberSlot<A, E>();
 
+  // oxlint-disable-next-line eslint/no-restricted-globals -- the hook's runtime edge: it runs the Effect and tracks its inputs.
   $effect(() => {
     // Interrupt previous fiber if it exists (this also cancels a pending
     // debounce sleep, which is what makes debouncing work).

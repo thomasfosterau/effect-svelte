@@ -127,6 +127,7 @@ export function useLiveStream<A, E, R>(
   const state = makeLiveResult<A, E>(seed);
   const core = LiveStreamCore.makeLiveStream(runtime, state);
 
+  // oxlint-disable-next-line eslint/no-restricted-globals -- the hook's runtime edge: it runs the stream and tracks its inputs.
   $effect(() => {
     // Calling the thunk inside `$effect` tracks the reactive inputs it reads;
     // when they change, the effect re-runs — tearing down the old subscription

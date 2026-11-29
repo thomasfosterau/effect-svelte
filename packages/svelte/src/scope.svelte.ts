@@ -42,6 +42,7 @@ export interface ScopeRef {
 export function useScope(): ScopeRef {
   let scope = $state.raw<Option.Option<Scope.Closeable>>(Option.none());
 
+  // oxlint-disable-next-line eslint/no-restricted-globals -- the component scope opens and closes with the component's effect lifetime.
   $effect(() => {
     // Create the scope when component mounts
     const made = Scope.makeUnsafe();
@@ -77,6 +78,7 @@ export function useScope(): ScopeRef {
  * ```
  */
 export function useScopeCallback(callback: (scope: Scope.Closeable) => void | (() => void)): void {
+  // oxlint-disable-next-line eslint/no-restricted-globals -- the component scope opens and closes with the component's effect lifetime.
   $effect(() => {
     // Create the scope when component mounts
     const scope = Scope.makeUnsafe();

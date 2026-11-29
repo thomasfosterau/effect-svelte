@@ -21,7 +21,9 @@ import { untrack } from "svelte";
  * called there.
  */
 export function watch<A>(read: () => A, onValue: (value: A) => void): () => void {
+  // oxlint-disable-next-line eslint/no-restricted-globals -- a component-free watcher over SvelteKit's `page` state, disposed by its caller.
   return $effect.root(() => {
+    // oxlint-disable-next-line eslint/no-restricted-globals -- see above.
     $effect(() => {
       const value = read();
       // Only `read` should be tracked; delivering the value must not subscribe

@@ -22,6 +22,7 @@
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",
+    "eslint-plugin-svelte": "catalog:",
     "fallow": "catalog:",
     "happy-dom": "catalog:",
     "svelte": "catalog:",
