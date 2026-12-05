@@ -17,7 +17,7 @@ The hooks, runtimes and interop helpers of `@thomasfosterau/effect-svelte`. Inst
 
 ## Exports
 
-The package has one entry point.
+The main entry point is `@thomasfosterau/effect-svelte`; `@thomasfosterau/effect-svelte/ui` mounts `effect/ui` trees (see [Effect UI in Svelte and SvelteKit](effect-ui.md)).
 
 | Export                                                                                                                                    | Purpose                                                                                                  |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |

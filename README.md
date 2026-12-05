@@ -46,7 +46,7 @@ export const load = serverLoad((event) => Effect.succeed({ id: event.params.id }
 
 ## More
 
-- Reference and recipes: [`docs/`](docs/) (start with [effect-svelte](docs/effect-svelte.md), [SvelteKit server](docs/sveltekit-server.md) and the [cookbook](docs/cookbook.md)).
+- Reference and recipes: [`docs/`](docs/) (start with [effect-svelte](docs/effect-svelte.md), [SvelteKit server](docs/sveltekit-server.md) and the [cookbook](docs/cookbook.md); [Effect UI](docs/effect-ui.md) mounts `effect/ui` apps in Svelte).
 - [Contributing](docs/CONTRIBUTING.md) · [Publishing](docs/PUBLISHING.md) · [Security](docs/SECURITY.md)
 
 MIT © Thomas Foster

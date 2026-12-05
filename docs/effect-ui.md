@@ -1,0 +1,98 @@
+# Effect UI in Svelte and SvelteKit
+
+[`effect/ui`](https://github.com/Effect-TS/effect/tree/main/packages/effect/ai-docs/src/90_ui) is Effect's frontend framework: a component is Schemas for its props, Model and messages, a pure `update` and `view`, and Commands that run as Effects. Two entries put an `effect/ui` tree inside a Svelte page:
+
+| Entry                                 | Export               | Use it to                                                                    |
+| ------------------------------------- | -------------------- | ---------------------------------------------------------------------------- |
+| `@thomasfosterau/effect-svelte/ui`    | `useEffectUi`        | Mount a tree into an element in the browser (any Svelte app)                 |
+| `@thomasfosterau/effect-svelte/ui`    | `useEffectUiHydrate` | Show a tree the server rendered, then hydrate it in the browser              |
+| `@thomasfosterau/effect-sveltekit/ui` | `renderUi`           | Render a tree to HTML in a SvelteKit server `load`, for `useEffectUiHydrate` |
+
+Both entries need `effect` 4.2 or later, where `effect/ui` was added. They are separate entries so the rest of each package keeps working with any `effect` 4. `effect/ui` also needs `strict` and `exactOptionalPropertyTypes` in `tsconfig.json`.
+
+- [Mounting a tree](#mounting-a-tree)
+- [Server rendering in SvelteKit](#server-rendering-in-sveltekit)
+- [Lifecycle](#lifecycle)
+- [Services and Layers](#services-and-layers)
+- [The document head](#the-document-head)
+
+## Mounting a tree
+
+```svelte
+<script lang="ts">
+  import { provideRuntime } from "@thomasfosterau/effect-svelte";
+  import { useEffectUi } from "@thomasfosterau/effect-svelte/ui";
+  import { Counter, CounterMessage } from "$lib/Counter.js";
+
+  provideRuntime();
+  let { start } = $props();
+
+  const counter = useEffectUi(Counter, () => ({ start }), {
+    onEmit: (event) => console.log(event),
+  });
+</script>
+
+<div {@attach counter.attach}></div>
+<button onclick={() => counter.send(CounterMessage.Reset())}>Reset from Svelte</button>
+```
+
+`attach` is a Svelte [attachment](https://svelte.dev/docs/svelte/@attach): put it on an empty element, which the tree then owns. `current` is an `AsyncResult` of the mounted `Renderer.Root` (its `model()`, `send`, `setProps`), and `send` messages the root once it is live. The other options are `effect/ui`'s `BrowserHost.MountOptions`: `onEmit`, `fallback`, `query`, `key` and `head`.
+
+Mounting is client-only, as attachments are: during SSR the element renders empty and the tree appears once the page hydrates. For HTML on the first paint, render on the server.
+
+## Server rendering in SvelteKit
+
+A SvelteKit page can render the tree on the server, ship its HTML and state in the load data, and hydrate it in the browser, so the tree is visible before any JavaScript runs and keeps its server Model and query results.
+
+```ts
+// src/routes/notes/[id]/+page.server.ts
+import { serverLoad } from "@thomasfosterau/effect-sveltekit/server";
+import { renderUi } from "@thomasfosterau/effect-sveltekit/ui";
+import { Effect } from "effect";
+import { NoteView } from "$lib/NoteView.js";
+
+export const load = serverLoad((event) =>
+  Effect.map(renderUi(NoteView, { id: event.params.id }), (ui) => ({ ui, id: event.params.id })),
+);
+```
+
+```svelte
+<!-- src/routes/notes/[id]/+page.svelte -->
+<script lang="ts">
+  import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte/ui";
+  import { NoteView } from "$lib/NoteView.js";
+
+  let { data } = $props();
+  const note = useEffectUiHydrate(NoteView, () => data.ui, () => ({ id: data.id }));
+</script>
+
+{@render note.view()}
+```
+
+`renderUi` runs `HtmlServer.renderToHtml` and keeps the parts that are plain data (`html`, `state`, `head`), so SvelteKit can serialise them. It never fails: a child that fails on the server renders its `fallback`, is logged as a warning, and is rebuilt in the browser. Its options are `renderToHtml`'s: `budget` (500 ms by default) bounds how long the render waits on Layers and fetches, and `includeProps` ships the props for `HtmlHydrate.decodeProps`.
+
+`{@render note.view()}` writes the HTML into a `<div data-effect-ui>` in the server render, and in the browser `effect/ui` adopts those nodes instead of building them. Pass the props the server rendered with. On a client-side navigation the new load data arrives, the old tree is closed and the new HTML is hydrated in its place.
+
+Keep `renderUi` in a server `load` (`+page.server.ts`): the state it returns is public, so render only what the page may show.
+
+## Lifecycle
+
+- **Mount.** The tree mounts when the element is attached (or the snippet rendered), in a fiber on the Svelte runtime, with a `Scope` of its own.
+- **Props.** The props getter is tracked: when its reactive inputs change, the new props reach the live root through `setProps`, as a parent's would. The Model survives; nothing remounts. A change made while the tree is still mounting is delivered once it is live.
+- **Unmount.** When the element is detached or the component destroyed, the fiber is interrupted, which closes the scope and with it the tree's Commands, Subscriptions, mounts and `Component.provide`d Layers. `current` returns to `Initial`.
+
+## Services and Layers
+
+The tree runs on the ambient runtime from `provideRuntime` (or the `runtime` option), which must provide what the tree requires, less the `Html.Host` the browser host provides itself. Follow `effect/ui`'s split: a component provides its own domain Layers with `Component.provide`, and the Svelte runtime provides platform services such as `FetchHttpClient.layer`:
+
+```ts
+const runtime = SvelteRuntime.extend(FetchHttpClient.layer);
+```
+
+On the server, `renderUi` requires the same services from the load: `serverLoad` gives SvelteKit's, and an app runtime made with `makeServerRuntime` gives the app's.
+
+## The document head
+
+The Svelte page owns `<head>`, so both hooks mount with `head: false`: the tree computes its head but never writes `document.title` or head tags. Pass `head: true` to let a tree own it. On the server, `renderUi` returns the tree's head tags as `head`; put them in `<svelte:head>{@html data.ui.head}</svelte:head>` when the tree should set the title.
+
+Routing stays with SvelteKit: a tree mounted in a page doesn't need `effect/ui`'s `Router`.

@@ -4,15 +4,16 @@ SvelteKit integration for Effect v4: load / action / endpoint wrappers, remote f
 
 ## Entries and where code may go
 
-| Entry                                               | Source                           | Runs on                                                            | May import                                                              |
-| --------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `.`                                                 | `src/index.ts`                   | server **and** client                                              | universal modules only; `$app/*` as types only; no `$env/*`, no `node:` |
-| `./server`                                          | `src/server.ts`, `src/server/**` | server                                                             | `$app/server`; universal modules                                        |
-| `./client`                                          | `src/client.ts`, `src/client/**` | client                                                             | `$app/navigation`, `$app/state`, `$app/forms`; universal modules        |
-| `./vite`                                            | `src/vite.ts`                    | Vite (Node, build time)                                            | `node:`                                                                 |
-| `./testing`                                         | `src/testing.ts`                 | tests (Node)                                                       | universal and server modules                                            |
-| `./adapter`, `./adapter/handler`, `./adapter/serve` | `src/adapter/**`                 | Node (build hook + production server)                              | `node:`                                                                 |
-| `./internal/auto`                                   | `src/internal/auto.ts`           | whatever the `effectKit()` plugin's generated code imports it into | universal modules                                                       |
+| Entry                                               | Source                           | Runs on                                                            | May import                                                                         |
+| --------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `.`                                                 | `src/index.ts`                   | server **and** client                                              | universal modules only; `$app/*` as types only; no `$env/*`, no `node:`            |
+| `./server`                                          | `src/server.ts`, `src/server/**` | server                                                             | `$app/server`; universal modules                                                   |
+| `./client`                                          | `src/client.ts`, `src/client/**` | client                                                             | `$app/navigation`, `$app/state`, `$app/forms`; universal modules                   |
+| `./ui`                                              | `src/ui.ts`                      | server (universal code)                                            | universal modules; `effect/ui` (kept off every other entry: it needs `effect` 4.2) |
+| `./vite`                                            | `src/vite.ts`                    | Vite (Node, build time)                                            | `node:`                                                                            |
+| `./testing`                                         | `src/testing.ts`                 | tests (Node)                                                       | universal and server modules                                                       |
+| `./adapter`, `./adapter/handler`, `./adapter/serve` | `src/adapter/**`                 | Node (build hook + production server)                              | `node:`                                                                            |
+| `./internal/auto`                                   | `src/internal/auto.ts`           | whatever the `effectKit()` plugin's generated code imports it into | universal modules                                                                  |
 
 The fallow zones in `.fallowrc.json` enforce the "may import" column between this package's files (a new file outside the listed server / client / adapter / build zones is universal); `no-restricted-imports` overrides in the root `vite.config.ts` enforce the external specifiers. A new entry adds a row here, an entry in `pack.entry` (`vite.config.ts`), `exports` (`package.json`), `.fallowrc.json` (`entry` and a zone) and the package `README.md`.
 
