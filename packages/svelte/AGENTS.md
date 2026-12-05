@@ -1,6 +1,6 @@
 # packages/svelte — `@thomasfosterau/effect-svelte`
 
-Effect integration for Svelte 5 runes: an ambient runtime (`provideRuntime` / `getRuntime`), rune hooks that run Effects for a component (`useEffect`, `useDerived`, `useQuery`, `useMutation`, `useLiveStream`, …), bridges to `effect/reactivity` atoms and `Reactivity`, and `Store` / `emitter` adapters. One entry: `.` (`src/index.ts`).
+Effect integration for Svelte 5 runes: an ambient runtime (`provideRuntime` / `getRuntime`), rune hooks that run Effects for a component (`useEffect`, `useDerived`, `useQuery`, `useMutation`, `useLiveStream`, …), bridges to `effect/reactivity` atoms and `Reactivity`, and `Store` / `emitter` adapters, and the `effect/ui` mounts (`effectUi`, `useEffectUi`, `useEffectUiHydrate`). One entry: `.` (`src/index.ts`).
 
 ## Boundary
 

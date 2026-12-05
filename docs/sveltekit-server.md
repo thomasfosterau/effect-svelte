@@ -11,6 +11,8 @@ How to return Effects from a route's `load`, `actions` and `+server.ts` handlers
 - [`$env` as an Effect `Config` source](#env-as-an-effect-config-source)
 - [Other server exports](#other-server-exports)
 
+To render an `effect/ui` component tree in a `load` and hydrate it in the page, see [Effect UI in Svelte and SvelteKit](effect-ui.md).
+
 ## The wrappers
 
 Wrap a route's `load` so it returns an Effect:

@@ -207,6 +207,12 @@ export * as Hooks from "./server/Hooks.js";
 export * as Endpoint from "./server/Endpoint.js";
 
 /**
+ * Render an `effect/ui` component tree in a server `load`, for
+ * `useEffectUiHydrate` from `@thomasfosterau/effect-svelte` to hydrate.
+ */
+export { renderUi, type RenderedUi, type RenderUiOptions } from "./server/ui.js";
+
+/**
  * App-wide runtime: define your application's Effect services once and share
  * them across every request.
  */

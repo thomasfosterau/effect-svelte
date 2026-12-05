@@ -99,6 +99,21 @@ export {
   type UseDebouncedSearchReturn,
 } from "./debounced-search.svelte.js";
 
+// Layer 6: effect/ui component trees inside Svelte components
+export {
+  effectUi,
+  useEffectUi,
+  useEffectUiHydrate,
+  type EffectUiOptions,
+  type ServerRendered,
+  type UiRootHandle,
+  type UiServices,
+  type UseEffectUiHydrateOptions,
+  type UseEffectUiHydrateReturn,
+  type UseEffectUiOptions,
+  type UseEffectUiReturn,
+} from "./ui.svelte.js";
+
 // Svelte-to-Effect Direction
 export { SignalEmitter, type SignalEmitterOptions } from "./emitter.js";
 
