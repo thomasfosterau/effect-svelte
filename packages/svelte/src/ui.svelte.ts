@@ -1,4 +1,6 @@
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as P from "effect/Predicate";
 import type * as Scope from "effect/Scope";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -53,6 +55,29 @@ export interface UseEffectUiHydrateOptions<
   RR,
   RF = never,
 > extends Omit<UseEffectUiOptions<V, Events, RR, RF>, "key"> {}
+
+/**
+ * Options for {@link effectUi}: those of {@link useEffectUi}, and callbacks
+ * in place of the hook's `current`.
+ */
+export interface EffectUiOptions<
+  V extends View.Elements,
+  Events,
+  RR,
+  Model,
+  Msg,
+  Props,
+  RF = never,
+> extends UseEffectUiOptions<V, Events, RR, RF> {
+  /**
+   * Called with the root each time one is live: keep it to `send` it
+   * messages or read its `model()`. It is closed when the element is
+   * detached.
+   */
+  readonly onRoot?: (root: Renderer.Root<Model, Msg, Props>) => void;
+  /** Called if the mount fails (a defect: `effect/ui` mounts have no typed errors). */
+  readonly onFailure?: (cause: Cause.Cause<never>) => void;
+}
 
 /** What the mount hooks share: the root, and a way to message it. */
 export interface UiRootHandle<Model, Msg, Props> {
@@ -192,13 +217,12 @@ function makeRootState<Model, Msg, Props, RR>(runtime: RuntimeLike<RR>, props: (
  * Mounting is client-only: during SSR the element renders empty. For a
  * server-rendered tree, use {@link useEffectUiHydrate}.
  *
- * Requires `effect` 4.2 or later, where `effect/ui` was added.
+ * For a mount with no hook, see {@link effectUi}.
  *
  * @example
  * ```svelte
  * <script lang="ts">
- *   import { provideRuntime } from "@thomasfosterau/effect-svelte";
- *   import { useEffectUi } from "@thomasfosterau/effect-svelte/ui";
+ *   import { provideRuntime, useEffectUi } from "@thomasfosterau/effect-svelte";
  *   import { Counter } from "./Counter.js";
  *
  *   provideRuntime();
@@ -260,7 +284,7 @@ export function useEffectUi<
  * @example
  * ```svelte
  * <script lang="ts">
- *   import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte/ui";
+ *   import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte";
  *   import { NoteView } from "$lib/NoteView.js";
  *
  *   let { data } = $props();
@@ -316,4 +340,96 @@ export function useEffectUiHydrate<
     },
     send: state.send,
   };
+}
+
+/** Whether `props` is a getter rather than the props themselves. */
+const isGetter = <Props>(props: Props | (() => Props)): props is () => Props => P.isFunction(props);
+
+/**
+ * An attachment that mounts an [`effect/ui`](https://effect.website)
+ * component tree into the element it is attached to, with no hook first:
+ * `<div {@attach effectUi(Counter, () => ({ start }))}></div>`.
+ *
+ * Lifecycle and runtime are as for {@link useEffectUi}: the tree mounts when
+ * the element is attached and is closed when it is detached, on the runtime
+ * from `provideRuntime` (or the `runtime` option).
+ *
+ * Pass the props as a getter to keep the tree across prop changes: a change
+ * to the getter's reactive inputs reaches the root through `setProps`. Props
+ * passed as a value are read where the attachment is created, so Svelte
+ * makes a new attachment when they change, and the tree remounts with a
+ * fresh Model.
+ *
+ * There is no handle to read: `onRoot` receives the root to message, and
+ * `onFailure` a failed mount. Use {@link useEffectUi} for a reactive
+ * `current`.
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { provideRuntime, effectUi } from "@thomasfosterau/effect-svelte";
+ *   import { Counter } from "./Counter.js";
+ *
+ *   provideRuntime();
+ *   let start = $state(0);
+ * </script>
+ *
+ * <div {@attach effectUi(Counter, () => ({ start }))}></div>
+ * ```
+ */
+export function effectUi<
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  V extends View.Elements,
+  RF = never,
+>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> &
+    BrowserHost.HtmlRoot<V>,
+  props: Props | (() => Props),
+  options: EffectUiOptions<V, Events, UiServices<R, RF>, Model, Msg, Props, RF> = {},
+): Attachment {
+  const { runtime: runtimeOption, onRoot, onFailure, ...mountOptions } = options;
+  const read = isGetter(props) ? props : () => props;
+  return (element) =>
+    untrack(() => {
+      const runtime = runtimeOption ?? ambientRuntime<UiServices<R, RF>>();
+      const sync = syncProps<Props, Root<Model, Msg, Props>>(read(), (root, next) =>
+        root.setProps(next),
+      );
+      if (isGetter(props)) {
+        // Hands each change of the props to the live root, without remounting it.
+        $effect(() => {
+          const next = props();
+          untrack(() => sync.set(next));
+        });
+      }
+      const mountedWith = sync.latest();
+      const stop = startMount(
+        runtime,
+        BrowserHost.mountEffect(
+          component,
+          Effect.succeed(mountedWith),
+          element,
+          mountOptionsOf(mountOptions),
+        ),
+        {
+          onRoot: (root) => {
+            sync.attach(root, mountedWith);
+            onRoot?.(root);
+          },
+          onFailure: (cause) => {
+            sync.detach();
+            if (!Cause.hasInterruptsOnly(cause)) onFailure?.(cause);
+          },
+        },
+      );
+      return () => {
+        sync.detach();
+        stop();
+      };
+    });
 }

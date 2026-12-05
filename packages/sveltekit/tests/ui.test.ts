@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as Html from "effect/ui/html/Html";
 import { describe, expect } from "vite-plus/test";
-import { renderUi } from "../src/ui.js";
+import { renderUi } from "../src/server/ui.js";
 
 const Greeting = Html.component({
   name: "Greeting",

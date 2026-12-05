@@ -17,20 +17,21 @@ The hooks, runtimes and interop helpers of `@thomasfosterau/effect-svelte`. Inst
 
 ## Exports
 
-The main entry point is `@thomasfosterau/effect-svelte`; `@thomasfosterau/effect-svelte/ui` mounts `effect/ui` trees (see [Effect UI in Svelte and SvelteKit](effect-ui.md)).
+The package has one entry point.
 
-| Export                                                                                                                                    | Purpose                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `provideRuntime` / `getRuntime`, `SvelteRuntime`, `defaultSvelteRuntime`, `RuntimeNotFoundError`                                          | The ambient runtime the hooks run on                                                                     |
-| `createRuntimeContext`                                                                                                                    | A dedicated, service-typed runtime context for a library                                                 |
-| `useScope` / `useScopeCallback`, `ScopeRef`                                                                                               | A `Scope` tied to the component lifecycle                                                                |
-| `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                                                                   | Run an Effect and expose its `AsyncResult` via `.current`                                                |
-| `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`                                                         | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                |
-| `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`                                                       | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                            |
-| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`, `getAtomRegistry`, `AtomRegistryUnavailable` | The Svelte binding for Effect's atoms (and the error raised when no registry is reachable on the server) |
-| `useDebouncedSearch`                                                                                                                      | Debounced, latest-wins, interruptible typeahead                                                          |
-| `Store`, `SignalEmitter`                                                                                                                  | Interop with Svelte stores and `$state`                                                                  |
-| `AsyncResult`                                                                                                                             | Effect's native `AsyncResult` namespace, re-exported                                                     |
+| Export                                                                                                                                    | Purpose                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `provideRuntime` / `getRuntime`, `SvelteRuntime`, `defaultSvelteRuntime`, `RuntimeNotFoundError`                                          | The ambient runtime the hooks run on                                                                              |
+| `createRuntimeContext`                                                                                                                    | A dedicated, service-typed runtime context for a library                                                          |
+| `useScope` / `useScopeCallback`, `ScopeRef`                                                                                               | A `Scope` tied to the component lifecycle                                                                         |
+| `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                                                                   | Run an Effect and expose its `AsyncResult` via `.current`                                                         |
+| `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`                                                         | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                         |
+| `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`                                                       | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                                     |
+| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`, `getAtomRegistry`, `AtomRegistryUnavailable` | The Svelte binding for Effect's atoms (and the error raised when no registry is reachable on the server)          |
+| `useDebouncedSearch`                                                                                                                      | Debounced, latest-wins, interruptible typeahead                                                                   |
+| `Store`, `SignalEmitter`                                                                                                                  | Interop with Svelte stores and `$state`                                                                           |
+| `effectUi`, `useEffectUi`, `useEffectUiHydrate`, `ServerRendered`                                                                         | Mount an `effect/ui` component tree in a Svelte component (see [Effect UI in Svelte and SvelteKit](effect-ui.md)) |
+| `AsyncResult`                                                                                                                             | Effect's native `AsyncResult` namespace, re-exported                                                              |
 
 ## Hook naming
 

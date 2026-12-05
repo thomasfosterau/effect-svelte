@@ -12,7 +12,7 @@ pnpm add @thomasfosterau/effect-svelte effect svelte
 pnpm add @thomasfosterau/effect-sveltekit @sveltejs/kit   # for SvelteKit
 ```
 
-`effect` (`^4.0.0`) is a peer: keep a single copy in your app.
+`effect` (`^4.2.0`) is a peer: keep a single copy in your app.
 
 ## Usage
 

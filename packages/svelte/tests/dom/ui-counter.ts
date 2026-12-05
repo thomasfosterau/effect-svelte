@@ -9,6 +9,7 @@ import * as Component from "effect/ui/Component";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as Html from "effect/ui/html/Html";
+import type * as Renderer from "effect/ui/Renderer";
 import type { UseEffectUiReturn } from "../../src/ui.svelte.js";
 import { Multiplier } from "./service.js";
 
@@ -62,6 +63,13 @@ export const Counter = Html.component({
 
 /** What `useEffectUi` returns for {@link Counter}. */
 export type CounterApp = UseEffectUiReturn<
+  { readonly count: number },
+  typeof CounterMessage.Type,
+  { readonly start: number; readonly label: string }
+>;
+
+/** The root `effectUi` hands to `onRoot` for {@link Counter}. */
+export type CounterRoot = Renderer.Root<
   { readonly count: number },
   typeof CounterMessage.Type,
   { readonly start: number; readonly label: string }

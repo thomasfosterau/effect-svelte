@@ -2,13 +2,8 @@
  * Server rendering for [`effect/ui`](https://effect.website) component trees
  * in SvelteKit: {@link renderUi} renders a tree in a server `load`, and the
  * page hydrates it with `useEffectUiHydrate` from
- * `@thomasfosterau/effect-svelte/ui`.
- *
- * A separate entry because `effect/ui` needs `effect` 4.2 or later; the other
- * entries still work with any `effect` 4. Universal code, but meant for the
- * server: run it from a `serverLoad`.
+ * `@thomasfosterau/effect-svelte`.
  */
-
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import type * as Component from "effect/ui/Component";
@@ -61,14 +56,13 @@ export interface RenderUiOptions {
  * It requires what the tree requires, less the `Html.Host` it provides, so
  * run it where those services are: in `serverLoad` for SvelteKit's own, or
  * the `serverLoad` of an app runtime made with `makeServerRuntime` for the
- * app's. Requires `effect` 4.2 or later.
+ * app's.
  *
  * @example
  * ```ts
  * // src/routes/notes/[id]/+page.server.ts
- * import { serverLoad } from "@thomasfosterau/effect-sveltekit/server";
- * import { renderUi } from "@thomasfosterau/effect-sveltekit/ui";
- * import { Effect } from "effect";
+ * import { renderUi, serverLoad } from "@thomasfosterau/effect-sveltekit/server";
+ *  * import { Effect } from "effect";
  * import { NoteView } from "$lib/NoteView.js";
  *
  * export const load = serverLoad((event) =>

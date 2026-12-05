@@ -45,10 +45,6 @@
       "types": "./dist/client.d.ts",
       "import": "./dist/client.js"
     },
-    "./ui": {
-      "types": "./dist/ui.d.ts",
-      "import": "./dist/ui.js"
-    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "import": "./dist/vite.js"

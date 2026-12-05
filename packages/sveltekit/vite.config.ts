@@ -14,7 +14,6 @@ export default defineConfig({
       "src/index.ts",
       "src/server.ts",
       "src/client.ts",
-      "src/ui.ts",
       "src/vite.ts",
       "src/testing.ts",
       "src/adapter/index.ts",

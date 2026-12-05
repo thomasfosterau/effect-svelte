@@ -2,26 +2,47 @@
 
 [`effect/ui`](https://github.com/Effect-TS/effect/tree/main/packages/effect/ai-docs/src/90_ui) is Effect's frontend framework: a component is Schemas for its props, Model and messages, a pure `update` and `view`, and Commands that run as Effects. Two entries put an `effect/ui` tree inside a Svelte page:
 
-| Entry                                 | Export               | Use it to                                                                    |
-| ------------------------------------- | -------------------- | ---------------------------------------------------------------------------- |
-| `@thomasfosterau/effect-svelte/ui`    | `useEffectUi`        | Mount a tree into an element in the browser (any Svelte app)                 |
-| `@thomasfosterau/effect-svelte/ui`    | `useEffectUiHydrate` | Show a tree the server rendered, then hydrate it in the browser              |
-| `@thomasfosterau/effect-sveltekit/ui` | `renderUi`           | Render a tree to HTML in a SvelteKit server `load`, for `useEffectUiHydrate` |
+| Export               | From                                      | Use it to                                                                    |
+| -------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `effectUi`           | `@thomasfosterau/effect-svelte`           | Mount a tree into an element with an attachment, no hook needed              |
+| `useEffectUi`        | `@thomasfosterau/effect-svelte`           | The same as a hook, with a reactive `current` and `send`                     |
+| `useEffectUiHydrate` | `@thomasfosterau/effect-svelte`           | Show a tree the server rendered, then hydrate it in the browser              |
+| `renderUi`           | `@thomasfosterau/effect-sveltekit/server` | Render a tree to HTML in a SvelteKit server `load`, for `useEffectUiHydrate` |
 
-Both entries need `effect` 4.2 or later, where `effect/ui` was added. They are separate entries so the rest of each package keeps working with any `effect` 4. `effect/ui` also needs `strict` and `exactOptionalPropertyTypes` in `tsconfig.json`.
+`effect/ui` arrived in `effect` 4.2, which both packages require. It also needs `strict` and `exactOptionalPropertyTypes` in `tsconfig.json`.
 
-- [Mounting a tree](#mounting-a-tree)
+- [Mounting a tree with an attachment](#mounting-a-tree-with-an-attachment)
+- [Mounting a tree with a hook](#mounting-a-tree-with-a-hook)
 - [Server rendering in SvelteKit](#server-rendering-in-sveltekit)
 - [Lifecycle](#lifecycle)
 - [Services and Layers](#services-and-layers)
 - [The document head](#the-document-head)
 
-## Mounting a tree
+## Mounting a tree with an attachment
 
 ```svelte
 <script lang="ts">
-  import { provideRuntime } from "@thomasfosterau/effect-svelte";
-  import { useEffectUi } from "@thomasfosterau/effect-svelte/ui";
+  import { effectUi, provideRuntime } from "@thomasfosterau/effect-svelte";
+  import { Counter } from "$lib/Counter.js";
+
+  provideRuntime();
+  let { start } = $props();
+</script>
+
+<div {@attach effectUi(Counter, () => ({ start }))}></div>
+```
+
+`effectUi` needs no hook: it reads the runtime from `provideRuntime` itself (or takes a `runtime` option) and mounts when the element is attached.
+
+- **Props as a getter** (`() => ({ start })`) keep the tree across changes: the new props reach the live root through `setProps`, and its Model survives.
+- **Props as a value** (`{ start }`) are read where Svelte evaluates the attachment, so a change makes a new attachment: the old tree closes and a new one mounts with a fresh Model. Use it for props that identify the tree, the way a `{#key}` block would.
+- **No handle.** `onRoot` receives the root once it is live (keep it to `send` messages or read `model()`), `onFailure` a failed mount, and `onEmit` the root's events. Reach for `useEffectUi` when the page needs a reactive `current` to render from.
+
+## Mounting a tree with a hook
+
+```svelte
+<script lang="ts">
+  import { provideRuntime, useEffectUi } from "@thomasfosterau/effect-svelte";
   import { Counter, CounterMessage } from "$lib/Counter.js";
 
   provideRuntime();
@@ -46,8 +67,7 @@ A SvelteKit page can render the tree on the server, ship its HTML and state in t
 
 ```ts
 // src/routes/notes/[id]/+page.server.ts
-import { serverLoad } from "@thomasfosterau/effect-sveltekit/server";
-import { renderUi } from "@thomasfosterau/effect-sveltekit/ui";
+import { renderUi, serverLoad } from "@thomasfosterau/effect-sveltekit/server";
 import { Effect } from "effect";
 import { NoteView } from "$lib/NoteView.js";
 
@@ -59,7 +79,7 @@ export const load = serverLoad((event) =>
 ```svelte
 <!-- src/routes/notes/[id]/+page.svelte -->
 <script lang="ts">
-  import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte/ui";
+  import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte";
   import { NoteView } from "$lib/NoteView.js";
 
   let { data } = $props();
@@ -77,9 +97,11 @@ Keep `renderUi` in a server `load` (`+page.server.ts`): the state it returns is 
 
 ## Lifecycle
 
+These hold for all three mounts.
+
 - **Mount.** The tree mounts when the element is attached (or the snippet rendered), in a fiber on the Svelte runtime, with a `Scope` of its own.
 - **Props.** The props getter is tracked: when its reactive inputs change, the new props reach the live root through `setProps`, as a parent's would. The Model survives; nothing remounts. A change made while the tree is still mounting is delivered once it is live.
-- **Unmount.** When the element is detached or the component destroyed, the fiber is interrupted, which closes the scope and with it the tree's Commands, Subscriptions, mounts and `Component.provide`d Layers. `current` returns to `Initial`.
+- **Unmount.** When the element is detached or the component destroyed, the fiber is interrupted, which closes the scope and with it the tree's Commands, Subscriptions, mounts and `Component.provide`d Layers. The hooks' `current` returns to `Initial`.
 
 ## Services and Layers
 
@@ -93,6 +115,6 @@ On the server, `renderUi` requires the same services from the load: `serverLoad`
 
 ## The document head
 
-The Svelte page owns `<head>`, so both hooks mount with `head: false`: the tree computes its head but never writes `document.title` or head tags. Pass `head: true` to let a tree own it. On the server, `renderUi` returns the tree's head tags as `head`; put them in `<svelte:head>{@html data.ui.head}</svelte:head>` when the tree should set the title.
+The Svelte page owns `<head>`, so every mount here uses `head: false`: the tree computes its head but never writes `document.title` or head tags. Pass `head: true` to let a tree own it. On the server, `renderUi` returns the tree's head tags as `head`; put them in `<svelte:head>{@html data.ui.head}</svelte:head>` when the tree should set the title.
 
 Routing stays with SvelteKit: a tree mounted in a page doesn't need `effect/ui`'s `Router`.
