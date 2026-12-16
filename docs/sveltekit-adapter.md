@@ -73,6 +73,9 @@ The Node server reads its configuration through Effect `Config` from the environ
 | `ORIGIN`                                        | none        | The public origin of the app                     |
 | `PROTOCOL_HEADER`, `HOST_HEADER`, `PORT_HEADER` | none        | Request headers a reverse proxy sets for the URL |
 | `ADDRESS_HEADER`, `XFF_DEPTH` (default `1`)     | none        | Resolving the client address behind a proxy      |
+| `BODY_SIZE_LIMIT`                               | `512K`      | The largest request body, in bytes               |
+
+`BODY_SIZE_LIMIT` takes adapter-node's syntax: a byte count with an optional `K`, `M` or `G` suffix (powers of 1024), or `Infinity` to turn the limit off. A request whose `Content-Length` is over the limit gets a 413 before SvelteKit runs; a body that streams past it without one is cut off, and the request gets a 413. An unparseable value stops the server from starting. `makeHandler` and `makeHandlerWith` also take a `bodySizeLimit` option (a number of bytes, `Infinity` for none), which wins over the variable; on the `fetch` target, where the variables may not reach `Config`, it is how to change the limit. Workers caps request bodies itself as well.
 
 SIGINT and SIGTERM trigger a graceful shutdown that runs every finalizer.
 

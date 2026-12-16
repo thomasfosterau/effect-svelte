@@ -27,10 +27,13 @@ import * as Path from "effect/Path";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as HashMap from "effect/HashMap";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Stream from "effect/Stream";
 import { AssetSource, type FileSystemAssetServices } from "./assets.js";
 
@@ -79,6 +82,13 @@ export interface SvelteKitHandlerOptions {
   readonly env?: ServerInitOptions["env"];
   /** Prefix for the runtime configuration environment variables (ORIGIN, ...). */
   readonly envPrefix?: string;
+  /**
+   * The largest request body, in bytes, passed to SvelteKit. Overrides the
+   * `BODY_SIZE_LIMIT` environment variable; `Infinity` turns the limit off.
+   *
+   * @defaultValue `BODY_SIZE_LIMIT`, or 512 KiB
+   */
+  readonly bodySizeLimit?: number;
 }
 
 /** Options for the platform-neutral SSR core, {@link makeHandlerWith}. */
@@ -96,6 +106,15 @@ export interface SvelteKitNeutralHandlerOptions<RAssets> {
    * Defaults to no prefix; omit the key rather than passing `undefined`.
    */
   readonly envPrefix?: string;
+  /**
+   * The largest request body, in bytes, passed to SvelteKit: a larger
+   * `Content-Length` is refused with 413 before the app runs, and a body that
+   * streams past the limit is cut off and answered with 413. Overrides the
+   * `BODY_SIZE_LIMIT` environment variable; `Infinity` turns the limit off.
+   *
+   * @defaultValue `BODY_SIZE_LIMIT`, or 512 KiB
+   */
+  readonly bodySizeLimit?: number;
   /** Where static client assets and prerendered pages come from. */
   readonly assets: AssetSource<RAssets>;
   /**
@@ -106,6 +125,32 @@ export interface SvelteKitNeutralHandlerOptions<RAssets> {
   readonly read: (file: string) => ReadableStream<Uint8Array>;
 }
 
+const byteUnits = HashMap.make(["K", 1024], ["M", 1024 ** 2], ["G", 1024 ** 3]);
+
+/**
+ * A byte count in adapter-node's `BODY_SIZE_LIMIT` syntax: a number with an
+ * optional `K`, `M` or `G` (binary) suffix, or `Infinity`. Anything else is
+ * `NaN`, which the decoded schema's check rejects.
+ */
+const parseByteSize = (value: string): number => {
+  const trimmed = value.trim();
+  if (trimmed === "") return Number.NaN;
+  return Option.match(HashMap.get(byteUnits, trimmed.slice(-1).toUpperCase()), {
+    onNone: () => Number(trimmed),
+    onSome: (multiplier) => Number(trimmed.slice(0, -1)) * multiplier,
+  });
+};
+
+const ByteSizeLimit = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)),
+    SchemaTransformation.transform({ decode: parseByteSize, encode: String }),
+  ),
+);
+
+/** adapter-node's default `BODY_SIZE_LIMIT`. */
+const defaultBodySizeLimit = 512 * 1024;
+
 /** Runtime configuration, read from the environment (compatible with adapter-node). */
 const handlerConfig = (prefix: string) =>
   Config.all({
@@ -115,6 +160,9 @@ const handlerConfig = (prefix: string) =>
     portHeader: Config.option(Config.String(`${prefix}PORT_HEADER`)),
     addressHeader: Config.option(Config.String(`${prefix}ADDRESS_HEADER`)),
     xffDepth: Config.Int(`${prefix}XFF_DEPTH`).pipe(Config.withDefault(1)),
+    bodySizeLimit: Config.schema(ByteSizeLimit, `${prefix}BODY_SIZE_LIMIT`).pipe(
+      Config.withDefault(defaultBodySizeLimit),
+    ),
   });
 
 type HandlerConfig = Effect.Success<ReturnType<typeof handlerConfig>>;
@@ -156,24 +204,83 @@ const clientAddressOf = (
   return addressHeader === "x-forwarded-for" ? forwardedForAddress(value, config.xffDepth) : value;
 };
 
-/** Build a web `Request` for SvelteKit from an `HttpServerRequest`. */
+/** A request body grew past the configured body size limit while streaming. */
+class BodySizeLimitExceeded extends Schema.TaggedError<BodySizeLimitExceeded>()(
+  "BodySizeLimitExceeded",
+  { limit: Schema.Number },
+) {}
+
+/** A request body cut off at the limit, and whether it was. */
+interface LimitedBody {
+  readonly body: ReadableStream<Uint8Array>;
+  readonly exceeded: () => boolean;
+}
+
+/** The web `Request` handed to SvelteKit, and whether its body ran past the limit. */
+interface LimitedRequest {
+  readonly request: Request;
+  readonly exceeded: () => boolean;
+}
+
+/**
+ * The request body as a web stream that errors once more than `limit` bytes
+ * have arrived. `exceeded` reports whether it did, so the handler can answer
+ * 413 whatever SvelteKit made of the failed read.
+ */
+const limitBody = (
+  stream: Stream.Stream<Uint8Array, unknown>,
+  limit: number,
+  context: Context.Context<never>,
+): LimitedBody => {
+  let received = 0;
+  const limited = Number.isFinite(limit)
+    ? stream.pipe(
+        Stream.mapEffect((chunk) => {
+          received += chunk.byteLength;
+          return received > limit
+            ? Effect.fail(new BodySizeLimitExceeded({ limit }))
+            : Effect.succeed(chunk);
+        }),
+      )
+    : stream;
+  return {
+    body: Stream.toReadableStreamWith(limited, context),
+    exceeded: () => received > limit,
+  };
+};
+
+/**
+ * Build a web `Request` for SvelteKit from an `HttpServerRequest`, with
+ * `exceeded` reporting whether its body ran past `bodySizeLimit`.
+ */
 const toWebRequest = (
   request: HttpServerRequest.HttpServerRequest,
   url: URL,
+  bodySizeLimit: number,
   context: Context.Context<never>,
-): Request => {
+): LimitedRequest => {
   // `Headers` is a redactable record-like value; copy the enumerable string
   // entries into a plain record for the web `Request` constructor.
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,
     headers: { ...request.headers },
   };
-  if (HttpMethod.hasBody(request.method)) {
-    init.body = Stream.toReadableStreamWith(request.stream, context);
-    init.duplex = "half";
+  if (!HttpMethod.hasBody(request.method)) {
+    return { request: new Request(url, init), exceeded: () => false };
   }
-  return new Request(url, init);
+  const { body, exceeded } = limitBody(request.stream, bodySizeLimit, context);
+  init.body = body;
+  init.duplex = "half";
+  return { request: new Request(url, init), exceeded };
 };
+
+/** Whether the request declares a `Content-Length` larger than `limit`. */
+const declaresTooLarge = (request: HttpServerRequest.HttpServerRequest, limit: number): boolean => {
+  const declared = request.headers["content-length"];
+  return declared !== undefined && Number(declared) > limit;
+};
+
+const payloadTooLarge = HttpServerResponse.text("Payload Too Large", { status: 413 });
 
 /**
  * Creates the SvelteKit HTTP handler.
@@ -279,6 +386,7 @@ export const makeHandlerWith = <RAssets = never>(
 ): Effect.Effect<SvelteKitHttpApp<RAssets>> =>
   Effect.gen(function* () {
     const config = yield* handlerConfig(options.envPrefix ?? "").pipe(Effect.orDie);
+    const bodySizeLimit = options.bodySizeLimit ?? config.bodySizeLimit;
 
     // Initialise the SvelteKit server. `read` backs `read()` from `$app/server`.
     const server = options.server;
@@ -315,16 +423,26 @@ export const makeHandlerWith = <RAssets = never>(
         if (Option.isSome(asset)) return asset.value;
       }
 
-      // 2. Server-side rendering.
-      const webRequest = toWebRequest(request, url, requestContext);
+      // 2. Server-side rendering, of a body no larger than the limit.
+      if (declaresTooLarge(request, bodySizeLimit)) return payloadTooLarge;
+      const webRequest = toWebRequest(request, url, bodySizeLimit, requestContext);
       const response = yield* Effect.tryPromise({
         try: () =>
-          server.respond(webRequest, {
+          server.respond(webRequest.request, {
             getClientAddress: () => clientAddressOf(request, config),
           }),
         catch: (cause) => new SvelteKitServerError({ operation: "respond", cause }),
-      }).pipe(Effect.orDie);
-      return HttpServerResponse.fromWeb(response);
+      }).pipe(Effect.exit);
+      // An over-long body is a 413 whatever SvelteKit made of the failed read.
+      if (webRequest.exceeded()) {
+        if (Exit.isSuccess(response)) {
+          yield* Effect.tryPromise(() => response.value.body?.cancel() ?? Promise.resolve()).pipe(
+            Effect.ignore,
+          );
+        }
+        return payloadTooLarge;
+      }
+      return HttpServerResponse.fromWeb(yield* Effect.orDie(response));
     });
   });
 
