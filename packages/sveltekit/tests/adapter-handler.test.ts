@@ -7,10 +7,12 @@ import * as HttpServer from "effect/http/HttpServer";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { makeHandler, type SvelteKitHandlerOptions } from "../src/adapter/handler.js";
 
 /**
@@ -99,6 +101,25 @@ const withTestServer = <A, E>(
     const client = yield* testClient(options);
     return yield* Effect.provideService(effect, HttpClient.HttpClient, client);
   }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest));
+
+/** A body of `size` bytes streamed without a `Content-Length`. */
+const chunked = (size: number) => HttpBody.stream(Stream.make(new Uint8Array(size).fill(97)));
+
+/** POST `body` to a test server booted with `options`, reading `env` as its configuration. */
+const postWith = (
+  body: HttpBody.HttpBody,
+  options?: Partial<SvelteKitHandlerOptions>,
+  env: Record<string, string> = {},
+) =>
+  Effect.gen(function* () {
+    const client = yield* testClient(options);
+    const response = yield* client.post("/api/things", { body });
+    return { status: response.status, text: yield* response.text };
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(NodeHttpServer.layerTest),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env })),
+  );
 
 describe("makeHandler", () => {
   it.live("initialises the SvelteKit server with the provided env", () =>
@@ -288,6 +309,76 @@ describe("makeHandler", () => {
       expect(body.url).toBe("https://prefixed.example/some/page");
     }),
   );
+
+  describe("body size limit", () => {
+    it.live("refuses a declared Content-Length over the default 512K with 413", () =>
+      Effect.gen(function* () {
+        const { status } = yield* postWith(HttpBody.text("a".repeat(512 * 1024 + 1)));
+        expect(status).toBe(413);
+      }),
+    );
+
+    it.live("accepts a body at the limit", () =>
+      Effect.gen(function* () {
+        const { status } = yield* postWith(HttpBody.text("a".repeat(512 * 1024)));
+        expect(status).toBe(200);
+      }),
+    );
+
+    it.live("answers 413 when a body without Content-Length streams past the limit", () =>
+      Effect.gen(function* () {
+        const { status } = yield* postWith(chunked(2048), { bodySizeLimit: 1024 });
+        expect(status).toBe(413);
+      }),
+    );
+
+    it.live("reads BODY_SIZE_LIMIT with adapter-node's unit suffixes, under envPrefix", () =>
+      Effect.gen(function* () {
+        const under = yield* postWith(
+          chunked(1500),
+          { envPrefix: "MY_" },
+          { MY_BODY_SIZE_LIMIT: "2k" },
+        );
+        const over = yield* postWith(
+          chunked(2049),
+          { envPrefix: "MY_" },
+          { MY_BODY_SIZE_LIMIT: "2k" },
+        );
+        expect([under.status, over.status]).toEqual([200, 413]);
+      }),
+    );
+
+    it.live("turns the limit off with BODY_SIZE_LIMIT=Infinity", () =>
+      Effect.gen(function* () {
+        const { status } = yield* postWith(
+          HttpBody.text("a".repeat(600 * 1024)),
+          {},
+          { BODY_SIZE_LIMIT: "Infinity" },
+        );
+        expect(status).toBe(200);
+      }),
+    );
+
+    it.live("prefers the bodySizeLimit option to BODY_SIZE_LIMIT", () =>
+      Effect.gen(function* () {
+        const { status } = yield* postWith(
+          HttpBody.text("a".repeat(100)),
+          { bodySizeLimit: 10 },
+          { BODY_SIZE_LIMIT: "1M" },
+        );
+        expect(status).toBe(413);
+      }),
+    );
+
+    it.live("fails to start on an unparseable BODY_SIZE_LIMIT", () =>
+      Effect.gen(function* () {
+        const exit = yield* postWith(HttpBody.text("a"), {}, { BODY_SIZE_LIMIT: "lots" }).pipe(
+          Effect.exit,
+        );
+        expect(Exit.isFailure(exit)).toBe(true);
+      }),
+    );
+  });
 
   it.live("does not allow path traversal outside the client directory", () =>
     Effect.gen(function* () {
