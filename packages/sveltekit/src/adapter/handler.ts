@@ -329,17 +329,11 @@ export const makeHandler = (
 
     const serverDir = path.join(options.dir, "server");
 
-    const assetConfig: {
-      readonly dir: string;
-      readonly appPath: string;
-      readonly prerendered: Iterable<string>;
-      files?: Iterable<string>;
-    } = {
+    const assetConfig = {
       dir: options.dir,
       appPath: options.appPath,
       prerendered: options.prerendered,
     };
-    if (options.clientFiles !== undefined) assetConfig.files = options.clientFiles;
 
     // `options` is passed through whole, so an `env` / `envPrefix` the caller
     // omitted stays omitted; the neutral core ignores the file-system keys.
@@ -348,7 +342,11 @@ export const makeHandler = (
       // `read` backs the `read()` helper from `$app/server`, streaming server
       // assets from the build output.
       read: (file) => Stream.toReadableStreamWith(fs.stream(path.join(serverDir, file)), context),
-      assets: AssetSource.fileSystem(assetConfig),
+      assets: AssetSource.fileSystem(
+        options.clientFiles === undefined
+          ? assetConfig
+          : { ...assetConfig, files: options.clientFiles },
+      ),
     });
   });
 
