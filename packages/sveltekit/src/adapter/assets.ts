@@ -16,6 +16,7 @@
  *   (`env.ASSETS`). Requires nothing.
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
@@ -124,13 +125,17 @@ export const fileSystem = (config: {
               (ifNoneMatch === null &&
                 ifModifiedSince !== null &&
                 responseLastModified !== undefined &&
+                // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
                 Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
             if (notModified) {
-              const notModifiedHeaders: Record<string, string> = {};
-              for (const key of ["cache-control", "etag", "last-modified", "vary"]) {
-                const value = response.headers[key];
-                if (value !== undefined) notModifiedHeaders[key] = value;
-              }
+              const notModifiedHeaders = Arr.reduce(
+                ["cache-control", "etag", "last-modified", "vary"],
+                {} as Record<string, string>,
+                (headers, key) => {
+                  const value = response.headers[key];
+                  return value !== undefined ? { ...headers, [key]: value } : headers;
+                },
+              );
               return Option.some(
                 HttpServerResponse.empty({ status: 304, headers: notModifiedHeaders }),
               );
