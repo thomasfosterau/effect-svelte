@@ -46,20 +46,39 @@ Absence is an `Option` (`effect/Option`), never `null` or `undefined`: for examp
 
 The package has one entry, `@thomasfosterau/effect-svelte`. Every hook is named `useX` and is called during component initialisation.
 
-| Exports                                                                                     | Purpose                                                                                                                                   |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `provideRuntime`, `getRuntime`, `defaultSvelteRuntime`, `createRuntimeContext`              | The runtime the hooks run on: ambient, or a typed context of your own                                                                     |
-| `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                     | Run an Effect and expose its `AsyncResult` via `.current`                                                                                 |
-| `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`           | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                                                 |
-| `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`         | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                                                             |
-| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry` | The Svelte binding for Effect's atoms                                                                                                     |
-| `useDebouncedSearch`                                                                        | Debounced, latest-wins, interruptible typeahead                                                                                           |
-| `useScope`, `useScopeCallback`                                                              | A `Scope` tied to the component lifecycle                                                                                                 |
-| `Store`, `SignalEmitter`                                                                    | Interop with Svelte stores and `$state`                                                                                                   |
-| `effectUi`, `useEffectUi`, `useEffectUiHydrate`                                             | Mount an [`effect/ui`](https://github.com/thomasfosterau/effect-svelte/blob/trunk/docs/effect-ui.md) component tree in a Svelte component |
-| `AsyncResult`                                                                               | Effect's native `AsyncResult` namespace, re-exported                                                                                      |
+| Exports                                                                                                                                                                           | Purpose                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `provideRuntime`, `getRuntime`, `defaultSvelteRuntime`, `createRuntimeContext`                                                                                                    | The runtime the hooks run on: ambient, or a typed context of your own                                                                     |
+| `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                                                                                                           | Run an Effect and expose its `AsyncResult` via `.current`                                                                                 |
+| `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`                                                                                                 | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                                                 |
+| `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`                                                                                               | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                                                             |
+| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`                                                                                       | The Svelte binding for Effect's atoms                                                                                                     |
+| `useAtomSet`, `useAtomRefresh`, `useAtomMount`, `useAtomSubscribe`, `useAtomInitialValues`, `useAtomRef`, `useAtomRefProp`, `useAtomRefPropValue`, `useAtomPromise`, `ScopedAtom` | Atom-binding parity with `@effect/atom-react` (see the mapping below)                                                                     |
+| `useDebouncedSearch`                                                                                                                                                              | Debounced, latest-wins, interruptible typeahead                                                                                           |
+| `useScope`, `useScopeCallback`                                                                                                                                                    | A `Scope` tied to the component lifecycle                                                                                                 |
+| `Store`, `SignalEmitter`                                                                                                                                                          | Interop with Svelte stores and `$state`                                                                                                   |
+| `effectUi`, `useEffectUi`, `useEffectUiHydrate`                                                                                                                                   | Mount an [`effect/ui`](https://github.com/thomasfosterau/effect-svelte/blob/trunk/docs/effect-ui.md) component tree in a Svelte component |
+| `AsyncResult`                                                                                                                                                                     | Effect's native `AsyncResult` namespace, re-exported                                                                                      |
 
 The [reference](https://github.com/thomasfosterau/effect-svelte/blob/trunk/docs/effect-svelte.md) lists every export and covers each group; each export's doc comment has the detail for that export.
+
+### `@effect/atom-react` hook mapping
+
+The atom binding follows `@effect/atom-react`'s hook names and semantics, with getter-based handles instead of return values (`.current` instead of a bare value):
+
+| `@effect/atom-react`                         | `@thomasfosterau/effect-svelte`                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `useAtomValue(atom, selector?)`              | `useAtom(() => atom)` → `{ current }` (selector: `useAtom(() => Atom.map(atom, f))`)       |
+| `useAtom(atom, { mode })` / `useAtomSet`     | `useAtom(() => atom)` → `{ current, set }` / `useAtomSet(atom, { mode })`                  |
+| `useAtomRefresh(atom)`                       | `useAtomRefresh(atom)` → `() => void`                                                      |
+| `useAtomMount(atom)`                         | `useAtomMount(atom)`                                                                       |
+| `useAtomSubscribe(atom, f, { immediate })`   | `useAtomSubscribe(atom, f, { immediate })`                                                 |
+| `useAtomInitialValues(values)`               | `useAtomInitialValues(values)`                                                             |
+| `useAtomRef(ref)`                            | `useAtomRef(ref)` → `{ current }` (writable refs: `current` is `bind:value`-able)          |
+| `useAtomRefProp(ref, prop)`                  | `useAtomRefProp(ref, prop)`                                                                |
+| `useAtomRefPropValue(ref, prop)`             | `useAtomRefPropValue(ref, prop)` → `{ current }`                                           |
+| `useAtomSuspense(atom, options)`             | `useAtomPromise(() => atom)` → `{ promise }` for `{#await}` / `<svelte:boundary>`          |
+| `ScopedAtom.make(f)` with `Provider` / `use` | `ScopedAtom.make(f)` with `provide(input?)` in the subtree root and `use()` in descendants |
 
 ## Lint
 
