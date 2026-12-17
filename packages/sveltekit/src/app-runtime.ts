@@ -13,6 +13,7 @@
  */
 
 import type { Action, ActionFailure, Actions, Load, RequestEvent, ServerLoad } from "@sveltejs/kit";
+import type { CheckTransportable } from "./transportable.js";
 import type { Handle, HandleFetch, HandleServerError, ServerInit } from "@sveltejs/kit/hooks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -178,7 +179,7 @@ export interface ServerRuntime<
   >(
     fn: (
       event: RequestEvent<Params, RouteId>,
-    ) => Effect.Effect<OutputData, unknown, R | SvelteKitServices>,
+    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, unknown, R | SvelteKitServices>,
   ) => ServerLoad<Params, ParentData, OutputData, RouteId>;
 
   /**
@@ -196,7 +197,7 @@ export interface ServerRuntime<
   >(
     fn: (
       event: RequestEvent<Params, RouteId>,
-    ) => Effect.Effect<OutputData, Failure, R | SvelteKitServices>,
+    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, Failure, R | SvelteKitServices>,
   ) => Action<Params, OutputData | ActionFailureOf<Failure> | Returned, RouteId>;
 
   /**
@@ -212,7 +213,11 @@ export interface ServerRuntime<
       string,
       (
         event: RequestEvent<Params, RouteId>,
-      ) => Effect.Effect<OutputData, Failure, R | SvelteKitServices>
+      ) => Effect.Effect<
+        OutputData & CheckTransportable<OutputData>,
+        Failure,
+        R | SvelteKitServices
+      >
     >,
   ) => Actions<Params, OutputData | ActionFailureOf<Failure> | Returned, RouteId>;
 
@@ -460,14 +465,26 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
     effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
   ): Promise<A> => runExit(event, effect).then(settleRequest);
 
-  const action: ServerRuntime<R, E, Returned>["action"] = (fn) => (event) =>
-    runExit(
-      event,
-      fn(event).pipe(
-        Effect.withSpan(`action ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
-        SvelteKit.failuresReturned,
-      ),
-    ).then(settleAction);
+  // Unchecked: the `ServerRuntime` member type checks the output is transportable.
+  const action =
+    <
+      Params extends SvelteRouteParams,
+      A extends Record<string, any> | void,
+      RouteId extends SvelteRouteId,
+      Failure,
+    >(
+      fn: (
+        event: RequestEvent<Params, RouteId>,
+      ) => Effect.Effect<A, Failure, R | SvelteKitServices>,
+    ): Action<Params, A | ActionFailureOf<Failure> | Returned, RouteId> =>
+    (event) =>
+      runExit(
+        event,
+        fn(event).pipe(
+          Effect.withSpan(`action ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
+          SvelteKit.failuresReturned,
+        ),
+      ).then(settleAction);
 
   /**
    * The `handle` hook: build a per-request runtime, store it on `event.locals`

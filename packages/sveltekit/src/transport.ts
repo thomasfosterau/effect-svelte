@@ -129,11 +129,35 @@ export const optionTransporter: Transporter<Option.Option<unknown>, ReadonlyArra
 export type TransportEntry = Schema.Codec<any, any> | Transporter;
 
 /**
+ * The `transport` object {@link transport} builds from `Entries`, keeping each
+ * entry's type: a schema becomes the {@link Transporter} {@link transporter}
+ * makes of it, and a `Transporter` stays as it is. {@link Register} reads the
+ * transported types from it.
+ */
+export type TransportOf<Entries extends Record<string, TransportEntry>> = {
+  readonly [K in keyof Entries]: Entries[K] extends Transporter
+    ? Entries[K]
+    : Entries[K] extends Schema.Codec<infer T, infer E>
+      ? Transporter<T, readonly [E]>
+      : never;
+};
+
+/**
  * Assembles a SvelteKit `transport` object from a record of entries. Each entry
  * is either an Effect {@link Schema.Codec} (wrapped with {@link transporter}) or
  * a ready {@link Transporter} (e.g. from {@link markerTransporter}), so
  * round-tripping and marker-style values can be mixed. The keys are arbitrary
  * labels (they only need to be stable between server and client).
+ *
+ * The result keeps each entry's type ({@link TransportOf}), so registering it
+ * (`interface Register { transport: typeof transport }`) lets the server load
+ * and action wrappers check what they return against it.
  */
-export const transport = (entries: Record<string, TransportEntry>): Transport =>
-  R.map(entries, (entry): Transporter => (Schema.isSchema(entry) ? transporter(entry) : entry));
+export function transport<const Entries extends Record<string, TransportEntry>>(
+  entries: Entries,
+): TransportOf<Entries>;
+export function transport(entries: Record<string, TransportEntry>): Transport {
+  return R.map(entries, (entry): Transporter =>
+    Schema.isSchema(entry) ? transporter(entry) : entry,
+  );
+}

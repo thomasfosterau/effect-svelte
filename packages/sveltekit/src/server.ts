@@ -1,4 +1,5 @@
 import type { Action, Actions, HttpError, Redirect, RequestEvent, ServerLoad } from "@sveltejs/kit";
+import type { CheckTransportable } from "./transportable.js";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Cause from "effect/Cause";
@@ -46,9 +47,9 @@ export function serverLoad<
 >(
   fn: (
     event: RequestEvent<Params, RouteId>,
-  ) => Effect.Effect<OutputData, unknown, SvelteKitServices>,
+  ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, unknown, SvelteKitServices>,
 ): ServerLoad<Params, ParentData, OutputData, RouteId> {
-  return runtime().serverLoad(fn);
+  return runtime().serverLoad<Params, ParentData, OutputData, RouteId>(fn);
 }
 
 /**
@@ -84,9 +85,11 @@ export function action<
   RouteId extends SvelteRouteId = any,
   E = unknown,
 >(
-  fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<OutputData, E, SvelteKitServices>,
+  fn: (
+    event: RequestEvent<Params, RouteId>,
+  ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, E, SvelteKitServices>,
 ): Action<Params, OutputData | ActionFailureOf<E>, RouteId> {
-  return runtime().action(fn);
+  return runtime().action<Params, OutputData, RouteId, E>(fn);
 }
 
 /**
@@ -114,10 +117,12 @@ export function actions<
 >(
   actionsMap: Record<
     string,
-    (event: RequestEvent<Params, RouteId>) => Effect.Effect<OutputData, E, SvelteKitServices>
+    (
+      event: RequestEvent<Params, RouteId>,
+    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, E, SvelteKitServices>
   >,
 ): Actions<Params, OutputData | ActionFailureOf<E>, RouteId> {
-  return runtime().actions(actionsMap);
+  return runtime().actions<Params, OutputData, RouteId, E>(actionsMap);
 }
 
 /** Whether a squashed failure is SvelteKit's own `redirect()` / `error()`. */

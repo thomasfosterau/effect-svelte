@@ -378,6 +378,14 @@ const serverLoadEvent = (event: RequestEvent): Parameters<ServerLoad>[0] => ({
   untrack: (fn) => fn(),
 });
 
+/**
+ * `fn` with its output typed `any`, so a registered transport hook doesn't
+ * check a test's handler (the caller's own `A` types the result).
+ */
+const anyOutput = <R, E>(
+  fn: (event: RequestEvent) => Effect.Effect<any, E, R>,
+): ((event: RequestEvent) => Effect.Effect<any, E, R>) => fn;
+
 /** Runs `fn` as the adapter's server `load` for `event`. */
 const loadOn = <A extends Record<string, any> | void, R>(
   adapter: RequestRuntimeModule.RuntimeAdapter<R>,
@@ -386,14 +394,15 @@ const loadOn = <A extends Record<string, any> | void, R>(
 ): Promise<A> =>
   // The handler gets the caller's own event; the copy with a `load`'s extra
   // members is what the wrapper reads the route id from.
-  Promise.resolve(adapter.serverLoad(() => fn(event))(serverLoadEvent(event)));
+  Promise.resolve(adapter.serverLoad(anyOutput(() => fn(event)))(serverLoadEvent(event)));
 
 /** Runs `fn` as the adapter's form action for `event`. */
 const actOn = <A extends Record<string, any> | void, R, E, Returned extends ActionFailure<unknown>>(
   adapter: RequestRuntimeModule.RuntimeAdapter<R, Returned>,
   fn: TestHandler<A, R, E>,
   event: RequestEvent,
-): Promise<A | ActionFailureOf<E> | Returned> => Promise.resolve(adapter.action(fn)(event));
+): Promise<A | ActionFailureOf<E> | Returned> =>
+  Promise.resolve(adapter.action(anyOutput(fn))(event));
 
 /** Runs `fn` as the adapter's endpoint for `event`. */
 const respondOn = <R>(
