@@ -173,10 +173,11 @@ export function useDebouncedSearch<T, E = never, R = never>(
   // is pure allocation, so `runSync` cannot suspend.
   const queries = runSync(runtime)(Queue.unbounded<string>());
 
-  // Shut the queue down on unmount: `shutdown` completes synchronously and ends
-  // the `Stream.fromQueue` consumer, so nothing is left offering into it.
+  // Shut the queue down on unmount: `shutdown` is a pure synchronous
+  // operation (`Effect.sync`), so the unsafe form needs no runtime — the
+  // provided runtime may already be disposed by the time a teardown runs.
   $effect(() => () => {
-    runSync(runtime)(Queue.shutdown(queries));
+    Queue.shutdownUnsafe(queries);
   });
 
   const stream = Stream.fromQueue(queries).pipe(
