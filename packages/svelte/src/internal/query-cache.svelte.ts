@@ -29,7 +29,7 @@ export class QueryCacheEntry<A, E> {
   /** Wall-clock millis of the last successful fetch (`0` = never / stale). Plain field: read untracked (staleness is not reactive). */
   updatedAt = 0;
   subscribers = 0;
-  inflight: Option.Option<Fiber.Fiber<unknown, never>> = Option.none();
+  inflight: Option.Option<Fiber.Fiber<unknown>> = Option.none();
   gcTimer: Option.Option<ReturnType<typeof setTimeout>> = Option.none();
   /** The runtime of the last fetch, reused by key-level invalidation. */
   runtime: Option.Option<RuntimeLike<unknown>> = Option.none();
