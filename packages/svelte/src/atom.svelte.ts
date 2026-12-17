@@ -471,6 +471,7 @@ export function useAtomSet<A, E, W>(
 export function useAtomSet<R, W>(
   atom: Atom.Writable<R, W>,
   options: UseAtomSetOptions = {},
+  // oxlint-disable-next-line effect/no-unknown-returns -- the overloads give callers the precise setter type; this implementation signature is the union of all three modes
 ): (value: W | ((value: R) => W)) => void | Promise<unknown> {
   const resolved = resolveRegistry(options);
   if (!isBrowser() || Option.isNone(resolved)) {
@@ -483,24 +484,21 @@ export function useAtomSet<R, W>(
   const registry = resolved.value;
   $effect(() => registry.mount(atom));
   const mode = options.mode ?? "value";
+  // oxlint-disable-next-line effect/no-unknown-returns -- same union as the implementation signature above; the overloads narrow it for callers
   return (value: W | ((value: R) => W)): void | Promise<unknown> => {
     if (mode === "value") {
       if (P.isFunction(value)) {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: a function write is the updater branch of `W | ((value: R) => W)`; the non-function branch is handled below
-        registry.update(atom, value as (value: R) => W);
+        registry.update(atom, value);
       } else {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: P.isFunction excluded the updater branch, so the value is a plain `W`
-        registry.set(atom, value as W);
+        registry.set(atom, value);
       }
       return undefined;
     }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the promise/promiseExit overloads only accept `Writable<AsyncResult<A, E>, W>`, so a non-function write here is a plain `W`
     registry.set(atom, value as W);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the promise/promiseExit overloads only accept `Writable<AsyncResult<A, E>, W>`, so R is an AsyncResult here
-    const settled = nextSettledExit(
-      registry,
-      atom as Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>,
-    );
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the promise/promiseExit overloads only accept `Writable<AsyncResult<A, E>, W>`, so R is an AsyncResult on this path
+    const resultAtom = atom as Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>;
+    const settled = nextSettledExit(registry, resultAtom);
     return mode === "promise"
       ? settled.then((exit) =>
           Exit.isSuccess(exit)
@@ -792,8 +790,7 @@ export const ScopedAtom = {
         }
         return attempt.success;
       },
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the conditional signature hides the input parameter exactly when `Input` is `never`, matching the runtime `input?: Input`
-      provide: provide as ScopedAtom<A, Input>["provide"],
+      provide,
     };
   },
 };

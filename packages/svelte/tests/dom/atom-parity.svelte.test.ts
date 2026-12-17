@@ -10,7 +10,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import * as AtomRef from "effect/reactivity/AtomRef";
-import { afterEach, assert, describe, expect, it } from "vite-plus/test";
+import { it } from "@effect/vitest";
+import { afterEach, assert, describe, expect } from "vite-plus/test";
 import { makeAtomRegistry } from "../../src/atom.svelte.js";
 import ParityAtomRefProbe from "./ParityAtomRefProbe.svelte";
 import ParityInitialValuesProbe from "./ParityInitialValuesProbe.svelte";
@@ -176,17 +177,21 @@ describe("useAtomPromise", () => {
     await expect.poll(() => text(target, "post")).toEqual(Option.some("ready"));
   });
 
-  it("suspends while pending, then resolves", async () => {
-    const gate = await Effect.runPromise(Deferred.make<void>());
-    const atom = Atom.make(Deferred.await(gate).pipe(Effect.as("late")));
-    const target = mounter.mount(ParityPromiseProbe, { atom });
-    await flush();
+  it.effect("suspends while pending, then resolves", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const atom = Atom.make(Deferred.await(gate).pipe(Effect.as("late")));
+      const target = mounter.mount(ParityPromiseProbe, { atom });
+      yield* Effect.tryPromise(() => flush());
 
-    expect(text(target, "post")).toEqual(Option.some("loading"));
+      expect(text(target, "post")).toEqual(Option.some("loading"));
 
-    await Effect.runPromise(Deferred.succeed(gate, undefined));
-    await expect.poll(() => text(target, "post")).toEqual(Option.some("late"));
-  });
+      yield* Deferred.succeed(gate, undefined);
+      yield* Effect.tryPromise(async () => {
+        await expect.poll(() => text(target, "post")).toEqual(Option.some("late"));
+      });
+    }),
+  );
 });
 
 describe("ScopedAtom", () => {
