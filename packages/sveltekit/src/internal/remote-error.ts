@@ -155,7 +155,7 @@ export const decodeRemoteRejection = (
   reason: unknown,
   schema: Option.Option<RemoteErrorSchema>,
   // oxlint-disable-next-line effect/no-unknown-returns, effect/no-unknown-parameters -- a rejection reason is untyped by design
-): unknown => {
+) => {
   if (Option.isNone(schema) || schema.value === false) return reason;
   if (!isHttpErrorLike(reason)) {
     return new RemoteTransportError({ status: 0, body: reason });
@@ -183,7 +183,7 @@ export const decodeResourceError = (
   error: unknown,
   schema: Option.Option<RemoteErrorSchema>,
   // oxlint-disable-next-line effect/no-unknown-returns, effect/no-unknown-parameters -- a resource error is untyped by design
-): unknown => {
+) => {
   if (Option.isSome(schema)) return decodeRemoteRejection(error, schema);
   if (
     isHttpErrorLike(error) &&
