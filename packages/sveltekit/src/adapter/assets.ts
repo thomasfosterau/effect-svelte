@@ -16,6 +16,7 @@
  *   (`env.ASSETS`). Requires nothing.
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
@@ -49,19 +50,19 @@ const IMMUTABLE_HEADERS = { "cache-control": "public, max-age=31536000, immutabl
  * Parses an `Accept-Encoding` header into the set of accepted tokens (`q=0`
  * excluded; `*` included as `"*"`). An absent header accepts nothing.
  */
-const parseAcceptEncoding = (header: string | null): ReadonlySet<string> => {
-  const accepted = new Set<string>();
-  if (header === null) return accepted;
-  for (const part of header.split(",")) {
-    const [token, ...params] = part.split(";");
-    const name = token.trim().toLowerCase();
-    if (name === "") continue;
-    const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
-    if (q !== undefined && Number(q.slice(2)) === 0) continue;
-    accepted.add(name);
-  }
-  return accepted;
-};
+const parseAcceptEncoding = (header: Option.Option<string>): HashSet.HashSet<string> =>
+  Option.match(header, {
+    onNone: () => HashSet.empty<string>(),
+    onSome: (value) =>
+      Arr.reduce(value.split(","), HashSet.empty<string>(), (accepted, part) => {
+        const [token, ...params] = part.split(";");
+        const name = token.trim().toLowerCase();
+        if (name === "") return accepted;
+        const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+        if (q !== undefined && Number(q.slice(2)) === 0) return accepted;
+        return HashSet.add(accepted, name);
+      }),
+  });
 
 /**
  * Serve static client assets and prerendered pages from a build directory on
@@ -125,9 +126,11 @@ export const fileSystem = (config: {
             const stat = yield* fs.stat(filePath).pipe(Effect.option);
             if (Option.isNone(stat) || stat.value.type !== "File") return Option.none();
 
-            const accepted = parseAcceptEncoding(request.headers.get("accept-encoding"));
+            const accepted = parseAcceptEncoding(
+              Option.fromNullOr(request.headers.get("accept-encoding")),
+            );
             const accepts = (encoding: string): boolean =>
-              accepted.has(encoding) || accepted.has("*");
+              HashSet.has(accepted, encoding) || HashSet.has(accepted, "*");
             const sibling = accepts("br") ? ".br" : accepts("gzip") ? ".gz" : undefined;
             let servedPath = filePath;
             let responseHeaders = headers;
