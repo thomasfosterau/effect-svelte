@@ -46,6 +46,16 @@ export type FileSystemAssetServices = FileSystem.FileSystem | Path.Path | HttpPl
 
 const IMMUTABLE_HEADERS = { "cache-control": "public, max-age=31536000, immutable" };
 
+/** Weak ETag comparison (RFC 9110 §13.1.2): `W/` prefixes are ignored. */
+const weakEtag = (etag: string): string => (etag.startsWith("W/") ? etag.slice(2) : etag);
+
+/** Whether an `If-None-Match` header value matches `etag` (weakly). */
+const etagMatches = (ifNoneMatch: string, etag: string): boolean =>
+  ifNoneMatch.split(",").some((candidate) => {
+    const c = candidate.trim();
+    return c === "*" || weakEtag(c) === weakEtag(etag);
+  });
+
 /**
  * Parses an `Accept-Encoding` header into the set of accepted tokens (`q=0`
  * excluded; `*` included as `"*"`). An absent header accepts nothing.
@@ -84,8 +94,16 @@ export const fileSystem = (config: {
    * `prerendered` `Set`, or any iterable of paths).
    */
   readonly prerendered: Iterable<string>;
+  /**
+   * The client files the build wrote, as URL paths (the build's
+   * `manifest.js` `clientFiles` set). When given, a pathname not in the set
+   * is not an asset and never touches the disk; when omitted, the disk is
+   * stat'ed as before (hand-written `makeHandler` callers).
+   */
+  readonly files?: Iterable<string>;
 }): AssetSource<FileSystemAssetServices> => {
   const prerendered = HashSet.fromIterable(config.prerendered);
+  const files = config.files === undefined ? undefined : HashSet.fromIterable(config.files);
   return {
     serveAsset: (request, pathname) =>
       Effect.gen(function* () {
@@ -112,7 +130,7 @@ export const fileSystem = (config: {
         const serveFile = (
           root: string,
           candidate: string,
-          headers?: Record<string, string>,
+          baseHeaders?: Record<string, string>,
         ): Effect.Effect<
           Option.Option<HttpServerResponse.HttpServerResponse>,
           never,
@@ -133,14 +151,14 @@ export const fileSystem = (config: {
               HashSet.has(accepted, encoding) || HashSet.has(accepted, "*");
             const sibling = accepts("br") ? ".br" : accepts("gzip") ? ".gz" : undefined;
             let servedPath = filePath;
-            let responseHeaders = headers;
+            let responseHeaders = baseHeaders;
             if (sibling !== undefined) {
               const compressedPath = filePath + sibling;
               const compressedStat = yield* fs.stat(compressedPath).pipe(Effect.option);
               if (Option.isSome(compressedStat) && compressedStat.value.type === "File") {
                 servedPath = compressedPath;
                 responseHeaders = {
-                  ...headers,
+                  ...baseHeaders,
                   "content-encoding": sibling === ".br" ? "br" : "gzip",
                   vary: "accept-encoding",
                 };
@@ -150,17 +168,53 @@ export const fileSystem = (config: {
             const response = yield* HttpServerResponse.file(servedPath, {
               headers: responseHeaders,
             }).pipe(Effect.orDie);
+
+            // Conditional request (RFC 9110 §13): when the client already
+            // holds this exact representation, answer 304 with no body. The
+            // ETag is the served file's own, so a precompressed sibling (see
+            // `precompress`) is a distinct representation with its own ETag.
+            const responseEtag = response.headers["etag"];
+            const responseLastModified = response.headers["last-modified"];
+            const ifNoneMatch = request.headers.get("if-none-match");
+            const ifModifiedSince = request.headers.get("if-modified-since");
+            const notModified =
+              (ifNoneMatch !== null &&
+                responseEtag !== undefined &&
+                etagMatches(ifNoneMatch, responseEtag)) ||
+              (ifNoneMatch === null &&
+                ifModifiedSince !== null &&
+                responseLastModified !== undefined &&
+                // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
+                Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
+            if (notModified) {
+              const notModifiedHeaders = Arr.reduce<string, Record<string, string>>(
+                ["cache-control", "etag", "last-modified", "vary"],
+                {},
+                (acc, key) => {
+                  const value = response.headers[key];
+                  return value !== undefined ? { ...acc, [key]: value } : acc;
+                },
+              );
+              return Option.some(
+                HttpServerResponse.empty({ status: 304, headers: notModifiedHeaders }),
+              );
+            }
+
             return Option.some(response);
           });
 
         // 1. Static client assets (hashed build assets get immutable caching).
-        const isImmutable = pathname.startsWith(immutablePrefix);
-        const asset = yield* serveFile(
-          clientDir,
-          pathname,
-          isImmutable ? IMMUTABLE_HEADERS : undefined,
-        );
-        if (Option.isSome(asset)) return asset;
+        //    With a build file list, unlisted paths skip the disk entirely —
+        //    for an SSR route that is one failed `stat` saved per request.
+        if (files === undefined || HashSet.has(files, pathname)) {
+          const isImmutable = pathname.startsWith(immutablePrefix);
+          const asset = yield* serveFile(
+            clientDir,
+            pathname,
+            isImmutable ? IMMUTABLE_HEADERS : undefined,
+          );
+          if (Option.isSome(asset)) return asset;
+        }
 
         // 2. Prerendered pages.
         if (HashSet.has(prerendered, pathname) || HashSet.has(prerendered, pathname + "/")) {
@@ -204,20 +258,61 @@ export class AssetFetchError extends Schema.TaggedError<AssetFetchError>()("Asse
  * This is one provided convenience, not the assumption: pass any object with a
  * `fetch` (R2, KV, a CDN passthrough) or a custom {@link AssetSource}.
  */
-export const cloudflareAssets = (assets: {
-  fetch: (request: Request) => Promise<Response> | Response;
-}): AssetSource => ({
-  serveAsset: (request) =>
-    Effect.gen(function* () {
-      if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
-      const response = yield* Effect.tryPromise({
-        try: async () => assets.fetch(request),
-        catch: (cause) => new AssetFetchError({ url: request.url, cause }),
-      }).pipe(Effect.orDie);
-      if (response.status === 404) return Option.none();
-      return Option.some(HttpServerResponse.fromWeb(response));
-    }),
-});
+export const cloudflareAssets = (
+  assets: {
+    fetch: (request: Request) => Promise<Response> | Response;
+  },
+  options?: {
+    /**
+     * The build's client file URL paths (`manifest.js`'s `clientFiles`). When
+     * given together with `prerendered`, the binding is only asked for listed
+     * paths — with Workers static assets serving every existing file before
+     * the Worker runs, an SSR page would otherwise pay a binding round trip
+     * that can only 404. Omit both to forward every GET/HEAD (custom R2/KV
+     * sources, or deployments with `run_worker_first` serving extra files).
+     */
+    readonly files?: Iterable<string>;
+    /** The build's prerendered paths (`manifest.js`'s `prerendered`). */
+    readonly prerendered?: Iterable<string>;
+    /**
+     * `"passthrough"` returns the binding's `Response` unchanged
+     * (`HttpServerResponse.raw`) instead of converting it with `fromWeb`, so a
+     * web handler serves the native body. Only for web-handler output (the
+     * generated Workers fetch entry sets it); the Node server cannot write a
+     * raw `Response` body.
+     */
+    readonly webResponses?: "passthrough";
+  },
+): AssetSource => {
+  const files = options?.files === undefined ? undefined : HashSet.fromIterable(options.files);
+  const prerendered =
+    options?.prerendered === undefined ? undefined : HashSet.fromIterable(options.prerendered);
+  return {
+    serveAsset: (request, pathname) =>
+      Effect.gen(function* () {
+        if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
+        if (
+          files !== undefined &&
+          prerendered !== undefined &&
+          !HashSet.has(files, pathname) &&
+          !HashSet.has(prerendered, pathname) &&
+          !HashSet.has(prerendered, `${pathname}/`)
+        ) {
+          return Option.none();
+        }
+        const response = yield* Effect.tryPromise({
+          try: async () => assets.fetch(request),
+          catch: (cause) => new AssetFetchError({ url: request.url, cause }),
+        }).pipe(Effect.orDie);
+        if (response.status === 404) return Option.none();
+        return Option.some(
+          options?.webResponses === "passthrough"
+            ? HttpServerResponse.raw(response)
+            : HttpServerResponse.fromWeb(response),
+        );
+      }),
+  };
+};
 
 /** The {@link AssetSource} constructors, grouped for the adapter API. */
 export const AssetSource = {

@@ -300,7 +300,7 @@ export function useReactiveMutation<A, E, R>(
 
       const mutationEffect = Reactivity.mutation(currentEffect, currentKeys);
       const runningFiber = runFork(runtime)(mutationEffect);
-      trackFiber(runtime)(slot, runningFiber, (exit) => state.settle(exit));
+      trackFiber(slot, runningFiber, (exit) => state.settle(exit));
     });
 
   $effect(() => {
@@ -318,66 +318,6 @@ export function useReactiveMutation<A, E, R>(
     run,
   };
 }
-
-/**
- * Deprecated alias of {@link useReactiveQuery}: creates a reactive query that
- * re-runs when the specified Reactivity keys are invalidated. Nothing is
- * thrown: failures and defects settle `current` to a `Failure`.
- *
- * @deprecated Use {@link useReactiveQuery} instead; removed in the next minor release.
- */
-export const reactiveQuery: typeof useReactiveQuery = useReactiveQuery;
-
-/**
- * Deprecated alias of {@link useReactiveStream}: runs an Effect once, then
- * again each time the specified Reactivity keys are invalidated, collecting
- * every result. Nothing is thrown: a failure or defect settles `current` to a
- * `Failure`.
- *
- * @deprecated Use {@link useReactiveStream} instead; removed in the next minor release.
- */
-export const reactiveStream: typeof useReactiveStream = useReactiveStream;
-
-/**
- * Deprecated alias of {@link useReactiveMutation}: runs a mutation Effect and,
- * when it succeeds, invalidates the specified Reactivity keys. Nothing is thrown: failures and
- * defects settle `current` to a `Failure`.
- *
- * @deprecated Use {@link useReactiveMutation} instead; removed in the next minor release.
- */
-export const reactiveMutation: typeof useReactiveMutation = useReactiveMutation;
-
-/**
- * Deprecated alias of {@link UseReactiveOptions}: the options the
- * `useReactive*` hooks and {@link useInvalidateKeys} take.
- *
- * @deprecated Use {@link UseReactiveOptions} instead; removed in the next minor release.
- */
-export type ReactiveOptions<R> = UseReactiveOptions<R>;
-
-/**
- * Deprecated alias of {@link UseReactiveQueryReturn}: the handle
- * {@link useReactiveQuery} returns.
- *
- * @deprecated Use {@link UseReactiveQueryReturn} instead; removed in the next minor release.
- */
-export type ReactiveQueryReturn<A, E> = UseReactiveQueryReturn<A, E>;
-
-/**
- * Deprecated alias of {@link UseReactiveStreamReturn}: the handle
- * {@link useReactiveStream} returns.
- *
- * @deprecated Use {@link UseReactiveStreamReturn} instead; removed in the next minor release.
- */
-export type ReactiveStreamReturn<A, E> = UseReactiveStreamReturn<A, E>;
-
-/**
- * Deprecated alias of {@link UseReactiveMutationReturn}: the handle
- * {@link useReactiveMutation} returns.
- *
- * @deprecated Use {@link UseReactiveMutationReturn} instead; removed in the next minor release.
- */
-export type ReactiveMutationReturn<A, E> = UseReactiveMutationReturn<A, E>;
 
 /**
  * Returns a function that manually invalidates reactivity keys, causing any

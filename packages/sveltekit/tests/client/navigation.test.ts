@@ -5,6 +5,7 @@
  * cause, never as a defect.
  */
 
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -57,9 +58,8 @@ const wrappers: ReadonlyArray<
 ];
 
 describe("Navigation promise wrappers: success", () => {
-  it.effect.each(wrappers)(
-    "%s forwards its arguments and succeeds",
-    ([operation, run, expectedArgs]) =>
+  Arr.forEach(wrappers, ([operation, run, expectedArgs]) =>
+    it.effect("%s forwards its arguments and succeeds", () =>
       Effect.gen(function* () {
         const calls: Array<Array<unknown>> = [];
         navigationStubs[operation] = (...args) => {
@@ -70,6 +70,7 @@ describe("Navigation promise wrappers: success", () => {
         yield* run();
         expect(calls).toEqual([expectedArgs]);
       }),
+    ),
   );
 
   it.effect("preloadData succeeds with SvelteKit's result", () =>
@@ -83,9 +84,8 @@ describe("Navigation promise wrappers: success", () => {
 });
 
 describe("Navigation promise wrappers: failure", () => {
-  it.effect.each(wrappers)(
-    "%s fails with a NavigationError carrying the rejection",
-    ([operation, run]) =>
+  Arr.forEach(wrappers, ([operation, run]) =>
+    it.effect("%s fails with a NavigationError carrying the rejection", () =>
       Effect.gen(function* () {
         const cause = new ForeignError(`${operation} rejected`);
         navigationStubs[operation] = () => Promise.reject(cause);
@@ -93,11 +93,11 @@ describe("Navigation promise wrappers: failure", () => {
         const error = yield* failureOf(run());
         expect(error).toMatchObject({ _tag: "NavigationError", operation, cause });
       }),
+    ),
   );
 
-  it.effect.each(wrappers)(
-    "%s fails with a NavigationError when SvelteKit throws synchronously",
-    ([operation, run]) => {
+  Arr.forEach(wrappers, ([operation, run]) =>
+    it.effect("%s fails with a NavigationError when SvelteKit throws synchronously", () => {
       // Kit's server build throws synchronously (`server_api_unavailable`);
       // `invalidate` also throws synchronously on an unparseable URL.
       const cause = new ForeignError(`Cannot call ${operation}(...) on the server`);
@@ -109,7 +109,7 @@ describe("Navigation promise wrappers: failure", () => {
         const error = yield* failureOf(run());
         expect(error).toMatchObject({ _tag: "NavigationError", operation, cause });
       });
-    },
+    }),
   );
 
   it.effect("is a NavigationError instance that Effect.catchTag recovers from", () =>

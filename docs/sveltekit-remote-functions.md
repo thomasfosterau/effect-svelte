@@ -62,7 +62,35 @@ The `Remote` namespace turns a remote call into an Effect. It is exported from b
 | `Remote.submitFormWithUpdates(submit, ...qs)`          | Runs `submit()` and refreshes the given queries in the same round trip                                       |
 | `Remote.liveQueryStream(liveQuery)`                    | A live query (`query.live(...)`) as a `Stream` of every update the server pushes (`Stream<Output, unknown>`) |
 
-Each call fails with the remote call's rejection reason, typed `unknown` and passed through unchanged. On the client, a server-side `error()` arrives as SvelteKit's `HttpError`; a server-side `redirect()` navigates instead of failing (commands may not `redirect()`, and SvelteKit rejects one with an `Error`).
+Each call fails with the remote call's rejection reason. For a remote function created by `RemoteFunction`'s factories, that failure is the handler's typed error channel `E` (or a `RemoteTransportError`) — see [Typed error channels](#typed-error-channels) below. For any other remote function it is the raw rejection, typed `unknown`, passed through unchanged. On the client, a server-side `error()` arrives as SvelteKit's `HttpError`; a server-side `redirect()` navigates instead of failing (commands may not `redirect()`, and SvelteKit rejects one with an `Error`).
+
+## Typed error channels
+
+A remote function's handler has an error type `E`, and that type travels with the function: every `RemoteFunction` factory attaches it as a phantom, so the `Remote` call helpers return `Effect<Output, E | RemoteTransportError>` (and `useRemoteQuery` gives `AsyncResult<T, E | RemoteTransportError>`) with no second import:
+
+```ts
+// posts.remote.ts (server)
+class PostNotFound extends Schema.TaggedError<PostNotFound>()("PostNotFound", {
+  id: Schema.String,
+}) {}
+export const getPost = RemoteFunction.query(PostId, (id) => Posts.get(id)); // Effect<Post, PostNotFound, ...>
+
+// client
+const post = yield * Remote.callQuery(getPost, id);
+//    ^ Effect<Post, PostNotFound | RemoteTransportError>
+```
+
+At runtime, when a handler's typed failure is translated to SvelteKit's `error(status, body)`, the encoded error is attached to the body under the reserved key `"effect-sveltekit/error"` (a custom `handleError` must pass the key through, or the client decodes the failure as a `RemoteTransportError`). The client decodes the key back into `E`; anything else — a network failure, a 5xx, a framework 404/413, a validation 400, or a body the schema rejects — becomes `RemoteTransportError` (carrying `status` and the raw body), never a defect.
+
+By default the plain fields of the error travel (its `_tag`, `message`, and own fields). Pass an `error` schema to encode/decode structurally and to narrow the channel to the schema's type:
+
+```ts
+export const getPost = RemoteFunction.query(PostId, (id) => Posts.get(id), {
+  error: Schema.Union([PostNotFound, Forbidden]),
+});
+```
+
+`error: false` opts the function out: no encoding, and the client failure is the raw rejection. Remote functions not created by these factories behave exactly as before.
 
 ```ts
 import { liveQueryStream } from "@thomasfosterau/effect-sveltekit/client";

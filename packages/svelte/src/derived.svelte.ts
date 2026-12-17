@@ -121,7 +121,7 @@ export function useDerived<A, E, R>(
         );
       }
       // Settle the result when the fiber completes, unless deps changed first.
-      trackFiber(runtime)(slot, runningFiber, (exit) => state.settle(exit));
+      trackFiber(slot, runningFiber, (exit) => state.settle(exit));
     });
 
     // Cleanup: interrupt the fiber when dependencies change or component unmounts
@@ -137,11 +137,3 @@ export function useDerived<A, E, R>(
     },
   };
 }
-
-/**
- * Deprecated alias of {@link UseDerivedReturn}: the handle {@link useDerived}
- * returns.
- *
- * @deprecated Use {@link UseDerivedReturn} instead; removed in the next minor release.
- */
-export type DerivedReturn<A, E> = UseDerivedReturn<A, E>;

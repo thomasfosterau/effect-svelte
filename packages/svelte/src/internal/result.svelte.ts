@@ -44,6 +44,9 @@ export interface ResultState<A, E> {
   /** Replace the result with a non-waiting `Success`. */
   succeed(value: A): void;
 
+  /** Replace the result wholesale (used to mirror a shared cache entry). */
+  set(result: AsyncResult.AsyncResult<A, E>): void;
+
   /**
    * Replace the result with a `Failure` (carrying the previous success
    * forward). Interrupt-only causes are ignored.
@@ -76,6 +79,9 @@ export function makeResult<A, E>(): ResultState<A, E> {
     },
     succeed(value) {
       current = AsyncResult.success<A, E>(value);
+    },
+    set(result) {
+      current = result;
     },
     failCause(cause) {
       if (Cause.hasInterrupts(cause)) return;

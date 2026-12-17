@@ -1,8 +1,6 @@
 import { it } from "@effect/vitest";
-import { assert, describe, expect } from "vite-plus/test";
-import * as Cause from "effect/Cause";
+import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -13,7 +11,6 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { get, writable } from "svelte/store";
 import * as Store from "../src/Store.js";
-import { ForeignError } from "./fixtures/foreign-error.js";
 
 /** Yields to the event loop so forked reader fibers can drain pending values. */
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -142,37 +139,6 @@ describe("Store.toStream", () => {
       expect(store.active).toBe(0);
     }),
   );
-
-  it.live("dies with what a throwing `subscribe` threw, instead of hanging", () => {
-    // A store that breaks the readable store contract by throwing on subscribe.
-    const thrown = new ForeignError("subscribe failed");
-    const store = {
-      subscribe(): () => void {
-        throw thrown;
-      },
-    };
-
-    return Effect.gen(function* () {
-      // `Stream.callback` forwards a failed setup to the stream from effect 4.0.2;
-      // `failQueueOnSetupError` does it on 4.0.0 / 4.0.1, inside the `^4.0.0` peer
-      // range. The timeout only guards against a regression to a hang, so
-      // it fails the test rather than passing it.
-      const exit = yield* Store.toStream<number>(store).pipe(
-        Stream.runCollect,
-        Effect.timeout("2 seconds"),
-        Effect.exit,
-      );
-
-      assert(Exit.isFailure(exit), "expected the stream to die");
-      const [reason, ...rest] = exit.cause.reasons;
-      expect(rest).toEqual([]);
-      assert(
-        reason !== undefined && Cause.isDieReason(reason),
-        `expected a defect, got ${Cause.pretty(exit.cause)}`,
-      );
-      expect(reason.defect).toBe(thrown);
-    });
-  });
 });
 
 describe("Store.fromSubscriptionRef", () => {

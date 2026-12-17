@@ -76,7 +76,7 @@
   "scripts": {
     "docgen": "docgen",
     "build": "vp pack",
-    "check": "svelte-check --tsconfig ./tsconfig.json --threshold error",
+    "check": "tsc6 --noEmit -p tsconfig.json",
     "test:unit": "vp test run"
   },
   "dependencies": {

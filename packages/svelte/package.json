@@ -36,6 +36,11 @@
       "types": "./dist/index.d.ts",
       "svelte": "./dist/index.js",
       "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "svelte": "./dist/testing.js",
+      "import": "./dist/testing.js"
     }
   },
   "publishConfig": {
@@ -44,7 +49,7 @@
   "scripts": {
     "docgen": "docgen",
     "build": "vp pack",
-    "check": "svelte-check --tsconfig ./tsconfig.json --threshold error",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test:unit": "vp test run"
   },
   "devDependencies": {

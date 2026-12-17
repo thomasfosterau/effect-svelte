@@ -144,12 +144,6 @@ export class SvelteKitRuntime {
   }
 
   /**
-   * The base layer for SvelteKit without request-specific services.
-   * Use this for effects that don't need access to the request.
-   */
-  static readonly baseLayer = Layer.empty;
-
-  /**
    * Creates a runtime from a custom layer.
    *
    * @param layer - The layer to use for the runtime
