@@ -16,6 +16,7 @@
  *   (`env.ASSETS`). Requires nothing.
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
@@ -44,6 +45,16 @@ export interface AssetSource<R = never> {
 export type FileSystemAssetServices = FileSystem.FileSystem | Path.Path | HttpPlatform.HttpPlatform;
 
 const IMMUTABLE_HEADERS = { "cache-control": "public, max-age=31536000, immutable" };
+
+/** Weak ETag comparison (RFC 9110 §13.1.2): `W/` prefixes are ignored. */
+const weakEtag = (etag: string): string => (etag.startsWith("W/") ? etag.slice(2) : etag);
+
+/** Whether an `If-None-Match` header value matches `etag` (weakly). */
+const etagMatches = (ifNoneMatch: string, etag: string): boolean =>
+  ifNoneMatch.split(",").some((candidate) => {
+    const c = candidate.trim();
+    return c === "*" || weakEtag(c) === weakEtag(etag);
+  });
 
 /**
  * Serve static client assets and prerendered pages from a build directory on
@@ -89,7 +100,7 @@ export const fileSystem = (config: {
         const serveFile = (
           root: string,
           candidate: string,
-          headers?: Record<string, string>,
+          baseHeaders?: Record<string, string>,
         ): Effect.Effect<
           Option.Option<HttpServerResponse.HttpServerResponse>,
           never,
@@ -103,9 +114,41 @@ export const fileSystem = (config: {
             const stat = yield* fs.stat(filePath).pipe(Effect.option);
             if (Option.isNone(stat) || stat.value.type !== "File") return Option.none();
 
-            const response = yield* HttpServerResponse.file(filePath, { headers }).pipe(
-              Effect.orDie,
-            );
+            const response = yield* HttpServerResponse.file(filePath, {
+              headers: baseHeaders,
+            }).pipe(Effect.orDie);
+
+            // Conditional request (RFC 9110 §13): when the client already
+            // holds this exact representation, answer 304 with no body. The
+            // ETag is the served file's own, so a precompressed sibling (see
+            // `precompress`) is a distinct representation with its own ETag.
+            const responseEtag = response.headers["etag"];
+            const responseLastModified = response.headers["last-modified"];
+            const ifNoneMatch = request.headers.get("if-none-match");
+            const ifModifiedSince = request.headers.get("if-modified-since");
+            const notModified =
+              (ifNoneMatch !== null &&
+                responseEtag !== undefined &&
+                etagMatches(ifNoneMatch, responseEtag)) ||
+              (ifNoneMatch === null &&
+                ifModifiedSince !== null &&
+                responseLastModified !== undefined &&
+                // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
+                Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
+            if (notModified) {
+              const notModifiedHeaders = Arr.reduce<string, Record<string, string>>(
+                ["cache-control", "etag", "last-modified", "vary"],
+                {},
+                (acc, key) => {
+                  const value = response.headers[key];
+                  return value !== undefined ? { ...acc, [key]: value } : acc;
+                },
+              );
+              return Option.some(
+                HttpServerResponse.empty({ status: 304, headers: notModifiedHeaders }),
+              );
+            }
+
             return Option.some(response);
           });
 
