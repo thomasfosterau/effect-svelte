@@ -49,6 +49,8 @@ export interface EffectAdapterOptions {
   readonly out?: string;
   /**
    * Precompress static assets and prerendered pages with gzip and brotli.
+   * The Node server then serves the `.br` / `.gz` sibling matching the
+   * request's `Accept-Encoding`.
    * @default true
    */
   readonly precompress?: boolean;

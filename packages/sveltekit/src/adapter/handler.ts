@@ -333,6 +333,7 @@ export const makeHandler = (
       assets: AssetSource.fileSystem({
         dir: options.dir,
         appPath: options.appPath,
+        base: options.base,
         prerendered: options.prerendered,
       }),
     });
