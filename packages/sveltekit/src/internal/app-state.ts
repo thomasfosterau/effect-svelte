@@ -20,7 +20,6 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { runSync } from "./run.js";
-import { failQueueOnSetupError } from "./stream-callback.js";
 
 /**
  * The fields of SvelteKit's `page` we snapshot, as a plain readonly record
@@ -152,7 +151,7 @@ export function watchedStream<A>(watch: Watch, read: () => A): Stream.Stream<A> 
         }),
       ),
       (dispose) => Effect.sync(dispose),
-    ).pipe(failQueueOnSetupError(queue)),
+    ),
   );
 }
 
