@@ -24,6 +24,7 @@ const mockBuilder = (
   calls: BuilderCall[],
   base: Builder["config"]["paths"]["base"] = "",
   compressed: () => ReturnType<Builder["compress"]> = () => Promise.resolve([]),
+  clientFiles: Array<string> = [],
 ): AdaptBuilder => {
   const record =
     <R>(method: string, result: R) =>
@@ -48,7 +49,7 @@ const mockBuilder = (
     }),
     config: { paths: { base } },
     prerendered: { paths: ["/about", "/"] },
-    writeClient: record("writeClient", []),
+    writeClient: record("writeClient", clientFiles),
     writePrerendered: record("writePrerendered", []),
     writeServer: record("writeServer", []),
     compress: (directory) => {
@@ -255,6 +256,7 @@ describe("effectAdapter", () => {
         expect(manifest).toContain('export const prerendered = new Set(["/about","/"]);');
         expect(manifest).toContain('export const base = "";');
         expect(manifest).toContain('export const appPath = "_app";');
+        expect(manifest).toContain("export const clientFiles = new Set([]);");
       }),
     ),
   );
@@ -276,7 +278,9 @@ describe("effectAdapter", () => {
           'import { makeHandler } from "@thomasfosterau/effect-sveltekit/adapter/handler"',
         );
         expect(handler).toContain('import { server } from "./server.js"');
-        expect(handler).toContain('import { prerendered, base, appPath } from "./manifest.js"');
+        expect(handler).toContain(
+          'import { prerendered, base, appPath, clientFiles } from "./manifest.js"',
+        );
         expect(handler).toContain('envPrefix: "MY_"');
 
         const entry = yield* fs.readFileString(path.join(out, "index.js"));
@@ -310,7 +314,9 @@ describe("effectAdapter", () => {
         expect(entry).toContain(
           'import { makeHandlerWith, AssetSource, toWebHandler } from "@thomasfosterau/effect-sveltekit/adapter/handler"',
         );
-        expect(entry).toContain("AssetSource.cloudflareAssets(env.ASSETS)");
+        expect(entry).toContain(
+          "AssetSource.cloudflareAssets(env.ASSETS, { files: clientFiles, prerendered })",
+        );
         expect(entry).toContain("export default {");
         expect(entry).toContain("fetch(request, env, ctx)");
         expect(entry).toContain('envPrefix: "CF_"');
@@ -361,7 +367,7 @@ describe("effectAdapter", () => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const calls: BuilderCall[] = [];
-        const builder = mockBuilder(calls, "/my-app");
+        const builder = mockBuilder(calls, "/my-app", undefined, ["_app/immutable/chunks/app.js"]);
 
         const adapter = effectAdapter({ out, precompress: false });
         yield* adapt(adapter, builder);
@@ -371,6 +377,9 @@ describe("effectAdapter", () => {
 
         const manifest = yield* fs.readFileString(path.join(out, "manifest.js"));
         expect(manifest).toContain('export const base = "/my-app";');
+        expect(manifest).toContain(
+          'export const clientFiles = new Set(["/my-app/_app/immutable/chunks/app.js"]);',
+        );
       }),
     ),
   );

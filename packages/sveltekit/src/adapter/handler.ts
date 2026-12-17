@@ -73,6 +73,12 @@ export interface SvelteKitHandlerOptions {
   readonly prerendered: Iterable<string>;
   /** The configured `paths.base`, exported by the build output (`./manifest.js`). */
   readonly base: string;
+  /**
+   * The client files the build wrote, as URL paths (the build's `manifest.js`
+   * `clientFiles` set). When given, asset lookups for unlisted paths skip the
+   * disk entirely. Optional: hand-written `makeHandler` callers may omit it.
+   */
+  readonly clientFiles?: Iterable<string>;
   /** Absolute path of the build output directory (contains `client/`, `server/`, `prerendered/`). */
   readonly dir: string;
   /**
@@ -334,6 +340,7 @@ export const makeHandler = (
         dir: options.dir,
         appPath: options.appPath,
         prerendered: options.prerendered,
+        ...(options.clientFiles !== undefined ? { files: options.clientFiles } : {}),
       }),
     });
   });
