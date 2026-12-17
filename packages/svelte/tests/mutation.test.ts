@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -214,15 +215,29 @@ describe("makeMutation", () => {
     const runtime = ManagedRuntime.make(Layer.empty);
     const state = fakeResult<string, never>();
 
-    const core = makeMutation(runtime, state, (input: { value: string; delay: number }) =>
-      Effect.delay(Effect.succeed(input.value), `${input.delay} millis`),
+    // Each run waits on a gate the test completes in its chosen order, so the
+    // sequencing is deterministic — no racing real delays.
+    const core = makeMutation(
+      runtime,
+      state,
+      (input: { value: string; gate: Deferred.Deferred<void> }) =>
+        Effect.andThen(Deferred.await(input.gate), Effect.succeed(input.value)),
     );
 
-    core.mutate({ value: "slow", delay: 40 });
-    core.mutate({ value: "fast", delay: 5 });
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    const slowGate = Deferred.makeUnsafe<void>();
+    const fastGate = Deferred.makeUnsafe<void>();
+    core.mutate({ value: "slow", gate: slowGate });
+    core.mutate({ value: "fast", gate: fastGate });
+    await flush();
+
+    // Complete "fast" first; its result lands.
+    Deferred.doneUnsafe(fastGate, Effect.void);
+    await flush();
+    expect(Option.getOrUndefined(AsyncResult.value(state.current))).toBe("fast");
 
     // The slow (superseded) run must not clobber the fast result.
+    Deferred.doneUnsafe(slowGate, Effect.void);
+    await flush();
     expect(Option.getOrUndefined(AsyncResult.value(state.current))).toBe("fast");
 
     await runtime.dispose();
