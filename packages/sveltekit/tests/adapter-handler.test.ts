@@ -211,8 +211,7 @@ describe("makeHandler", () => {
           const etag = first.headers["etag"];
           expect(etag).toBeDefined();
           const revalidated = yield* client.get("/favicon.png", {
-            // SAFETY: etag asserted defined two lines above
-            headers: { "if-none-match": etag as string },
+            headers: { "if-none-match": etag },
           });
           return {
             status: revalidated.status,
@@ -252,8 +251,7 @@ describe("makeHandler", () => {
           const lastModified = first.headers["last-modified"];
           expect(lastModified).toBeDefined();
           const revalidated = yield* client.get("/about", {
-            // SAFETY: lastModified asserted defined two lines above
-            headers: { "if-modified-since": lastModified as string },
+            headers: { "if-modified-since": lastModified },
           });
           return { status: revalidated.status, lastModified: revalidated.headers["last-modified"] };
         }),

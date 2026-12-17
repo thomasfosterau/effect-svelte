@@ -92,7 +92,7 @@ export const fileSystem = (config: {
         const serveFile = (
           root: string,
           candidate: string,
-          headers?: Record<string, string>,
+          baseHeaders?: Record<string, string>,
         ): Effect.Effect<
           Option.Option<HttpServerResponse.HttpServerResponse>,
           never,
@@ -106,9 +106,9 @@ export const fileSystem = (config: {
             const stat = yield* fs.stat(filePath).pipe(Effect.option);
             if (Option.isNone(stat) || stat.value.type !== "File") return Option.none();
 
-            const response = yield* HttpServerResponse.file(filePath, { headers }).pipe(
-              Effect.orDie,
-            );
+            const response = yield* HttpServerResponse.file(filePath, {
+              headers: baseHeaders,
+            }).pipe(Effect.orDie);
 
             // Conditional request (RFC 9110 §13): when the client already
             // holds this exact representation, answer 304 with no body. The
@@ -128,12 +128,12 @@ export const fileSystem = (config: {
                 // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
                 Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
             if (notModified) {
-              const notModifiedHeaders = Arr.reduce(
+              const notModifiedHeaders = Arr.reduce<string, Record<string, string>>(
                 ["cache-control", "etag", "last-modified", "vary"],
-                {} as Record<string, string>,
-                (headers, key) => {
+                {},
+                (acc, key) => {
                   const value = response.headers[key];
-                  return value !== undefined ? { ...headers, [key]: value } : headers;
+                  return value !== undefined ? { ...acc, [key]: value } : acc;
                 },
               );
               return Option.some(
