@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Server, ServerInitOptions } from "@sveltejs/kit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { AssetSource, makeHandlerWith, toWebHandler } from "../src/adapter/handler.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
@@ -132,12 +133,13 @@ describe("toWebHandler with AssetSource.cloudflareAssets", () => {
   });
 
   it('passes the SSR Response through unchanged with webResponses: "passthrough"', async () => {
-    let ssrResponse: Response | undefined;
+    let ssrResponse = Option.none<Response>();
     class RecordingServer implements Server {
       async init(_options: ServerInitOptions): Promise<void> {}
       async respond(request: Request): Promise<Response> {
-        ssrResponse = Response.json({ url: request.url }, { headers: { "x-ssr": "1" } });
-        return ssrResponse;
+        const response = Response.json({ url: request.url }, { headers: { "x-ssr": "1" } });
+        ssrResponse = Option.some(response);
+        return response;
       }
     }
     const fetchHandler = toWebHandler(
@@ -152,7 +154,7 @@ describe("toWebHandler with AssetSource.cloudflareAssets", () => {
       Layer.empty,
     );
     const response = await fetchHandler(new Request("http://localhost/dynamic"));
-    expect(response).toBe(ssrResponse);
+    expect(Option.isSome(ssrResponse) && response === ssrResponse.value).toBe(true);
   });
 
   it("supports a custom AssetSource", async () => {
