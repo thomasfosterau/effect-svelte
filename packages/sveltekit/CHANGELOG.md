@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-sveltekit
 
+## 0.14.1
+
+### Patch Changes
+
+- 89dedb0: `Transportable` accepts `null` and `undefined` inside a union (`string | null`), which it rejected as a symbol.
+- @thomasfosterau/effect-svelte@0.14.1
+
 ## 0.14.0
 
 ### Minor Changes
