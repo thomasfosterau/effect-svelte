@@ -9,7 +9,8 @@ import type { RuntimeLike } from "./internal/run.js";
  * services `Context.Context` (e.g. `Context.empty()`) or a `ManagedRuntime`
  * (e.g. `SvelteRuntime.defaultRuntime` / `SvelteRuntime.extend(...)`).
  */
-const runtimeKey = Symbol("@thomasfosterau/effect-svelte/runtime");
+/** @internal The `mount` context key {@link provideRuntime} sets. */
+export const runtimeContextKey = Symbol("@thomasfosterau/effect-svelte/runtime");
 
 /**
  * Thrown by {@link getRuntime} and `RuntimeContext.get` when no parent
@@ -40,14 +41,14 @@ class RuntimeNotFoundError extends Schema.TaggedError<RuntimeNotFoundError>()(
  * @internal
  */
 function ambientRuntime<R>(): RuntimeLike<R> {
-  if (!hasContext(runtimeKey)) {
+  if (!hasContext(runtimeContextKey)) {
     throw new RuntimeNotFoundError({
       message:
         "effect-svelte: No Effect runtime found in context. " +
         "Make sure you have called provideRuntime() in a parent component.",
     });
   }
-  return getContext<RuntimeLike<R>>(runtimeKey);
+  return getContext<RuntimeLike<R>>(runtimeContextKey);
 }
 
 /**
@@ -84,7 +85,7 @@ function getRuntimeContext(): RuntimeLike<never> {
  * ```
  */
 function provideRuntime<R = never>(runtime?: RuntimeLike<R>): void {
-  setContext<RuntimeLike<never>>(runtimeKey, runtime ?? defaultSvelteRuntime);
+  setContext<RuntimeLike<never>>(runtimeContextKey, runtime ?? defaultSvelteRuntime);
 }
 
 /**

@@ -200,6 +200,31 @@ For Svelte → Effect, `Store.toStream(store)` turns any Svelte readable store i
 
 The cookbook shows [a `MediaQuery` as an Effect `Stream`](cookbook.md#a-mediaquery-as-an-effect-stream) through `Store.toStream`.
 
+## Testing hooks and components
+
+The `./testing` subpath ships helpers for hook and component tests (happy-dom or a browser-like environment; no `@testing-library` dependency):
+
+```ts
+import { renderWithRuntime, flushEffects, text } from "@thomasfosterau/effect-svelte/testing";
+import { it } from "@effect/vitest";
+import { Effect, TestClock } from "effect";
+
+it.effect(
+  "debounces",
+  () =>
+    Effect.gen(function* () {
+      const view = yield* renderWithRuntime(Search, { props: {}, layer: SearchTest });
+      view.target; // the mount element
+      view.text("results"); // Option<string> of a [data-testid] element's text
+      yield* TestClock.adjust("300 millis"); // the runtime is built from the test's
+      yield* flushEffects; // context, so TestClock drives sleeps
+      // ...
+    }).pipe(Effect.scoped), // unmounts on scope close
+);
+```
+
+`renderWithRuntime(component, { props, layer?, runtime?, atomRegistry? })` mounts into a fresh element under `document.body` and provides the runtime through Svelte context: `runtime` when given, else the test's ambient Effect context merged with `layer` — so under `@effect/vitest`'s `it.effect` the ambient `TestClock` applies. The mount is scoped: it unmounts when the surrounding `Scope` closes. `flushEffects` yields one macrotask per round (draining forked Effect fibers) and runs `tick()` — bounded, no wall-clock waits.
+
 ## Linting with `@enfect/oxlint`
 
 `useEffect` is this package's Svelte hook, not React's. If you lint with [`@enfect/oxlint`](https://www.npmjs.com/package/@enfect/oxlint), its `effect/avoid-react-hooks` rule matches the call by name, so turn that rule off in an app that has no React:
