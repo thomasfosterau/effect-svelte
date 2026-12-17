@@ -187,6 +187,24 @@ describe("makeHandler", () => {
     }),
   );
 
+  it.live("skips the disk for client paths not in clientFiles", () =>
+    Effect.gen(function* () {
+      const result = yield* withTestServer(
+        Effect.gen(function* () {
+          const client = yield* HttpClient.HttpClient;
+          // Present in the build dir but not in `clientFiles`: falls through
+          // to SSR instead of paying a `stat`.
+          const unlisted = yield* client.get("/_app/immutable/chunks/app.js");
+          const listed = yield* client.get("/favicon.png");
+          return { unlistedSsr: unlisted.headers["x-ssr"], listedStatus: listed.status };
+        }),
+        { clientFiles: ["/favicon.png"] },
+      );
+      expect(result.unlistedSsr).toBe("1");
+      expect(result.listedStatus).toBe(200);
+    }),
+  );
+
   it.live("serves prerendered pages", () =>
     Effect.gen(function* () {
       const text = yield* withTestServer(

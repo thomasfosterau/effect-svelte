@@ -59,8 +59,16 @@ export const fileSystem = (config: {
    * `prerendered` `Set`, or any iterable of paths).
    */
   readonly prerendered: Iterable<string>;
+  /**
+   * The client files the build wrote, as URL paths (the build's
+   * `manifest.js` `clientFiles` set). When given, a pathname not in the set
+   * is not an asset and never touches the disk; when omitted, the disk is
+   * stat'ed as before (hand-written `makeHandler` callers).
+   */
+  readonly files?: Iterable<string>;
 }): AssetSource<FileSystemAssetServices> => {
   const prerendered = HashSet.fromIterable(config.prerendered);
+  const files = config.files === undefined ? undefined : HashSet.fromIterable(config.files);
   return {
     serveAsset: (request, pathname) =>
       Effect.gen(function* () {
@@ -102,13 +110,17 @@ export const fileSystem = (config: {
           });
 
         // 1. Static client assets (hashed build assets get immutable caching).
-        const isImmutable = pathname.startsWith(immutablePrefix);
-        const asset = yield* serveFile(
-          clientDir,
-          pathname,
-          isImmutable ? IMMUTABLE_HEADERS : undefined,
-        );
-        if (Option.isSome(asset)) return asset;
+        //    With a build file list, unlisted paths skip the disk entirely —
+        //    for an SSR route that is one failed `stat` saved per request.
+        if (files === undefined || HashSet.has(files, pathname)) {
+          const isImmutable = pathname.startsWith(immutablePrefix);
+          const asset = yield* serveFile(
+            clientDir,
+            pathname,
+            isImmutable ? IMMUTABLE_HEADERS : undefined,
+          );
+          if (Option.isSome(asset)) return asset;
+        }
 
         // 2. Prerendered pages.
         if (HashSet.has(prerendered, pathname) || HashSet.has(prerendered, pathname + "/")) {
@@ -152,20 +164,49 @@ export class AssetFetchError extends Schema.TaggedError<AssetFetchError>()("Asse
  * This is one provided convenience, not the assumption: pass any object with a
  * `fetch` (R2, KV, a CDN passthrough) or a custom {@link AssetSource}.
  */
-export const cloudflareAssets = (assets: {
-  fetch: (request: Request) => Promise<Response> | Response;
-}): AssetSource => ({
-  serveAsset: (request) =>
-    Effect.gen(function* () {
-      if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
-      const response = yield* Effect.tryPromise({
-        try: async () => assets.fetch(request),
-        catch: (cause) => new AssetFetchError({ url: request.url, cause }),
-      }).pipe(Effect.orDie);
-      if (response.status === 404) return Option.none();
-      return Option.some(HttpServerResponse.fromWeb(response));
-    }),
-});
+export const cloudflareAssets = (
+  assets: {
+    fetch: (request: Request) => Promise<Response> | Response;
+  },
+  options?: {
+    /**
+     * The build's client file URL paths (`manifest.js`'s `clientFiles`). When
+     * given together with `prerendered`, the binding is only asked for listed
+     * paths — with Workers static assets serving every existing file before
+     * the Worker runs, an SSR page would otherwise pay a binding round trip
+     * that can only 404. Omit both to forward every GET/HEAD (custom R2/KV
+     * sources, or deployments with `run_worker_first` serving extra files).
+     */
+    readonly files?: Iterable<string>;
+    /** The build's prerendered paths (`manifest.js`'s `prerendered`). */
+    readonly prerendered?: Iterable<string>;
+  },
+): AssetSource => {
+  const files = options?.files === undefined ? undefined : HashSet.fromIterable(options.files);
+  const prerendered =
+    options?.prerendered === undefined ? undefined : HashSet.fromIterable(options.prerendered);
+  return {
+    serveAsset: (request, pathname) =>
+      Effect.gen(function* () {
+        if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
+        if (
+          files !== undefined &&
+          prerendered !== undefined &&
+          !HashSet.has(files, pathname) &&
+          !HashSet.has(prerendered, pathname) &&
+          !HashSet.has(prerendered, `${pathname}/`)
+        ) {
+          return Option.none();
+        }
+        const response = yield* Effect.tryPromise({
+          try: async () => assets.fetch(request),
+          catch: (cause) => new AssetFetchError({ url: request.url, cause }),
+        }).pipe(Effect.orDie);
+        if (response.status === 404) return Option.none();
+        return Option.some(HttpServerResponse.fromWeb(response));
+      }),
+  };
+};
 
 /** The {@link AssetSource} constructors, grouped for the adapter API. */
 export const AssetSource = {
