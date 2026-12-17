@@ -24,7 +24,7 @@
       calls++;
     });
     return make();
-  }, { runtime });
+  }, { runtime: untrack(() => runtime) });
 </script>
 
 <span data-testid="calls">{calls}</span>

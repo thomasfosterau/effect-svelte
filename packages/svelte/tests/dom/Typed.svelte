@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import * as Effect from "effect/Effect";
   import type * as ManagedRuntime from "effect/ManagedRuntime";
   import * as Stream from "effect/Stream";
@@ -17,7 +18,7 @@
           return m.factor * 4;
         }),
       ),
-    { runtime },
+    { runtime: untrack(() => runtime) },
   );
 </script>
 

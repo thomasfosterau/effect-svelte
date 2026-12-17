@@ -53,6 +53,8 @@ export {
   submitForm,
   submitFormWithUpdates,
   liveQueryStream,
+  RemoteTransportError,
+  type RemoteErrorChannel,
   type RemoteSubmit,
 } from "./Remote.js";
 

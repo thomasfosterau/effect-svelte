@@ -27,14 +27,8 @@ import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import {
-  AsyncResult,
-  Atom,
-  AtomRegistry as Registry,
-  Hydration,
-  Reactivity,
-} from "effect/reactivity";
-import { createContext, hydratable } from "svelte";
+import { AsyncResult, Atom, AtomRegistry as Registry, Hydration, Reactivity } from "effect/reactivity";
+import { getContext, hydratable, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 
 /**
@@ -105,7 +99,12 @@ const defaultAtomRegistry = (): AtomRegistry => {
   return made;
 };
 
-const [getContextRegistry, setContextRegistry] = createContext<AtomRegistry>();
+/** @internal The `mount` context key {@link provideAtomRegistry} sets. */
+export const atomRegistryContextKey = Symbol("@thomasfosterau/effect-svelte/atom-registry");
+const getContextRegistry = (): AtomRegistry => getContext(atomRegistryContextKey);
+const setContextRegistry = (registry: AtomRegistry): void => {
+  setContext(atomRegistryContextKey, registry);
+};
 
 /**
  * Make `registry` the one every atom hook below this component reads from.

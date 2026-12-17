@@ -22,9 +22,15 @@ const OPTIONS = [
 const filter = (query: string) =>
   OPTIONS.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()));
 
-/** An interruptible search (a 5 ms sleep before the filtered result). */
+/** An async, interruptible search (a microtask yield before filtering — no wall clock). */
 const asyncSearch = (query: string) =>
-  Effect.sleep(Duration.millis(5)).pipe(Effect.map(() => filter(query)));
+  Effect.map(
+    Effect.tryPromise({
+      try: () => Promise.resolve(),
+      catch: (cause) => new ForeignError("yield rejected", { cause }),
+    }),
+    () => filter(query),
+  );
 
 const mounter = makeMounter();
 afterEach(mounter.cleanup);
@@ -78,9 +84,13 @@ describe("useDebouncedSearch", () => {
     const gate = Deferred.makeUnsafe<void>();
     const { target, emit, runtime } = setup(
       (q) =>
-        (q === "beta" ? Deferred.await(gate) : Effect.sleep(Duration.millis(5))).pipe(
-          Effect.map(() => filter(q)),
-        ),
+        (q === "beta"
+          ? Deferred.await(gate)
+          : Effect.tryPromise({
+              try: () => Promise.resolve(),
+              catch: (cause) => new ForeignError("yield rejected", { cause }),
+            })
+        ).pipe(Effect.map(() => filter(q))),
       10,
     );
     await flush();

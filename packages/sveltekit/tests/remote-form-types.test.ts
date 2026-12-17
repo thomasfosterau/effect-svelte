@@ -10,6 +10,7 @@ import type {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { CommandFn, FormFn, PrerenderFn, QueryFn } from "../src/remote-functions.js";
+import type { RemoteErrorChannel } from "../src/internal/remote-error.js";
 
 // The helpers are `declare`d (never constructed) so importing `remote-functions.ts`
 // — and its `$app/server` dependency — costs nothing at runtime. The assertions
@@ -44,7 +45,9 @@ export function typeChecks() {
   );
   // The produced form's input is the encoded type intersected with
   // `RemoteFormInput`, so SvelteKit still sees a form-input-shaped input.
-  expectTypeOf(signUpForm).toEqualTypeOf<RemoteForm<SignUpEncoded & RemoteFormInput, string>>();
+  expectTypeOf(signUpForm).toEqualTypeOf<
+    RemoteForm<SignUpEncoded & RemoteFormInput, string> & RemoteErrorChannel<never>
+  >();
 
   // ── form: Schema.toStandardSchemaV1-wrapped Standard Schema (no cast) ─────
   const SignUpStd = Schema.toStandardSchemaV1(SignUp);
@@ -53,7 +56,8 @@ export function typeChecks() {
     return Effect.succeed(data.email);
   });
   expectTypeOf(signUpStdForm).toEqualTypeOf<
-    RemoteForm<StandardSchemaV1.InferInput<typeof SignUpStd> & RemoteFormInput, string>
+    RemoteForm<StandardSchemaV1.InferInput<typeof SignUpStd> & RemoteFormInput, string> &
+      RemoteErrorChannel<never>
   >();
 
   // ── form: a RemoteFormInput-clean schema still infers as before ───────────
@@ -65,31 +69,37 @@ export function typeChecks() {
   // `{ name: string }` already satisfies `RemoteFormInput`, so intersecting is
   // equivalent to the bare encoded type — and still a valid `RemoteForm`.
   expectTypeOf(cleanForm).toEqualTypeOf<
-    RemoteForm<{ readonly name: string } & RemoteFormInput, string>
+    RemoteForm<{ readonly name: string } & RemoteFormInput, string> & RemoteErrorChannel<never>
   >();
 
   // ── form: the bare (no-validation) overload is unaffected ─────────────────
   const noInput = form(() => Effect.succeed(42));
-  expectTypeOf(noInput).toEqualTypeOf<RemoteForm<void, number>>();
+  expectTypeOf(noInput).toEqualTypeOf<RemoteForm<void, number> & RemoteErrorChannel<never>>();
 
   // ── command / query / prerender accept the optional-field schema too ──────
   const signUpCommand = command(SignUp, (data) => {
     expectTypeOf(data).toEqualTypeOf<SignUpType>();
     return Effect.succeed(data.email);
   });
-  expectTypeOf(signUpCommand).toEqualTypeOf<RemoteCommand<SignUpEncoded, string>>();
+  expectTypeOf(signUpCommand).toEqualTypeOf<
+    RemoteCommand<SignUpEncoded, string> & RemoteErrorChannel<never>
+  >();
 
   const signUpQuery = query(SignUp, (data) => {
     expectTypeOf(data).toEqualTypeOf<SignUpType>();
     return Effect.succeed(data.email);
   });
-  expectTypeOf(signUpQuery).toEqualTypeOf<RemoteQueryFunction<SignUpEncoded, string>>();
+  expectTypeOf(signUpQuery).toEqualTypeOf<
+    RemoteQueryFunction<SignUpEncoded, string> & RemoteErrorChannel<never>
+  >();
 
   const signUpPrerender = prerender(SignUp, (data) => {
     expectTypeOf(data).toEqualTypeOf<SignUpType>();
     return Effect.succeed(data.email);
   });
-  expectTypeOf(signUpPrerender).toEqualTypeOf<RemotePrerenderFunction<SignUpEncoded, string>>();
+  expectTypeOf(signUpPrerender).toEqualTypeOf<
+    RemotePrerenderFunction<SignUpEncoded, string> & RemoteErrorChannel<never>
+  >();
 }
 
 describe("remote-function validators accept schemas with optional fields", () => {

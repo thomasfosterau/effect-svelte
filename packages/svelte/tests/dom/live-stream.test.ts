@@ -27,7 +27,10 @@ import { MultiplierLayer } from "./service.js";
 const settle = (): Promise<void> => {
   const rounds = async (remaining: number): Promise<void> => {
     if (remaining === 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    // A macrotask yield, not a timed wait: after it, every pending microtask
+    // (fiber → $state → $derived → boundary await) has drained; `tick()` then
+    // flushes the DOM. Three rounds cover the chain's depth deterministically.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await tick();
     return rounds(remaining - 1);
   };
@@ -58,7 +61,9 @@ const waitFor = (
   const poll: Effect.Effect<void, Cause.UnknownError> = Effect.suspend(() =>
     check()
       ? Effect.void
-      : Effect.sleep(Duration.millis(5)).pipe(
+      : // One macrotask per poll iteration (lets fibers/DOM advance); the
+        // timeout below is only the failure bound, not a sync mechanism.
+        Effect.tryPromise(() => new Promise<void>((resolve) => setTimeout(resolve, 0))).pipe(
           Effect.andThen(Effect.tryPromise(() => tick())),
           Effect.andThen(poll),
         ),

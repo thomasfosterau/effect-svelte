@@ -10,9 +10,8 @@ import * as Scope from "effect/Scope";
 /**
  * A runtime that the Svelte hooks can run effects against.
  *
- * Both a plain services context (e.g. `Context.empty()` or
- * `defaultSvelteRuntime`) and managed runtimes (e.g.
- * `SvelteRuntime.defaultRuntime` or the result of `SvelteRuntime.extend`)
+ * Both a plain services context (e.g. `Context.empty()`) and managed
+ * runtimes (e.g. `defaultSvelteRuntime` or `ManagedRuntime.make(layer)`)
  * are supported.
  */
 export type RuntimeLike<R> = Context.Context<R> | ManagedRuntime.ManagedRuntime<R, never>;
@@ -97,21 +96,16 @@ export const interruptSlot = <A, E>(slot: FiberSlot<A, E>): void => {
  * emptied the slot) has replaced it by then, in which case the exit is dropped
  * so a superseded run never settles the hook's result.
  */
-export const trackFiber =
-  <R>(runtime: RuntimeLike<R>) =>
-  <A, E>(
-    slot: FiberSlot<A, E>,
-    fiber: Fiber.Fiber<A, E>,
-    onExit: (exit: Exit.Exit<A, E>) => void,
-  ): void => {
-    slot.current = Option.some(fiber);
-    runFork(runtime)(
-      Effect.gen(function* () {
-        const exit = yield* Fiber.await(fiber);
-        if (holds(slot.current, fiber)) {
-          onExit(exit);
-          slot.current = Option.none();
-        }
-      }),
-    );
-  };
+export const trackFiber = <A, E>(
+  slot: FiberSlot<A, E>,
+  fiber: Fiber.Fiber<A, E>,
+  onExit: (exit: Exit.Exit<A, E>) => void,
+): void => {
+  slot.current = Option.some(fiber);
+  fiber.addObserver((exit) => {
+    if (holds(slot.current, fiber)) {
+      onExit(exit);
+      slot.current = Option.none();
+    }
+  });
+};
