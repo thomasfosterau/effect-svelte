@@ -115,6 +115,46 @@ describe("toWebHandler with AssetSource.cloudflareAssets", () => {
     expect((await response.json()).method).toBe("POST");
   });
 
+  it("passes the asset binding's Response through unchanged with passthrough", async () => {
+    const assetResponse = new Response("static-asset", { status: 200 });
+    const fetchHandler = toWebHandler(
+      makeHandlerWith({
+        server: new FakeServer(),
+        assets: AssetSource.cloudflareAssets({ fetch: () => assetResponse }, { passthrough: true }),
+        read: () => {
+          throw new ForeignError("read() not supported in this test");
+        },
+      }),
+      Layer.empty,
+    );
+    const response = await fetchHandler(new Request("http://localhost/asset.txt"));
+    expect(response).toBe(assetResponse);
+  });
+
+  it('passes the SSR Response through unchanged with webResponses: "passthrough"', async () => {
+    let ssrResponse: Response | undefined;
+    class RecordingServer implements Server {
+      async init(_options: ServerInitOptions): Promise<void> {}
+      async respond(request: Request): Promise<Response> {
+        ssrResponse = Response.json({ url: request.url }, { headers: { "x-ssr": "1" } });
+        return ssrResponse;
+      }
+    }
+    const fetchHandler = toWebHandler(
+      makeHandlerWith({
+        server: new RecordingServer(),
+        assets: AssetSource.cloudflareAssets({ fetch: () => new Response(null, { status: 404 }) }),
+        webResponses: "passthrough",
+        read: () => {
+          throw new ForeignError("read() not supported in this test");
+        },
+      }),
+      Layer.empty,
+    );
+    const response = await fetchHandler(new Request("http://localhost/dynamic"));
+    expect(response).toBe(ssrResponse);
+  });
+
   it("supports a custom AssetSource", async () => {
     const fetchHandler = toWebHandler(
       makeHandlerWith({

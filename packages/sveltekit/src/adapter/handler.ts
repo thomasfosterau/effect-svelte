@@ -123,6 +123,17 @@ export interface SvelteKitNeutralHandlerOptions<RAssets> {
    * own mechanism.
    */
   readonly read: (file: string) => ReadableStream<Uint8Array>;
+  /**
+   * How the SSR result (a web `Response`) becomes an `HttpServerResponse`.
+   * `"passthrough"` wraps it with `HttpServerResponse.raw`, which `toWeb`
+   * hands back as the original `Response` — no per-chunk Effect-stream
+   * round trip on Workers. Only meaningful with {@link toWebHandler}: the
+   * Node server cannot write a `Raw` body that is a `Response`. The
+   * generated Workers (`target: "fetch"`) entry sets this.
+   *
+   * @defaultValue "fromWeb"
+   */
+  readonly webResponses?: "fromWeb" | "passthrough";
 }
 
 const byteUnits = HashMap.make(["K", 1024], ["M", 1024 ** 2], ["G", 1024 ** 3]);
@@ -458,7 +469,10 @@ export const makeHandlerWith = <RAssets = never>(
         }
         return payloadTooLarge;
       }
-      return HttpServerResponse.fromWeb(yield* Effect.orDie(response));
+      const webResponse = yield* Effect.orDie(response);
+      return options.webResponses === "passthrough"
+        ? HttpServerResponse.raw(webResponse)
+        : HttpServerResponse.fromWeb(webResponse);
     });
   });
 

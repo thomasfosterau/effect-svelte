@@ -110,8 +110,11 @@ export default {
         env,
         envPrefix: ${jsLiteral(envPrefix)},
         // Static assets come from the Workers ASSETS binding (configure it to
-        // serve the uploaded \`client/\` + \`prerendered/\` output).
-        assets: AssetSource.cloudflareAssets(env.ASSETS),
+        // serve the uploaded \`client/\` + \`prerendered/\` output). Both the
+        // asset responses and the SSR result pass through as the original
+        // web Response objects — no Effect-stream round trip on this target.
+        assets: AssetSource.cloudflareAssets(env.ASSETS, { passthrough: true }),
+        webResponses: "passthrough",
         // \`read()\` from \`$app/server\` is not backed by a file system on workerd.
         read: (file) => {
           throw new Error(\`read() is not supported on this deployment (\${file})\`);

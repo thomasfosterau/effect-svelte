@@ -310,7 +310,8 @@ describe("effectAdapter", () => {
         expect(entry).toContain(
           'import { makeHandlerWith, AssetSource, toWebHandler } from "@thomasfosterau/effect-sveltekit/adapter/handler"',
         );
-        expect(entry).toContain("AssetSource.cloudflareAssets(env.ASSETS)");
+        expect(entry).toContain("AssetSource.cloudflareAssets(env.ASSETS, { passthrough: true })");
+        expect(entry).toContain('webResponses: "passthrough"');
         expect(entry).toContain("export default {");
         expect(entry).toContain("fetch(request, env, ctx)");
         expect(entry).toContain('envPrefix: "CF_"');

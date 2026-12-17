@@ -152,9 +152,20 @@ export class AssetFetchError extends Schema.TaggedError<AssetFetchError>()("Asse
  * This is one provided convenience, not the assumption: pass any object with a
  * `fetch` (R2, KV, a CDN passthrough) or a custom {@link AssetSource}.
  */
-export const cloudflareAssets = (assets: {
-  fetch: (request: Request) => Promise<Response> | Response;
-}): AssetSource => ({
+export const cloudflareAssets = (
+  assets: {
+    fetch: (request: Request) => Promise<Response> | Response;
+  },
+  options?: {
+    /**
+     * Wrap the binding's `Response` with `HttpServerResponse.raw` so `toWeb`
+     * returns it unchanged (no Effect-stream round trip per chunk). Set this
+     * on the Workers fetch path; the Node server cannot write a `Raw` body
+     * that is a `Response`.
+     */
+    readonly passthrough?: boolean;
+  },
+): AssetSource => ({
   serveAsset: (request) =>
     Effect.gen(function* () {
       if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
@@ -163,7 +174,11 @@ export const cloudflareAssets = (assets: {
         catch: (cause) => new AssetFetchError({ url: request.url, cause }),
       }).pipe(Effect.orDie);
       if (response.status === 404) return Option.none();
-      return Option.some(HttpServerResponse.fromWeb(response));
+      return Option.some(
+        options?.passthrough === true
+          ? HttpServerResponse.raw(response)
+          : HttpServerResponse.fromWeb(response),
+      );
     }),
 });
 
