@@ -2,25 +2,24 @@ import { it } from "@effect/vitest";
 import { assert, describe, expect } from "vite-plus/test";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as Realtime from "../src/realtime.js";
-import { ForeignError } from "./fixtures/foreign-error.js";
 
 /**
- * Wait until the forked stream fiber has opened a fake socket. A single event-
- * loop tick is not enough — `Stream.callback`'s setup effect runs across several
- * microtasks — so poll until the socket exists before driving it. Real time:
- * run it in `it.live`.
+ * Wait until the forked stream fiber has opened a fake socket and attached its
+ * listeners: `FakeSocket.next` completes in the constructor, and one macrotask
+ * afterwards lets the setup's synchronous listener registration finish. No
+ * polling, no timed sleeps.
  */
-const awaitSocket = (attempts = 200): Effect.Effect<FakeSocket> =>
-  Effect.suspend(() => {
-    const socket = FakeSocket.instances[0];
-    if (socket !== undefined) return Effect.succeed(socket);
-    if (attempts === 0) return Effect.die(new ForeignError("socket was never opened"));
-    return Effect.andThen(Effect.sleep("5 millis"), awaitSocket(attempts - 1));
+const awaitSocket = (): Effect.Effect<FakeSocket> =>
+  Effect.gen(function* () {
+    const socket = yield* FakeSocket.next;
+    yield* Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    return socket;
   });
 
 /**
@@ -39,6 +38,15 @@ interface FakeEvent {
 /** A minimal, drivable fake of the DOM `WebSocket` / `EventSource` surface. */
 class FakeSocket {
   static instances: Array<FakeSocket> = [];
+  /** Completed by the constructor with the new socket — await `next` instead of polling. */
+  private static opened = Deferred.makeUnsafe<FakeSocket>();
+  static reset(): void {
+    FakeSocket.instances = [];
+    FakeSocket.opened = Deferred.makeUnsafe();
+  }
+  static get next(): Effect.Effect<FakeSocket> {
+    return Deferred.await(FakeSocket.opened);
+  }
   readyState = 1;
   binaryType: BinaryType = "blob";
   private listeners: Record<string, Array<(e: FakeEvent) => void>> = {};
@@ -49,6 +57,7 @@ class FakeSocket {
     readonly init?: string | ReadonlyArray<string> | { readonly withCredentials?: boolean },
   ) {
     FakeSocket.instances.push(this);
+    Deferred.doneUnsafe(FakeSocket.opened, Effect.succeed(this));
   }
 
   addEventListener(type: string, fn: (e: FakeEvent) => void): void {
@@ -137,7 +146,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("emits each message's data as a stream element", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(
           Stream.take(2),
@@ -155,7 +164,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("ends the stream on a clean close", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(Stream.runCollect),
       );
@@ -170,7 +179,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("fails with WebSocketError on an unclean close", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(Stream.runCollect),
       );
@@ -184,7 +193,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("closes the socket when the stream fails", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(Stream.runCollect),
       );
@@ -201,7 +210,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("closes the socket when the stream ends", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(
           Stream.take(1),
@@ -219,7 +228,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("closes the socket when the stream is interrupted", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(Stream.runCollect),
       );
@@ -234,7 +243,7 @@ describe("Realtime.fromWebSocket", () => {
 
   it.live("does not close a socket that has already closed", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromWebSocket("ws://x", { implementation: FakeWebSocket }).pipe(Stream.runCollect),
       );
@@ -268,7 +277,7 @@ describe("Realtime.fromEventSource", () => {
 
   it.live("emits decoded SSE messages", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromEventSource("/events", { implementation: FakeEventSource }).pipe(
           Stream.take(1),
@@ -285,7 +294,7 @@ describe("Realtime.fromEventSource", () => {
 
   it.live("listens for named events too", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromEventSource("/events", {
           events: ["tick"],
@@ -302,7 +311,7 @@ describe("Realtime.fromEventSource", () => {
 
   it.live("closes the source when the stream ends", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromEventSource("/events", { implementation: FakeEventSource }).pipe(
           Stream.take(1),
@@ -320,7 +329,7 @@ describe("Realtime.fromEventSource", () => {
 
   it.live("closes the source when the stream is interrupted", () =>
     Effect.gen(function* () {
-      FakeSocket.instances = [];
+      FakeSocket.reset();
       const fiber = yield* Effect.forkChild(
         Realtime.fromEventSource("/events", { implementation: FakeEventSource }).pipe(
           Stream.runCollect,

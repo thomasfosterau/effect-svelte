@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -59,18 +60,22 @@ describe("defer", () => {
   it.live("the parent effect resolves immediately while the deferred work is in-flight", () =>
     Effect.gen(function* () {
       let resolved = false;
+      // The deferred task waits on a gate the test opens: "still pending" is
+      // exact, not "the 50 ms sleep has not elapsed yet".
+      const gate = Deferred.makeUnsafe<void>();
 
       const slow = Effect.fn("slow")(function* () {
-        yield* Effect.sleep("50 millis");
+        yield* Deferred.await(gate);
         resolved = true;
         return "done";
       });
 
       const { promise } = yield* runDefer(slow());
 
-      // The parent Effect returned immediately; the slow task is still pending.
+      // The parent Effect returned immediately; the gated task is still pending.
       expect(resolved).toBe(false);
 
+      Deferred.doneUnsafe(gate, Effect.void);
       yield* Effect.tryPromise(() => promise);
       expect(resolved).toBe(true);
     }),
@@ -102,14 +107,18 @@ describe("defer", () => {
   it.live("multiple defer calls launch effects concurrently", () =>
     Effect.gen(function* () {
       const order: number[] = [];
+      // Each task waits on its own gate; the test completes them in its
+      // chosen order, so the settlement order is deterministic.
+      const gate1 = Deferred.makeUnsafe<void>();
+      const gate2 = Deferred.makeUnsafe<void>();
 
       const task1 = Effect.fn("task1")(function* () {
-        yield* Effect.sleep("30 millis");
+        yield* Deferred.await(gate1);
         order.push(1);
         return 1;
       });
       const task2 = Effect.fn("task2")(function* () {
-        yield* Effect.sleep("10 millis");
+        yield* Deferred.await(gate2);
         order.push(2);
         return 2;
       });
@@ -121,11 +130,16 @@ describe("defer", () => {
         };
       });
 
-      const [r1, r2] = yield* Effect.tryPromise(() => Promise.all([p1, p2]));
-
-      expect(r1).toBe(1);
+      // task2's gate opens first while task1 is still gated — proof the two
+      // deferred tasks run concurrently, not sequentially.
+      Deferred.doneUnsafe(gate2, Effect.void);
+      const r2 = yield* Effect.tryPromise(() => p2);
       expect(r2).toBe(2);
-      // task2 finishes first (shorter delay) so it is pushed before task1
+      expect(order).toEqual([2]);
+
+      Deferred.doneUnsafe(gate1, Effect.void);
+      const r1 = yield* Effect.tryPromise(() => p1);
+      expect(r1).toBe(1);
       expect(order).toEqual([2, 1]);
     }),
   );
