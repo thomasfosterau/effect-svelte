@@ -265,7 +265,7 @@ export function liveQueryStream<Output, E>(
   return Stream.fromAsyncIterable(
     query,
     (error) =>
-      // SAFETY: same decoding as fromRemotePromise — typed error or RemoteTransportError
+      // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: same decoding as fromRemotePromise — typed error or RemoteTransportError
       decodeRemoteRejection(error, remoteErrorSchemaOf(query)) as E | RemoteTransportError,
   );
 }

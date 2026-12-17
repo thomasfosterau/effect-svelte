@@ -92,6 +92,7 @@ export const remoteErrorSchemaOf = (
 const plainFields = (
   // oxlint-disable-next-line effect/no-unknown-parameters, effect/no-unknown-returns -- the squashed failure is untyped by design
   error: unknown,
+  // oxlint-disable-next-line effect/no-unknown-returns -- the squashed failure's plain fields are untyped by design
 ): unknown => (P.isObject(error) ? { ...error } : { message: String(error) });
 
 /**
@@ -122,9 +123,10 @@ export const attachRemoteError = (
   thrown: unknown,
   // oxlint-disable-next-line effect/no-unknown-parameters -- the encoded error is a JSON value by construction
   encoded: unknown,
+  // oxlint-disable-next-line effect/no-unknown-returns, effect/no-unknown-parameters -- the translator's throw is untyped by contract
 ): unknown => {
   if (!isHttpError(thrown)) return thrown;
-  const body: unknown = thrown.body;
+  const body = thrown.body;
   // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: HttpError's body is a writable plain object at runtime; the reserved key is ours
   const mutable = thrown as { body: unknown };
   mutable.body = P.isObject(body)
@@ -152,16 +154,17 @@ export const decodeRemoteRejection = (
   // oxlint-disable-next-line effect/no-unknown-parameters, effect/no-unknown-returns -- a rejection reason is untyped by design
   reason: unknown,
   schema: Option.Option<RemoteErrorSchema>,
+  // oxlint-disable-next-line effect/no-unknown-returns, effect/no-unknown-parameters -- a rejection reason is untyped by design
 ): unknown => {
   if (Option.isNone(schema) || schema.value === false) return reason;
   if (!isHttpErrorLike(reason)) {
     return new RemoteTransportError({ status: 0, body: reason });
   }
-  const body: unknown = reason.body;
+  const body = reason.body;
   if (!P.isObject(body) || !P.hasProperty(body, remoteErrorBodyKey)) {
     return new RemoteTransportError({ status: reason.status, body });
   }
-  const encoded: unknown = body[remoteErrorBodyKey];
+  const encoded = body[remoteErrorBodyKey];
   if (schema.value === true) return encoded;
   const decoded = Schema.decodeUnknownOption(schema.value)(encoded);
   return Option.isSome(decoded)
@@ -179,6 +182,7 @@ export const decodeResourceError = (
   // oxlint-disable-next-line effect/no-unknown-parameters, effect/no-unknown-returns -- a resource error is untyped by design
   error: unknown,
   schema: Option.Option<RemoteErrorSchema>,
+  // oxlint-disable-next-line effect/no-unknown-returns, effect/no-unknown-parameters -- a resource error is untyped by design
 ): unknown => {
   if (Option.isSome(schema)) return decodeRemoteRejection(error, schema);
   if (

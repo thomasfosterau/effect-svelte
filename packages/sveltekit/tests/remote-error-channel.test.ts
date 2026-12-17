@@ -54,9 +54,13 @@ const rejecting = (
 const rejectionOf = async (
   promise: Promise<unknown>,
   // oxlint-disable-next-line effect/no-unknown-parameters -- a rejection reason is untyped by design
-): Promise<unknown> => promise.catch((reason: unknown) => reason);
+  // oxlint-disable-next-line effect/no-unknown-returns -- a rejection reason is untyped by design
+): Promise<unknown> =>
+  // oxlint-disable-next-line effect/no-unknown-parameters -- a rejection reason is untyped by design
+  promise.catch((reason: unknown) => reason);
 
 /** The `body` of a thrown HttpError-shaped rejection. */
+// oxlint-disable-next-line effect/no-unknown-parameters -- a rejection reason is untyped by design
 const bodyOf = (rejection: unknown) => {
   assert(
     P.isObject(rejection) && P.hasProperty(rejection, "body") && P.isObject(rejection.body),
@@ -66,7 +70,7 @@ const bodyOf = (rejection: unknown) => {
 };
 
 /** A type-level-only cast (never executed): `value` is never really a `T`. */
-// oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: used only in expectTypeOf positions, never at runtime
+// oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-parameters -- SAFETY: used only in expectTypeOf positions, never at runtime; T exists only for the assertion
 const asType = <T>(_value: null): T => _value as T;
 
 describe("client: typed error channel", () => {

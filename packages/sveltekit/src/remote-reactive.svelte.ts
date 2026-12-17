@@ -72,7 +72,7 @@ export function useRemoteQuery<T, E = unknown>(
       const ready = current.ready;
 
       if (error !== undefined && error !== null) {
-        // SAFETY: decoded via the resource's error carrier — the function's typed error or RemoteTransportError
+        // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: decoded via the resource's error carrier — the function's typed error or RemoteTransportError
         const decoded = decodeResourceError(error, remoteErrorSchemaOf(current)) as
           | E
           | RemoteTransportError;

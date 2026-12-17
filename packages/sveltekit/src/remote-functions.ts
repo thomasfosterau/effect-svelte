@@ -156,9 +156,7 @@ const makeQuery = <Env>(run: Runner<Env>): QueryFn<Env> => {
     arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
-    const options = (P.isFunction(arg2) ? arg3 : arg2) as
-      | RemoteFunctionOptions<unknown>
-      | undefined;
+    const options = P.isFunction(arg2) ? arg3 : arg2;
     const error = options?.error;
     const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
@@ -223,8 +221,7 @@ const makeQueryBatch = <Env>(run: Runner<Env>): QueryBatchFn<Env> => {
   };
   // Every `QueryBatchFn` overload is (validator, batch handler), which
   // `impl` forwards to kit's `query.batch` unchanged.
-  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's signature is QueryBatchFn's common shape plus the phantom
-  return impl as QueryBatchFn<Env>;
+  return impl;
 };
 
 function getQueryLive(): typeof AppServer.query.live {
@@ -324,9 +321,7 @@ const makeForm = <Env>(helpers: RunHelpers<Env>): FormFn<Env> => {
       | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
-    const options = (P.isFunction(arg2) ? arg3 : arg2) as
-      | RemoteFunctionOptions<unknown>
-      | undefined;
+    const options = P.isFunction(arg2) ? arg3 : arg2;
     const error = options?.error;
     const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
@@ -386,9 +381,7 @@ const makeCommand = <Env>(run: Runner<Env>): CommandFn<Env> => {
     arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
-    const options = (P.isFunction(arg2) ? arg3 : arg2) as
-      | RemoteFunctionOptions<unknown>
-      | undefined;
+    const options = P.isFunction(arg2) ? arg3 : arg2;
     const error = options?.error;
     const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
