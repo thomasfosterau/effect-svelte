@@ -523,7 +523,7 @@ export const AtomHydration = {
       }
       return;
     }
-    hydratable(
+    void hydratable(
       atomHydrationKey,
       (): AtomHydrationPayload =>
         new Promise((resolve) => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 import { render } from "svelte/server";
 import { AsyncResult, Atom, Hydration } from "effect/reactivity";
 import * as Effect from "effect/Effect";
@@ -79,7 +79,8 @@ describe("atom SSR hydration", () => {
     const hydrated = browser.get(atom);
 
     expect(AsyncResult.isSuccess(hydrated)).toBe(true);
-    if (AsyncResult.isSuccess(hydrated)) expect(hydrated.value).toBe("server-value");
+    assert(AsyncResult.isSuccess(hydrated));
+    expect(hydrated.value).toBe("server-value");
     expect(evaluations).toBe(1);
   });
 });

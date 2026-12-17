@@ -4,11 +4,13 @@
   import * as Schema from "effect/Schema";
   import {
     AtomHydration,
+    // oxlint-disable-next-line effect/no-service-constructor-imports -- a test fixture building its own registry per render
     makeAtomRegistry,
     provideAtomRegistry,
     useAtom,
     useAtomResult,
   } from "../../src/atom.svelte.js";
+  import { ForeignError } from "../fixtures/foreign-error.js";
 
   let {
     value,
@@ -34,9 +36,11 @@
   );
   // svelte-ignore state_referenced_locally
   const pendingAtom = Atom.make(
-    Effect.promise(
-      () => new Promise<string>((resolve) => setTimeout(() => resolve(`${value}-pending`), delayMs)),
-    ),
+    Effect.tryPromise({
+      try: () =>
+        new Promise<string>((resolve) => setTimeout(() => resolve(`${value}-pending`), delayMs)),
+      catch: () => new ForeignError("pending atom failed"),
+    }),
   ).pipe(Atom.serializable({ key: "test/pending", schema: resultSchema }));
   // Not serializable: keeps initial(true) during SSR.
   // svelte-ignore state_referenced_locally
