@@ -88,7 +88,7 @@ export type Transportable<A, T> = 0 extends 1 & A
     ? A
     : [NonNullable<A>] extends [never]
       ? A
-      : A extends Native | void
+      : A extends Native | null | undefined | void
         ? A
         : A extends Redacted.Redacted<any>
           ? NotTransportable<"Redacted values never cross to the browser: unwrap or drop them">

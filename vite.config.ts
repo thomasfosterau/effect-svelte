@@ -157,6 +157,16 @@ export default defineConfig({
           "typescript/no-unnecessary-type-parameters": "off",
         },
       },
+      // `Transportable` models what SvelteKit's devalue wire carries, and an
+      // app's load data spells absence as `null` / `undefined`: the type and
+      // its tests have to name them to accept them.
+      {
+        files: [
+          "packages/sveltekit/src/transportable.ts",
+          "packages/sveltekit/tests/transportable-types.test.ts",
+        ],
+        rules: { "effect/prefer-option-over-null": "off" },
+      },
       // The runtime edge. These packages are a runtime boundary: Svelte
       // (constructors, `$effect` teardowns) and SvelteKit (loads, actions,
       // endpoints, hooks, `use:enhance` and navigation callbacks) call in
