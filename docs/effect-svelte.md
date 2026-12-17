@@ -74,6 +74,27 @@ Absence is an `Option` (`effect/Option`), never `null` or `undefined`:
 
 An option a caller has no value for is omitted, not passed as `undefined` (`{ runtime: undefined }` is a type error under `exactOptionalPropertyTypes`).
 
+## Query caching (`useQuery` with a `key`, `useInfiniteQuery`)
+
+Pass a `key` to join the shared query cache: components using the same key share one fetch (in-flight requests are de-duplicated), one result, and invalidation. Option names and semantics follow `effect/ui`'s `Query` where they translate:
+
+- `staleTime` — how long an entry is fresh; mounting a component whose key is still fresh does not refetch (default `0`: always stale).
+- `idleTimeToLive` — an entry with no subscribers is garbage-collected after this idle period (default 5 minutes).
+- `refetchInterval` — refetch on this interval while mounted, on the runtime's clock (`TestClock` in tests).
+- `refetchOnWindowFocus` / `refetchOnReconnect` — refetch a stale entry on `visibilitychange`/`online` (default `true`).
+- `invalidate()` on the handle, or `invalidateQuery(key)`, marks the entry stale and refetches its live subscribers. `setData` on a keyed query writes through to every component sharing the key.
+
+```svelte
+<script lang="ts">
+  import { useQuery } from "@thomasfosterau/effect-svelte";
+
+  // Both components below share one request for "post-42".
+  const post = useQuery(loadPost("42"), { key: "post-42", staleTime: "30 seconds" });
+</script>
+```
+
+`useInfiniteQuery(fetchPage, { key })` accumulates pages: `fetchPage(pageParam)` fetches one page, `current` is the array of pages so far, and `fetchNextPage()` appends the next one. Without a `key`, `useQuery` is per-component exactly as before.
+
 ## Runtimes
 
 Provide a runtime once at the root of your app with `provideRuntime()`, then run Effects from any component below it. Called with no argument it provides `defaultSvelteRuntime`; pass a `ManagedRuntime` (for example `ManagedRuntime.make(layer)`) or a `Context` to provide your own services. `getRuntime()` returns the provided runtime and throws a `RuntimeNotFoundError` when no parent component called `provideRuntime()`.
@@ -168,7 +189,7 @@ Effect v4 ships atoms, the registry behind them and keyed invalidation in core (
 </script>
 ```
 
-By default atoms are browser state: during SSR `useAtomResult` renders `AsyncResult.initial(true)` without evaluating the atom (so no request whose value would be discarded is issued), and the implicit registry throws a tagged `AtomRegistryUnavailable` if reached on the server.
+Atoms are browser state: during SSR `useAtomResult` renders `AsyncResult.initial(true)` without evaluating the atom (so no request whose value would be discarded is issued), and the implicit registry throws a tagged `AtomRegistryUnavailable` if reached on the server.
 
 ### SSR rendering and hydration of atoms
 
@@ -202,6 +223,21 @@ export const userAtom = Atom.make(fetchUser).pipe(
 On the server, `useAtomResult` / `useAtom` evaluate serializable atoms in that registry (honouring `Atom.withServerValue` overrides) and render their values into the HTML; `AtomHydration.boundary` then dehydrates the registry through Svelte's `hydratable("effect-svelte/atoms", …)` into the page head. In the browser the same key is read during hydration and `Hydration.hydrate` preloads the values before the first atom read. With `encodeInitialAs: "promise"`, an atom still pending at the end of the server render is streamed and resolves on the client without a refetch. Non-serializable atoms keep the default behaviour (`initial(true)`), and the `ssr` option on `useAtom` / `useAtomResult` (`"never" | "serializable" | "always"`, default `"serializable"`) controls which atoms evaluate on the server. Two concurrent SSR requests never share a registry: `provideAtomRegistry` never writes module state on the server.
 
 The cookbook has a recipe for [loading and error chrome around an atom query](cookbook.md#loading-and-error-chrome-around-an-atom-query-useatomresult).
+
+### Atom-binding parity with `@effect/atom-react`
+
+Beyond `useAtom` / `useAtomResult`, the binding mirrors `@effect/atom-react`'s hooks (same names and semantics; getter-based handles instead of bare return values). All of them take the ambient registry, or one given via `options.registry`, and must be called during component initialisation:
+
+| Hook                                                                               | Returns                | Notes                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAtomSet(atom, { mode })`                                                       | a setter               | `"value"` (default) accepts a value or updater; `"promise"` / `"promiseExit"` are for `AsyncResult` atoms (`Atom.fn`) and resolve with the next settled `Success` / full `Exit` |
+| `useAtomRefresh(atom)`                                                             | `() => void`           | mounts the atom, refreshes it on call                                                                                                                                           |
+| `useAtomMount(atom)`                                                               | `void`                 | keeps the atom mounted for the component's lifetime                                                                                                                             |
+| `useAtomSubscribe(atom, f, { immediate })`                                         | `void`                 | runs `f` on every change, optionally immediately                                                                                                                                |
+| `useAtomInitialValues(values)`                                                     | `void`                 | seeds each atom at most once per registry                                                                                                                                       |
+| `useAtomRef(ref)` / `useAtomRefProp(ref, prop)` / `useAtomRefPropValue(ref, prop)` | `{ current, set }`     | `AtomRef` reads; `current` is `bind:value`-able for writable refs                                                                                                               |
+| `useAtomPromise(() => atom)`                                                       | `{ current, promise }` | the suspense-style read: `promise` drives `{#await}` / `<svelte:boundary>`                                                                                                      |
+| `ScopedAtom.make(f)`                                                               | `{ provide, use }`     | one atom instance per providing subtree, through Svelte context                                                                                                                 |
 
 ## Debounced search with `useDebouncedSearch`
 

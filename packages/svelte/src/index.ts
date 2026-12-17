@@ -27,7 +27,15 @@ export {
 
 // Layer 3: Convenience Hooks
 export { useDerived, type UseDerivedOptions, type UseDerivedReturn } from "./derived.svelte.js";
-export { useQuery, type UseQueryOptions, type UseQueryReturn } from "./query.svelte.js";
+export {
+  invalidateQuery,
+  useInfiniteQuery,
+  useQuery,
+  type UseInfiniteQueryOptions,
+  type UseInfiniteQueryReturn,
+  type UseQueryOptions,
+  type UseQueryReturn,
+} from "./query.svelte.js";
 export {
   useMutation,
   type UseMutationOptions,
@@ -69,17 +77,33 @@ export {
 export {
   useAtom,
   useAtomResult,
+  useAtomSet,
+  useAtomRefresh,
+  useAtomMount,
+  useAtomSubscribe,
+  useAtomInitialValues,
+  useAtomRef,
+  useAtomRefProp,
+  useAtomRefPropValue,
+  useAtomPromise,
   invalidateAtomKeys,
   makeAtomRegistry,
   provideAtomRegistry,
   getAtomRegistry,
   AtomRegistryUnavailable,
   AtomHydration,
+  ScopedAtom,
+  ScopedAtomUnavailable,
   type AtomRegistry,
   type MakeAtomRegistryOptions,
   type UseAtomOptions,
   type UseAtomReturn,
   type UseWritableAtomReturn,
+  type UseAtomSetOptions,
+  type UseAtomSubscribeOptions,
+  type UseAtomRefReturn,
+  type UseWritableAtomRefReturn,
+  type UseAtomPromiseReturn,
   type AtomHydrationBoundaryOptions,
 } from "./atom.svelte.js";
 export {
