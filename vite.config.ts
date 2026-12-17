@@ -133,7 +133,10 @@ export default defineConfig({
       // `expectFailure`, ...) as well as `expect` / `assert`.
       "vitest/expect-expect": [
         "error",
-        { assertFunctionNames: ["expect", "expect*", "assert", "assert.*"] },
+        {
+          assertFunctionNames: ["expect", "expect*", "assert", "assert.*"],
+          additionalTestBlockFunctions: ["it.effect", "it.effect.each", "it.live", "it.live.each"],
+        },
       ],
       // `@effect/vitest`'s testers are test blocks too.
       "vitest/no-standalone-expect": [

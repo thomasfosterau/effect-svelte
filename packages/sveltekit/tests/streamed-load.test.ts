@@ -84,7 +84,7 @@ describe("defer", () => {
         return { promise: yield* defer(slow) };
       });
 
-      yield* Effect.tryPromise(() => expect(promise).rejects.toBeDefined());
+      yield* Effect.tryPromise(() => expect(promise).rejects.toBe("boom"));
     }),
   );
 
