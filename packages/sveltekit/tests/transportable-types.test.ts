@@ -67,7 +67,6 @@ describe("Transportable", () => {
   });
 
   it("passes any and unknown through", () => {
-    // oxlint-disable-next-line typescript/no-explicit-any -- the escape hatch under test
     expectTypeOf<Crosses<{ a: any; u: unknown }, never>>().toEqualTypeOf<true>();
   });
 });

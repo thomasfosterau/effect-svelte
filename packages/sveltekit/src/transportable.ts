@@ -37,7 +37,6 @@ import type * as Stream from "effect/Stream";
  *
  * Left empty, nothing is checked.
  */
-// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- augmented by the app
 export interface Register {}
 
 /**
