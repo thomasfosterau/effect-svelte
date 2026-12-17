@@ -31,6 +31,11 @@ import {
   type ValidatorOf,
 } from "./internal/remote-validators.js";
 import { asUncheckedOverload } from "./internal/unchecked.js";
+import {
+  type RemoteErrorChannel,
+  type RemoteErrorOption,
+  withRemoteError,
+} from "./internal/remote-error.js";
 import * as RemoteRun from "./internal/remote-run.js";
 import {
   defaultTranslate,
@@ -93,12 +98,24 @@ function unavailable(name: string): never {
   });
 }
 
-type EffectHandler<In, Out, Env> = (arg: In) => Effect.Effect<Out, unknown, Env>;
+type EffectHandler<In, Out, E, Env> = (arg: In) => Effect.Effect<Out, E, Env>;
 
 /** `inputs` / `dynamic` options of a remote `prerender`, for input type `In`. */
 interface PrerenderOptions<In> {
   inputs?: () => Promise<In[]> | In[];
   dynamic?: boolean;
+}
+
+/**
+ * Per-function options. `error` carries the function's error schema: the client
+ * encodes/decodes the failure with it and the function's error channel is typed
+ * as the schema's `Type` (narrowing the handler's). `error: false` opts the
+ * function out of the typed channel entirely (the client failure is the raw
+ * rejection). By default (`error` omitted) the handler's error type `E` is the
+ * channel and failures travel as their plain fields.
+ */
+export interface RemoteFunctionOptions<Err> {
+  readonly error?: RemoteErrorOption<Err>;
 }
 
 /**
@@ -112,75 +129,103 @@ const toKitValidator = <In>(validator: ValidatorOf<In>): "unchecked" =>
 
 /** The public shape of the `query` helper, parameterised by its handler env. */
 export interface QueryFn<Env> {
-  <Output>(fn: () => Effect.Effect<Output, unknown, Env>): RemoteQueryFunction<void, Output>;
-  <Input, Output>(
+  <Output, E, Err = E>(
+    fn: () => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<void, Output> & RemoteErrorChannel<Err>;
+  <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteQueryFunction<Input, Output>;
-  <Sch extends StandardSchemaV1, Output>(
+    fn: (arg: Input) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<Input, Output> & RemoteErrorChannel<Err>;
+  <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
-    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteQueryFunction<StandardSchemaV1.InferInput<Sch>, Output>;
-  <S extends Schema.Decoder<unknown>, Output>(
+    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
+  <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (arg: S["Type"]) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteQueryFunction<S["Encoded"], Output>;
+    fn: (arg: S["Type"]) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
 const makeQuery = <Env>(run: Runner<Env>): QueryFn<Env> => {
   const impl = <In, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
-    arg2?: EffectHandler<In, Out, Env>,
+    arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
+    arg3?: RemoteFunctionOptions<unknown>,
   ) => {
+    const options = (P.isFunction(arg2) ? arg3 : arg2) as
+      | RemoteFunctionOptions<unknown>
+      | undefined;
+    const error = options?.error;
+    const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
       const handler = arg1;
-      return AppServer.query(() => run(handler()));
+      return withRemoteError(
+        AppServer.query(() => run(handler(), runOptions)),
+        error,
+      );
     }
 
-    if (!arg2) {
+    if (!P.isFunction(arg2)) {
       throw new RemoteFunctionUsageError({
         message: "query requires a handler function when a schema is provided",
       });
     }
 
-    return AppServer.query(toKitValidator(arg1), (arg: In) => run(arg2(arg)));
+    return withRemoteError(
+      AppServer.query(toKitValidator(arg1), (arg: In) => run(arg2(arg), runOptions)),
+      error,
+    );
   };
   // `impl` dispatches on the argument kind exactly as the `QueryFn`
   // overloads distinguish them (bare handler, or validator then handler), and
   // returns kit's `RemoteQueryFunction` for that overload.
-  return impl;
+  // SAFETY: impl's branches each match one QueryFn overload; the phantom error
+  // channel is optional, so the cast only adds it.
+  return impl as QueryFn<Env>;
 };
 
 /** The public shape of `query.batch`, parameterised by its handler env. */
 export interface QueryBatchFn<Env> {
-  <Input, Output>(
+  <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (args: Input[]) => Effect.Effect<(arg: Input, idx: number) => Output, unknown, Env>,
-  ): RemoteQueryFunction<Input, Output>;
-  <Sch extends StandardSchemaV1, Output>(
+    fn: (args: Input[]) => Effect.Effect<(arg: Input, idx: number) => Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<Input, Output> & RemoteErrorChannel<Err>;
+  <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
     fn: (
       args: StandardSchemaV1.InferOutput<Sch>[],
-    ) => Effect.Effect<
-      (arg: StandardSchemaV1.InferOutput<Sch>, idx: number) => Output,
-      unknown,
-      Env
-    >,
-  ): RemoteQueryFunction<StandardSchemaV1.InferInput<Sch>, Output>;
-  <S extends Schema.Decoder<unknown>, Output>(
+    ) => Effect.Effect<(arg: StandardSchemaV1.InferOutput<Sch>, idx: number) => Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
+  <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (args: S["Type"][]) => Effect.Effect<(arg: S["Type"], idx: number) => Output, unknown, Env>,
-  ): RemoteQueryFunction<S["Encoded"], Output>;
+    fn: (args: S["Type"][]) => Effect.Effect<(arg: S["Type"], idx: number) => Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteQueryFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
 const makeQueryBatch = <Env>(run: Runner<Env>): QueryBatchFn<Env> => {
   const impl = <In, Out>(
     validate: ValidatorOf<In>,
     fn: (args: In[]) => Effect.Effect<(arg: In, idx: number) => Out, unknown, Env>,
-  ) => AppServer.query.batch(toKitValidator(validate), (args: In[]) => run(fn(args)));
+    options?: RemoteFunctionOptions<unknown>,
+  ) => {
+    const error = options?.error;
+    const runOptions = error === undefined ? undefined : { error };
+    return withRemoteError(
+      AppServer.query.batch(toKitValidator(validate), (args: In[]) => run(fn(args), runOptions)),
+      error,
+    );
+  };
   // Every `QueryBatchFn` overload is (validator, batch handler), which
   // `impl` forwards to kit's `query.batch` unchanged.
-  return impl;
+  // SAFETY: impl's signature is QueryBatchFn's common shape plus the phantom.
+  return impl as QueryBatchFn<Env>;
 };
 
 function getQueryLive(): typeof AppServer.query.live {
@@ -197,175 +242,234 @@ function getQueryLive(): typeof AppServer.query.live {
  * `AsyncIterable` of values.
  */
 export interface QueryLiveFn<Env> {
-  <Input, Output>(
+  <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<AsyncIterable<Output>, unknown, Env>,
-  ): RemoteLiveQueryFunction<Input, Output>;
-  <Sch extends StandardSchemaV1, Output>(
+    fn: (arg: Input) => Effect.Effect<AsyncIterable<Output>, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteLiveQueryFunction<Input, Output> & RemoteErrorChannel<Err>;
+  <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
-    fn: (
-      arg: StandardSchemaV1.InferOutput<Sch>,
-    ) => Effect.Effect<AsyncIterable<Output>, unknown, Env>,
+    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<AsyncIterable<Output>, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
   ): RemoteLiveQueryFunction<
     StandardSchemaV1.InferInput<Sch>,
     Output,
     StandardSchemaV1.InferOutput<Sch>
-  >;
-  <S extends Schema.Decoder<unknown>, Output>(
+  > &
+    RemoteErrorChannel<Err>;
+  <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (arg: S["Type"]) => Effect.Effect<AsyncIterable<Output>, unknown, Env>,
-  ): RemoteLiveQueryFunction<S["Encoded"], Output, S["Type"]>;
+    fn: (arg: S["Type"]) => Effect.Effect<AsyncIterable<Output>, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteLiveQueryFunction<S["Encoded"], Output, S["Type"]> & RemoteErrorChannel<Err>;
 }
 
 const makeQueryLive = <Env>(run: Runner<Env>): QueryLiveFn<Env> => {
   const impl = <In, Out>(
     validate: ValidatorOf<In>,
     fn: (arg: In) => Effect.Effect<AsyncIterable<Out>, unknown, Env>,
+    options?: RemoteFunctionOptions<unknown>,
   ) => {
     const live = getQueryLive();
-    return live(toKitValidator(validate), (arg: In) => run(fn(arg)));
+    const error = options?.error;
+    const runOptions = error === undefined ? undefined : { error };
+    return withRemoteError(
+      live(toKitValidator(validate), (arg: In) => run(fn(arg), runOptions)),
+      error,
+    );
   };
   // Every `QueryLiveFn` overload is (validator, handler), which `impl`
   // forwards unchanged to kit's `query.live`.
-  return impl;
+  // SAFETY: impl's signature is QueryLiveFn's common shape plus the phantom.
+  return impl as QueryLiveFn<Env>;
 };
 
 /** The public shape of the `form` helper, parameterised by its handler env. */
 export interface FormFn<Env> {
-  <Output>(fn: () => Effect.Effect<Output, unknown, Env>): RemoteForm<void, Output>;
-  <Input, Output>(
+  <Output, E, Err = E>(
+    fn: () => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteForm<void, Output> & RemoteErrorChannel<Err>;
+  <Input, Output, E, Err = E>(
     validate: "unchecked",
     fn: (
       data: Input,
       issue: InvalidField<Input & RemoteFormInput>,
-    ) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteForm<Input & RemoteFormInput, Output>;
-  <Sch extends StandardSchemaV1, Output>(
+    ) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteForm<Input & RemoteFormInput, Output> & RemoteErrorChannel<Err>;
+  <Sch extends StandardSchemaV1, Output, E, Err = E>(
     validate: Sch,
     fn: (
       data: StandardSchemaV1.InferOutput<Sch>,
       issue: InvalidField<StandardSchemaV1.InferInput<Sch> & RemoteFormInput>,
-    ) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteForm<StandardSchemaV1.InferInput<Sch> & RemoteFormInput, Output>;
-  <S extends Schema.Decoder<unknown>, Output>(
+    ) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteForm<StandardSchemaV1.InferInput<Sch> & RemoteFormInput, Output> &
+    RemoteErrorChannel<Err>;
+  <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     validate: S,
     fn: (
       data: S["Type"],
       issue: InvalidField<S["Encoded"] & RemoteFormInput>,
-    ) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteForm<S["Encoded"] & RemoteFormInput, Output>;
+    ) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteForm<S["Encoded"] & RemoteFormInput, Output> & RemoteErrorChannel<Err>;
 }
 
 const makeForm = <Env>(helpers: RunHelpers<Env>): FormFn<Env> => {
   const impl = <In extends RemoteFormInput, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
-    arg2?: (data: In, issue: InvalidField<In>) => Effect.Effect<Out, unknown, Env>,
+    arg2?:
+      | ((data: In, issue: InvalidField<In>) => Effect.Effect<Out, unknown, Env>)
+      | RemoteFunctionOptions<unknown>,
+    arg3?: RemoteFunctionOptions<unknown>,
   ) => {
+    const options = (P.isFunction(arg2) ? arg3 : arg2) as
+      | RemoteFunctionOptions<unknown>
+      | undefined;
+    const error = options?.error;
+    const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
       const handler = arg1;
-      return AppServer.form(() => helpers.run(handler()));
+      return withRemoteError(
+        AppServer.form(() => helpers.run(handler(), runOptions)),
+        error,
+      );
     }
 
-    if (!arg2) {
+    if (!P.isFunction(arg2)) {
       throw new RemoteFunctionUsageError({
         message: "form requires a handler function when a schema is provided",
       });
     }
 
-    return AppServer.form(toKitValidator(arg1), (data: In, issue: InvalidField<In>) =>
-      helpers.runForm(arg2(data, issue), { issue, data }),
+    return withRemoteError(
+      AppServer.form(toKitValidator(arg1), (data: In, issue: InvalidField<In>) =>
+        helpers.runForm(arg2(data, issue), { issue, data }),
+      ),
+      error,
     );
   };
   // `impl` dispatches on the argument kind exactly as the `FormFn`
   // overloads distinguish them (bare handler, or validator then handler), and
   // returns kit's `RemoteForm` for that overload.
-  return impl;
+  // SAFETY: impl's branches each match one FormFn overload; the phantom error
+  // channel is optional, so the cast only adds it.
+  return impl as FormFn<Env>;
 };
 
 /** The public shape of the `command` helper, parameterised by its handler env. */
 export interface CommandFn<Env> {
-  <Output>(fn: () => Effect.Effect<Output, unknown, Env>): RemoteCommand<void, Output>;
-  <Input, Output>(
+  <Output, E, Err = E>(
+    fn: () => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteCommand<void, Output> & RemoteErrorChannel<Err>;
+  <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteCommand<Input, Output>;
-  <Sch extends StandardSchemaV1, Output>(
+    fn: (arg: Input) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteCommand<Input, Output> & RemoteErrorChannel<Err>;
+  <Sch extends StandardSchemaV1, Output, E, Err = E>(
     validate: Sch,
-    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteCommand<StandardSchemaV1.InferInput<Sch>, Output>;
-  <S extends Schema.Decoder<unknown>, Output>(
+    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteCommand<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
+  <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     validate: S,
-    fn: (arg: S["Type"]) => Effect.Effect<Output, unknown, Env>,
-  ): RemoteCommand<S["Encoded"], Output>;
+    fn: (arg: S["Type"]) => Effect.Effect<Output, E, Env>,
+    options?: RemoteFunctionOptions<Err>,
+  ): RemoteCommand<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
 const makeCommand = <Env>(run: Runner<Env>): CommandFn<Env> => {
   const impl = <In, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
-    arg2?: EffectHandler<In, Out, Env>,
+    arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
+    arg3?: RemoteFunctionOptions<unknown>,
   ) => {
+    const options = (P.isFunction(arg2) ? arg3 : arg2) as
+      | RemoteFunctionOptions<unknown>
+      | undefined;
+    const error = options?.error;
+    const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
       const handler = arg1;
-      return AppServer.command(() => run(handler()));
+      return withRemoteError(
+        AppServer.command(() => run(handler(), runOptions)),
+        error,
+      );
     }
 
-    if (!arg2) {
+    if (!P.isFunction(arg2)) {
       throw new RemoteFunctionUsageError({
         message: "command requires a handler function when a schema is provided",
       });
     }
 
-    return AppServer.command(toKitValidator(arg1), (arg: In) => run(arg2(arg)));
+    return withRemoteError(
+      AppServer.command(toKitValidator(arg1), (arg: In) => run(arg2(arg), runOptions)),
+      error,
+    );
   };
   // `impl` dispatches on the argument kind exactly as the `CommandFn`
   // overloads distinguish them (bare handler, or validator then handler), and
   // returns kit's `RemoteCommand` for that overload.
-  return impl;
+  // SAFETY: impl's branches each match one CommandFn overload; the phantom
+  // error channel is optional, so the cast only adds it.
+  return impl as CommandFn<Env>;
 };
 
 /** The public shape of the `prerender` helper, parameterised by its handler env. */
 export interface PrerenderFn<Env> {
-  <Output>(
-    fn: () => Effect.Effect<Output, unknown, Env>,
+  <Output, E, Err = E>(
+    fn: () => Effect.Effect<Output, E, Env>,
     options?: {
       inputs?: () => Promise<void[]> | void[];
       dynamic?: boolean;
-    },
-  ): RemotePrerenderFunction<void, Output>;
-  <Input, Output>(
+    } & RemoteFunctionOptions<Err>,
+  ): RemotePrerenderFunction<void, Output> & RemoteErrorChannel<Err>;
+  <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<Output, unknown, Env>,
+    fn: (arg: Input) => Effect.Effect<Output, E, Env>,
     options?: {
       inputs?: () => Promise<Input[]> | Input[];
       dynamic?: boolean;
-    },
-  ): RemotePrerenderFunction<Input, Output>;
-  <Sch extends StandardSchemaV1, Output>(
+    } & RemoteFunctionOptions<Err>,
+  ): RemotePrerenderFunction<Input, Output> & RemoteErrorChannel<Err>;
+  <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
-    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, unknown, Env>,
+    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, E, Env>,
     options?: {
       inputs?: () =>
         | Promise<StandardSchemaV1.InferInput<Sch>[]>
         | StandardSchemaV1.InferInput<Sch>[];
       dynamic?: boolean;
-    },
-  ): RemotePrerenderFunction<StandardSchemaV1.InferInput<Sch>, Output>;
-  <S extends Schema.Decoder<unknown>, Output>(
+    } & RemoteFunctionOptions<Err>,
+  ): RemotePrerenderFunction<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
+  <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (arg: S["Type"]) => Effect.Effect<Output, unknown, Env>,
+    fn: (arg: S["Type"]) => Effect.Effect<Output, E, Env>,
     options?: {
       inputs?: () => Promise<S["Encoded"][]> | S["Encoded"][];
       dynamic?: boolean;
-    },
-  ): RemotePrerenderFunction<S["Encoded"], Output>;
+    } & RemoteFunctionOptions<Err>,
+  ): RemotePrerenderFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
 const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
   const impl = <In, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
-    arg2?: EffectHandler<In, Out, Env> | PrerenderOptions<void>,
-    arg3?: PrerenderOptions<In>,
+    arg2?:
+      | EffectHandler<In, Out, never, Env>
+      | (PrerenderOptions<void> & RemoteFunctionOptions<unknown>),
+    arg3?: PrerenderOptions<In> & RemoteFunctionOptions<unknown>,
   ) => {
+    const options = (P.isFunction(arg2) ? arg3 : arg2) as
+      | (PrerenderOptions<In> & RemoteFunctionOptions<unknown>)
+      | undefined;
+    const error = options?.error;
+    const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
       const handler = arg1;
       // In the bare-handler overload the second argument is the (optional)
@@ -375,7 +479,10 @@ const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
           message: "prerender takes options, not a second handler, when no schema is provided",
         });
       }
-      return AppServer.prerender(() => run(handler()), arg2);
+      return withRemoteError(
+        AppServer.prerender(() => run(handler(), runOptions), arg2),
+        error,
+      );
     }
 
     if (!P.isFunction(arg2)) {
@@ -384,13 +491,18 @@ const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
       });
     }
 
-    return AppServer.prerender(toKitValidator(arg1), (arg: In) => run(arg2(arg)), arg3);
+    return withRemoteError(
+      AppServer.prerender(toKitValidator(arg1), (arg: In) => run(arg2(arg), runOptions), arg3),
+      error,
+    );
   };
   // `impl` dispatches on the argument kind exactly as the
   // `PrerenderFn` overloads distinguish them (bare handler plus options, or
   // validator, handler and options), and returns kit's
   // `RemotePrerenderFunction` for that overload.
-  return impl;
+  // SAFETY: impl's branches each match one PrerenderFn overload; the phantom
+  // error channel is optional, so the cast only adds it.
+  return impl as PrerenderFn<Env>;
 };
 
 /**

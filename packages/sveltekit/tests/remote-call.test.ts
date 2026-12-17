@@ -185,7 +185,7 @@ describe("liveQueryStream", () => {
         },
       });
 
-      const values = yield* Stream.runCollect(liveQueryStream<number>(live));
+      const values = yield* Stream.runCollect(liveQueryStream<number, unknown>(live));
       expect(values).toEqual([1, 2, 3]);
     }),
   );

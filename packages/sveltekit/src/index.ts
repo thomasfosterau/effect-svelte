@@ -24,6 +24,8 @@ export {
   submitForm,
   submitFormWithUpdates,
   liveQueryStream,
+  RemoteTransportError,
+  type RemoteErrorChannel,
   type RemoteSubmit,
 } from "./Remote.js";
 export type { SvelteKitServices } from "./app-runtime.js";

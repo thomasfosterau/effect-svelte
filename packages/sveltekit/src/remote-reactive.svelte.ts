@@ -1,13 +1,21 @@
 import type { RemoteResource } from "$app/server";
 import * as P from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import {
+  decodeResourceError,
+  type RemoteErrorChannel,
+  remoteErrorSchemaOf,
+  RemoteTransportError,
+} from "./internal/remote-error.js";
 
 /**
  * What {@link useRemoteQuery} returns: the remote resource's state as an
- * {@link AsyncResult.AsyncResult}, read reactively through `current`.
+ * {@link AsyncResult.AsyncResult}, read reactively through `current`. `E` is the
+ * remote function's typed error channel (see `RemoteFunction`'s factories); the
+ * result's error type is `E | RemoteTransportError`.
  */
-export interface RemoteQueryResult<T> {
-  readonly current: AsyncResult.AsyncResult<T, unknown>;
+export interface RemoteQueryResult<T, E = unknown> {
+  readonly current: AsyncResult.AsyncResult<T, E | RemoteTransportError>;
 }
 
 /**
@@ -46,9 +54,11 @@ export interface RemoteQueryResult<T> {
  * {/if}
  * ```
  */
-export function useRemoteQuery<T>(
-  query: (() => RemoteResource<T>) | RemoteResource<T>,
-): RemoteQueryResult<T> {
+export function useRemoteQuery<T, E = unknown>(
+  query:
+    | (() => RemoteResource<T> & RemoteErrorChannel<E>)
+    | (RemoteResource<T> & RemoteErrorChannel<E>),
+): RemoteQueryResult<T, E> {
   // Derived, so the resource is re-created only when the thunk's dependencies
   // change, and held meanwhile: SvelteKit evicts a cached query once no
   // resource for it is reachable.
@@ -62,12 +72,18 @@ export function useRemoteQuery<T>(
       const ready = current.ready;
 
       if (error !== undefined && error !== null) {
-        return AsyncResult.fail<unknown, T>(error, { waiting: loading });
+        // SAFETY: decoded via the resource's error carrier — the function's typed error or RemoteTransportError
+        const decoded = decodeResourceError(error, remoteErrorSchemaOf(current)) as
+          | E
+          | RemoteTransportError;
+        return AsyncResult.fail<E | RemoteTransportError, T>(decoded, { waiting: loading });
       }
       if (ready) {
-        return AsyncResult.success<T, unknown>(current.current, { waiting: loading });
+        return AsyncResult.success<T, E | RemoteTransportError>(current.current, {
+          waiting: loading,
+        });
       }
-      return AsyncResult.initial<T, unknown>(loading);
+      return AsyncResult.initial<T, E | RemoteTransportError>(loading);
     },
   };
 }
