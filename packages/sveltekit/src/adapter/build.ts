@@ -115,11 +115,19 @@ export default {
         // serve the uploaded \`client/\` + \`prerendered/\` output).
         // Only the build's own files are asked of the ASSETS binding, so SSR
         // pages never pay a binding round trip that can only 404.
-        assets: AssetSource.cloudflareAssets(env.ASSETS, { files: clientFiles, prerendered }),
+        assets: AssetSource.cloudflareAssets(env.ASSETS, {
+          files: clientFiles,
+          prerendered,
+          // Web-handler output: pass web \`Response\`s through as raw bodies so
+          // workerd can hand the native stream to the runtime.
+          webResponses: "passthrough",
+        }),
         // \`read()\` from \`$app/server\` is not backed by a file system on workerd.
         read: (file) => {
           throw new Error(\`read() is not supported on this deployment (\${file})\`);
         },
+        // Serve SvelteKit's own \`Response\` unchanged on this web-handler path.
+        webResponses: "passthrough",
       }),
       Layer.empty,
     );
