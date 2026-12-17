@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
+import { ForeignError } from "../fixtures/foreign-error.js";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { mount, tick, unmount } from "svelte";
 import Boundary from "./Boundary.svelte";
@@ -170,6 +171,49 @@ describe("useLiveStream (DOM boundary)", () => {
     await settle();
 
     expect(text(target, "error")).toEqual(Option.some("error:boom"));
+
+    await runtime.dispose();
+  });
+
+  it('with reject: "cause", a typed failure renders as EffectCauseRejection', async () => {
+    const runtime = ManagedRuntime.make(Layer.empty);
+    const target = mountTarget();
+
+    const component = mount(Boundary, {
+      target,
+      props: { make: () => Stream.fail("boom"), runtime, reject: "cause" },
+    });
+    track(component, target);
+    await settle();
+
+    const rendered = text(target, "error");
+    expect(Option.isSome(rendered)).toBe(true);
+    assert(Option.isSome(rendered));
+    expect(rendered.value).toContain("EffectCauseRejection");
+    expect(rendered.value).toContain("boom");
+
+    await runtime.dispose();
+  });
+
+  it('with reject: "cause", a defect is distinguishable from a failure', async () => {
+    const runtime = ManagedRuntime.make(Layer.empty);
+    const target = mountTarget();
+
+    const component = mount(Boundary, {
+      target,
+      props: {
+        make: () => Stream.die(new ForeignError("kaput")),
+        runtime,
+        reject: "cause",
+      },
+    });
+    track(component, target);
+    await settle();
+
+    const rendered = text(target, "error");
+    assert(Option.isSome(rendered));
+    expect(rendered.value).toContain("EffectCauseRejection");
+    expect(rendered.value).toContain("kaput");
 
     await runtime.dispose();
   });

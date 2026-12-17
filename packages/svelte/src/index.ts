@@ -44,6 +44,8 @@ export {
 } from "./mutation.svelte.js";
 export {
   useQueryPromise,
+  EffectCauseRejection,
+  matchRejection,
   type UseQueryPromiseOptions,
   type UseQueryPromiseReturn,
 } from "./await.svelte.js";

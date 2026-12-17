@@ -9,18 +9,20 @@
     make,
     runtime,
     seed = Option.none(),
+    reject = "error",
   }: {
     make: () => Stream.Stream<A, string, never>;
     runtime: RuntimeLike<never>;
     seed?: Option.Option<A>;
+    reject?: "error" | "cause";
   } = $props();
 
   // Mount-once fixture: the props are deliberately read for their initial
   // value only.
   const live = untrack(() =>
     Option.isSome(seed)
-      ? useLiveStream<A, string, never>(make, { runtime, initial: seed.value })
-      : useLiveStream<A, string, never>(make, { runtime }),
+      ? useLiveStream<A, string, never>(make, { runtime, initial: seed.value, reject })
+      : useLiveStream<A, string, never>(make, { runtime, reject }),
   );
 </script>
 

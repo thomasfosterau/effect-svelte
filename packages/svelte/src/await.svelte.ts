@@ -4,6 +4,8 @@ import { resultToPromise } from "./internal/await.js";
 import type { RuntimeLike } from "./internal/run.js";
 import { useQuery } from "./query.svelte.js";
 
+export { EffectCauseRejection, matchRejection } from "./internal/await.js";
+
 /** Options for {@link useQueryPromise}. */
 export interface UseQueryPromiseOptions<R> {
   /**
@@ -11,6 +13,14 @@ export interface UseQueryPromiseOptions<R> {
    * effect's `R` is constrained to what the runtime provides.
    */
   readonly runtime?: RuntimeLike<R>;
+  /**
+   * What `promise` rejects with on failure: `"error"` (default) rejects with
+   * the typed error `E` when present, else the squashed cause; `"cause"`
+   * rejects with an {@link EffectCauseRejection} carrying the whole `Cause`,
+   * so a `{:catch}` / `failed` snippet can tell failure from defect (see
+   * {@link matchRejection}).
+   */
+  readonly reject?: "error" | "cause";
 }
 
 /** The handle {@link useQueryPromise} returns. */
@@ -62,7 +72,7 @@ export function useQueryPromise<A, E, R>(
 
   // Recompute (and only then hand `{#await}` a new promise) when the underlying
   // result transitions — not on every unrelated re-render.
-  const promise = $derived(resultToPromise(query.current));
+  const promise = $derived(resultToPromise(query.current, options.reject ?? "error"));
 
   return {
     get current() {

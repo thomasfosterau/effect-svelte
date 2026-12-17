@@ -26,6 +26,14 @@ export interface UseLiveStreamOptions<A, R> {
    * would show empty state and hydration would mismatch.
    */
   readonly initial?: A;
+
+  /**
+   * What `promise` rejects with on failure: `"error"` (default) rejects with
+   * the typed error `E` when present, else the squashed cause; `"cause"`
+   * rejects with an `EffectCauseRejection` carrying the whole `Cause` (see
+   * `useQueryPromise`'s options and `matchRejection`).
+   */
+  readonly reject?: "error" | "cause";
 }
 
 /** The handle {@link useLiveStream} returns. */
@@ -138,7 +146,7 @@ export function useLiveStream<A, E, R>(
   // A new promise identity is produced only when the underlying result
   // transitions, so awaited template expressions re-run with fresh data instead
   // of on every unrelated re-render.
-  const promise = $derived(resultToPromise(state.current));
+  const promise = $derived(resultToPromise(state.current, options.reject ?? "error"));
 
   return {
     get current() {
