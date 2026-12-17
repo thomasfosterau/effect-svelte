@@ -183,8 +183,7 @@ const makeQuery = <Env>(run: Runner<Env>): QueryFn<Env> => {
   // `impl` dispatches on the argument kind exactly as the `QueryFn`
   // overloads distinguish them (bare handler, or validator then handler), and
   // returns kit's `RemoteQueryFunction` for that overload.
-  // SAFETY: impl's branches each match one QueryFn overload; the phantom error
-  // channel is optional, so the cast only adds it.
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's branches each match one QueryFn overload; the phantom error channel is optional, so the cast only adds it
   return impl as QueryFn<Env>;
 };
 
@@ -224,7 +223,7 @@ const makeQueryBatch = <Env>(run: Runner<Env>): QueryBatchFn<Env> => {
   };
   // Every `QueryBatchFn` overload is (validator, batch handler), which
   // `impl` forwards to kit's `query.batch` unchanged.
-  // SAFETY: impl's signature is QueryBatchFn's common shape plus the phantom.
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's signature is QueryBatchFn's common shape plus the phantom
   return impl as QueryBatchFn<Env>;
 };
 
@@ -280,7 +279,7 @@ const makeQueryLive = <Env>(run: Runner<Env>): QueryLiveFn<Env> => {
   };
   // Every `QueryLiveFn` overload is (validator, handler), which `impl`
   // forwards unchanged to kit's `query.live`.
-  // SAFETY: impl's signature is QueryLiveFn's common shape plus the phantom.
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's signature is QueryLiveFn's common shape plus the phantom
   return impl as QueryLiveFn<Env>;
 };
 
@@ -354,8 +353,7 @@ const makeForm = <Env>(helpers: RunHelpers<Env>): FormFn<Env> => {
   // `impl` dispatches on the argument kind exactly as the `FormFn`
   // overloads distinguish them (bare handler, or validator then handler), and
   // returns kit's `RemoteForm` for that overload.
-  // SAFETY: impl's branches each match one FormFn overload; the phantom error
-  // channel is optional, so the cast only adds it.
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's branches each match one FormFn overload; the phantom error channel is optional, so the cast only adds it
   return impl as FormFn<Env>;
 };
 
@@ -415,8 +413,7 @@ const makeCommand = <Env>(run: Runner<Env>): CommandFn<Env> => {
   // `impl` dispatches on the argument kind exactly as the `CommandFn`
   // overloads distinguish them (bare handler, or validator then handler), and
   // returns kit's `RemoteCommand` for that overload.
-  // SAFETY: impl's branches each match one CommandFn overload; the phantom
-  // error channel is optional, so the cast only adds it.
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's branches each match one CommandFn overload; the phantom error channel is optional, so the cast only adds it
   return impl as CommandFn<Env>;
 };
 
@@ -465,9 +462,7 @@ const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
       | (PrerenderOptions<void> & RemoteFunctionOptions<unknown>),
     arg3?: PrerenderOptions<In> & RemoteFunctionOptions<unknown>,
   ) => {
-    const options = (P.isFunction(arg2) ? arg3 : arg2) as
-      | (PrerenderOptions<In> & RemoteFunctionOptions<unknown>)
-      | undefined;
+    const options = P.isFunction(arg2) ? arg3 : arg2;
     const error = options?.error;
     const runOptions = error === undefined ? undefined : { error };
     if (isBareHandler(arg1)) {
@@ -500,8 +495,7 @@ const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
   // `PrerenderFn` overloads distinguish them (bare handler plus options, or
   // validator, handler and options), and returns kit's
   // `RemotePrerenderFunction` for that overload.
-  // SAFETY: impl's branches each match one PrerenderFn overload; the phantom
-  // error channel is optional, so the cast only adds it.
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: impl's branches each match one PrerenderFn overload; the phantom error channel is optional, so the cast only adds it
   return impl as PrerenderFn<Env>;
 };
 

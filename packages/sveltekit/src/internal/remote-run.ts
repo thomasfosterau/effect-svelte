@@ -85,10 +85,11 @@ export const makeRunHelpers = <Env>(
     return runExit(effect).then((exit) =>
       settleThenDispose(() => {
         if (Exit.isSuccess(exit)) return exit.value;
+        // oxlint-disable-next-line effect/avoid-try-catch -- the ErrorTranslator contract is throw-only; augmenting the thrown HttpError requires catching it
         try {
           return translate(exit.cause);
         } catch (thrown) {
-          const encoded = encodeRemoteError(exit.cause, options?.error);
+          const encoded = encodeRemoteError(exit.cause, Option.fromNullishOr(options?.error));
           if (Option.isSome(encoded)) attachRemoteError(thrown, encoded.value);
           throw thrown;
         }

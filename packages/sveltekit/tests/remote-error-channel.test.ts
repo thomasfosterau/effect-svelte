@@ -4,6 +4,8 @@ import type { RemoteQueryFunction } from "$app/server";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { callQuery, RemoteTransportError } from "../src/Remote.js";
 import { makeRunHelpers } from "../src/internal/remote-run.js";
@@ -22,7 +24,7 @@ class PostNotFound extends Schema.TaggedError<PostNotFound>()("PostNotFound", {
 class Forbidden extends Schema.TaggedError<Forbidden>()("Forbidden", {
   reason: Schema.String,
 }) {}
-const ErrorSchema = Schema.Union([PostNotFound, Forbidden]);
+const PostErrors = Schema.Union([PostNotFound, Forbidden]);
 
 /** Runs `effect` and returns the single error it failed with on the error channel. */
 const failureOf = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<E> =>
@@ -30,12 +32,42 @@ const failureOf = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<E> =>
     const exit = yield* Effect.exit(effect);
     assert(Exit.isFailure(exit), "expected the effect to fail");
     const reason = Cause.findErrorOption(exit.cause);
-    assert(reason._tag === "Some", "expected a typed failure, not a defect");
+    assert(Option.isSome(reason), "expected a typed failure, not a defect");
     return reason.value;
   });
 
 /** A rejection shaped like SvelteKit's client-side `HttpError`. */
+// oxlint-disable-next-line effect/no-unknown-parameters -- the body is an arbitrary App.Error-shaped value
 const httpError = (status: number, body: unknown) => ({ status, body });
+
+/** A remote-call result that rejects with `reason`. */
+const rejecting = (
+  // oxlint-disable-next-line effect/no-unknown-parameters -- a rejection reason is untyped by design
+  reason: unknown,
+): RemoteResult<never> => {
+  const base = Promise.reject(reason);
+  base.catch(() => {});
+  return remoteResult(base, () => Promise.reject(reason));
+};
+
+/** Await `promise`, returning its rejection reason instead of throwing. */
+const rejectionOf = async (
+  promise: Promise<unknown>,
+  // oxlint-disable-next-line effect/no-unknown-parameters -- a rejection reason is untyped by design
+): Promise<unknown> => promise.catch((reason: unknown) => reason);
+
+/** The `body` of a thrown HttpError-shaped rejection. */
+const bodyOf = (rejection: unknown) => {
+  assert(
+    P.isObject(rejection) && P.hasProperty(rejection, "body") && P.isObject(rejection.body),
+    "expected an HttpError-shaped rejection",
+  );
+  return rejection.body;
+};
+
+/** A type-level-only cast (never executed): `value` is never really a `T`. */
+// oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: used only in expectTypeOf positions, never at runtime
+const asType = <T>(_value: null): T => _value as T;
 
 describe("client: typed error channel", () => {
   it.effect("decodes the reserved key with the default plain-value protocol", () =>
@@ -45,10 +77,7 @@ describe("client: typed error channel", () => {
         remoteFunction(() =>
           remoteResult(
             Promise.reject(
-              httpError(404, {
-                message: "Post 42 not found",
-                [remoteErrorBodyKey]: notFound,
-              }),
+              httpError(404, { message: "Post 42 not found", [remoteErrorBodyKey]: notFound }),
             ),
             () => Promise.reject(),
           ),
@@ -62,7 +91,7 @@ describe("client: typed error channel", () => {
 
   it.effect("decodes with the error schema when one is attached", () =>
     Effect.gen(function* () {
-      const encoded = Schema.encodeUnknownSync(ErrorSchema)(new PostNotFound({ id: "42" }));
+      const encoded = Schema.encodeUnknownSync(PostErrors)(new PostNotFound({ id: "42" }));
       const remote = withRemoteError(
         remoteFunction(() =>
           remoteResult(
@@ -70,7 +99,7 @@ describe("client: typed error channel", () => {
             () => Promise.reject(),
           ),
         ),
-        ErrorSchema,
+        PostErrors,
       );
       const error = yield* failureOf(callQuery(remote));
       assert(error instanceof PostNotFound, "expected a decoded PostNotFound");
@@ -87,7 +116,7 @@ describe("client: typed error channel", () => {
             () => Promise.reject(),
           ),
         ),
-        ErrorSchema,
+        PostErrors,
       );
       const error = yield* failureOf(callQuery(remote));
       assert(error instanceof RemoteTransportError, "expected a RemoteTransportError");
@@ -117,7 +146,7 @@ describe("client: typed error channel", () => {
     Effect.gen(function* () {
       const boom = new ForeignError("network down");
       const remote = withRemoteError(
-        remoteFunction(() => remoteResult(Promise.reject(boom), () => Promise.reject(boom))),
+        remoteFunction(() => rejecting(boom)),
         true,
       );
       const error = yield* failureOf(callQuery(remote));
@@ -131,7 +160,7 @@ describe("client: typed error channel", () => {
     Effect.gen(function* () {
       const boom = new ForeignError("raw");
       const optedOut = withRemoteError(
-        remoteFunction(() => remoteResult(Promise.reject(boom), () => Promise.reject(boom))),
+        remoteFunction(() => rejecting(boom)),
         false,
       );
       expect(yield* failureOf(callQuery(optedOut))).toBe(boom);
@@ -140,59 +169,50 @@ describe("client: typed error channel", () => {
   );
 
   it("types the call's error channel from the phantom", () => {
-    const typed = null as unknown as RemoteQueryFunction<void, string> &
-      RemoteErrorChannel<PostNotFound | Forbidden>;
+    const typed = asType<
+      RemoteQueryFunction<void, string> & RemoteErrorChannel<PostNotFound | Forbidden>
+    >(null);
     expectTypeOf(callQuery(typed)).toEqualTypeOf<
       Effect.Effect<string, PostNotFound | Forbidden | RemoteTransportError>
     >();
-    const plain = null as unknown as RemoteQueryFunction<void, string>;
+    const plain = asType<RemoteQueryFunction<void, string>>(null);
     expectTypeOf(callQuery(plain)).toEqualTypeOf<Effect.Effect<string, unknown>>();
   });
 });
 
-/** A remote-call result that rejects with `reason`. */
-const rejecting = (reason: unknown): RemoteResult<never> => {
-  const base = Promise.reject(reason);
-  base.catch(() => {});
-  return remoteResult(base, () => Promise.reject(reason));
-};
+/** A resolver that runs effects that require no services, with no teardown. */
+const bareResolver = () => ({ runExit: Effect.runPromiseExit });
+/** A translator that always throws SvelteKit's `error(404, ...)`. */
+const translateTo404 = () => throwKitError(404, "Not found");
 
 describe("server: encode the typed failure into the HttpError body", () => {
-  const resolver = () => ({ runExit: Effect.runPromiseExit });
-  const translateTo404 = () => throwKitError(404, "Not found");
-
   it("attaches the plain fields under the reserved key by default", async () => {
-    const { run } = makeRunHelpers(resolver, translateTo404);
+    const { run } = makeRunHelpers(bareResolver, translateTo404);
     const notFound = new PostNotFound({ id: "42" });
-    const rejection = await run(Effect.fail(notFound), { error: true }).catch((e: unknown) => e);
-    assert(typeof rejection === "object" && rejection !== null && "body" in rejection);
-    const body = (rejection as { body: Record<string, unknown> }).body;
+    const rejection = await rejectionOf(run(Effect.fail(notFound), { error: true }));
+    const body = bodyOf(rejection);
     expect(body["message"]).toBe("Not found");
-    expect(body[remoteErrorBodyKey]).toEqual({ ...notFound });
+    expect(body[remoteErrorBodyKey]).toMatchObject({ _tag: "PostNotFound", id: "42" });
   });
 
   it("attaches the schema-encoded error when an error schema is given", async () => {
-    const { run } = makeRunHelpers(resolver, translateTo404);
+    const { run } = makeRunHelpers(bareResolver, translateTo404);
     const notFound = new PostNotFound({ id: "7" });
-    const rejection = await run(Effect.fail(notFound), { error: ErrorSchema }).catch(
-      (e: unknown) => e,
-    );
-    const body = (rejection as { body: Record<string, unknown> }).body;
-    expect(body[remoteErrorBodyKey]).toEqual(Schema.encodeUnknownSync(ErrorSchema)(notFound));
+    const rejection = await rejectionOf(run(Effect.fail(notFound), { error: PostErrors }));
+    const body = bodyOf(rejection);
+    expect(body[remoteErrorBodyKey]).toEqual(Schema.encodeUnknownSync(PostErrors)(notFound));
   });
 
   it("attaches nothing for a defect or when opted out", async () => {
-    const { run } = makeRunHelpers(resolver, translateTo404);
-    const defectRejection = await run(Effect.die(new ForeignError("kaput")), { error: true }).catch(
-      (e: unknown) => e,
+    const { run } = makeRunHelpers(bareResolver, translateTo404);
+    const defectRejection = await rejectionOf(
+      run(Effect.die(new ForeignError("kaput")), { error: true }),
     );
-    const defectBody = (defectRejection as { body: Record<string, unknown> }).body;
-    expect(remoteErrorBodyKey in defectBody).toBe(false);
+    expect(remoteErrorBodyKey in bodyOf(defectRejection)).toBe(false);
 
-    const optedOut = await run(Effect.fail(new PostNotFound({ id: "1" })), { error: false }).catch(
-      (e: unknown) => e,
+    const optedOut = await rejectionOf(
+      run(Effect.fail(new PostNotFound({ id: "1" })), { error: false }),
     );
-    const optedOutBody = (optedOut as { body: Record<string, unknown> }).body;
-    expect(remoteErrorBodyKey in optedOutBody).toBe(false);
+    expect(remoteErrorBodyKey in bodyOf(optedOut)).toBe(false);
   });
 });

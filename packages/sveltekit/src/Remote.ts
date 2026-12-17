@@ -7,6 +7,7 @@ import type {
   RemoteQueryOverride,
 } from "$app/server";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import {
   decodeRemoteRejection,
@@ -28,11 +29,11 @@ export type { RemoteErrorChannel } from "./internal/remote-error.js";
  */
 function fromRemotePromise<A, E>(
   thunk: () => PromiseLike<A>,
-  schema?: RemoteErrorSchema,
+  schema: Option.Option<RemoteErrorSchema>,
 ): Effect.Effect<A, E> {
   return Effect.tryPromise({
     try: () => Promise.resolve(thunk()),
-    // SAFETY: with a schema carrier the rejection decodes to the function's error type or RemoteTransportError; without one it passes through as-is
+    // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: with a schema carrier the rejection decodes to the function's error type or RemoteTransportError; without one it passes through as-is
     catch: (error) => decodeRemoteRejection(error, schema) as E,
   });
 }
