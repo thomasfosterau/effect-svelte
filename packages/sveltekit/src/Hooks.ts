@@ -17,10 +17,8 @@
  *   Effect.succeed(event.url.pathname === '/old' ? '/new' : undefined),
  * );
  *
- * export const transport = Hooks.transport({
- *   Option: Hooks.optionTransporter,
- *   Date: Schema.Date,
- * });
+ * // Effect's data types, plus the app's own schema-backed types.
+ * export const transport = Hooks.effectTransport({ Date: Schema.Date });
  * ```
  */
 
@@ -70,7 +68,29 @@ export {
   optionTransporter,
   type MarkerTransporterOptions,
   type TransportEntry,
+  type TransportOf,
 } from "./transport.js";
+
+/**
+ * The transporters for Effect's data types (`Option`, `Result`, `Exit`,
+ * `Cause`, `DateTime`, `Duration`, `BigDecimal`, `Chunk`, `HashMap`, `HashSet`,
+ * and `Redacted`, which is stripped), and `effectTransport`, the whole hook
+ * with the app's own entries added. See {@link effectTransport}.
+ */
+export {
+  effectTransport,
+  effectTransporters,
+  resultTransporter,
+  exitTransporter,
+  causeTransporter,
+  dateTimeTransporter,
+  durationTransporter,
+  bigDecimalTransporter,
+  chunkTransporter,
+  hashMapTransporter,
+  hashSetTransporter,
+  redactedTransporter,
+} from "./effect-transport.js";
 
 /**
  * The `transport` entry for the {@link ResponseHeaders} response-headers buffer

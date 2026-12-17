@@ -37,6 +37,7 @@
  * ```
  */
 
+import type { CheckTransportable } from "./transportable.js";
 import {
   isHttpError,
   isRedirect,
@@ -268,7 +269,9 @@ export interface RuntimeAdapter<R, Returned extends ActionFailure<unknown> = nev
     OutputData extends Record<string, any> | void = any,
     RouteId extends SvelteRouteId = any,
   >(
-    fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<OutputData, unknown, R>,
+    fn: (
+      event: RequestEvent<Params, RouteId>,
+    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, unknown, R>,
   ) => ServerLoad<Params, ParentData, OutputData, RouteId>;
   /**
    * Wraps an Effect-based function as a SvelteKit form action. A
@@ -283,7 +286,9 @@ export interface RuntimeAdapter<R, Returned extends ActionFailure<unknown> = nev
     RouteId extends SvelteRouteId = any,
     E = unknown,
   >(
-    fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<OutputData, E, R>,
+    fn: (
+      event: RequestEvent<Params, RouteId>,
+    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, E, R>,
   ) => Action<Params, OutputData | ActionFailureOf<E> | Returned, RouteId>;
   /**
    * Wraps an object of Effect-based form actions, each as `action` does.
@@ -294,7 +299,12 @@ export interface RuntimeAdapter<R, Returned extends ActionFailure<unknown> = nev
     RouteId extends SvelteRouteId = any,
     E = unknown,
   >(
-    map: Record<string, (event: RequestEvent<Params, RouteId>) => Effect.Effect<OutputData, E, R>>,
+    map: Record<
+      string,
+      (
+        event: RequestEvent<Params, RouteId>,
+      ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, E, R>
+    >,
   ) => Actions<Params, OutputData | ActionFailureOf<E> | Returned, RouteId>;
   readonly endpoint: <
     Params extends SvelteRouteParams = SvelteRouteParams,
@@ -385,15 +395,25 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
     });
   };
 
-  const action: RuntimeAdapter<R, Returned>["action"] = (fn) => (event) =>
-    runSettle(
-      event,
-      fn(event).pipe(
-        Effect.withSpan(`action ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
-        SvelteKit.failuresReturned,
-      ),
-      translateActionError,
-    );
+  // Unchecked: the `RuntimeAdapter` member type checks the output is transportable.
+  const action =
+    <
+      Params extends SvelteRouteParams,
+      A extends Record<string, any> | void,
+      RouteId extends SvelteRouteId,
+      E,
+    >(
+      fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<A, E, R>,
+    ): Action<Params, A | ActionFailureOf<E> | Returned, RouteId> =>
+    (event) =>
+      runSettle(
+        event,
+        fn(event).pipe(
+          Effect.withSpan(`action ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
+          SvelteKit.failuresReturned,
+        ),
+        translateActionError,
+      );
 
   return {
     serverLoad: (fn) => (event) =>

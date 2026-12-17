@@ -11,11 +11,11 @@ SvelteKit's hook files (`src/hooks.ts`, `src/hooks.server.ts`, `src/hooks.client
 
 Every SvelteKit hook has an explicit Effect wrapper, grouped into a `Hooks` namespace per hook file (mirroring the [Vite plugin's auto-wrap table](sveltekit-vite-plugin.md#supported-exports)). The universal members are also exported by name from the root entry; prefer those in `src/hooks.ts` (see [Import the universal helpers by name](#import-the-universal-helpers-by-name) for why):
 
-| Import path                               | `Hooks` members                                                                                               | Runs on                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `@thomasfosterau/effect-sveltekit`        | `reroute`, `transport`, `transporter`, `markerTransporter`, `optionTransporter`, `responseHeadersTransporter` | universal runtime (`HttpClient` via event fetch) |
-| `@thomasfosterau/effect-sveltekit/server` | `handle`, `handleFetch`, `handleError`, `init`                                                                | server runtime (`HttpClient` + `RequestEvent`)   |
-| `@thomasfosterau/effect-sveltekit/client` | `handleError`, `init`                                                                                         | a bare Effect runtime                            |
+| Import path                               | `Hooks` members                                                                                                                                                    | Runs on                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| `@thomasfosterau/effect-sveltekit`        | `reroute`, `effectTransport`, `transport`, `transporter`, `markerTransporter`, `optionTransporter` and the other Effect transporters, `responseHeadersTransporter` | universal runtime (`HttpClient` via event fetch) |
+| `@thomasfosterau/effect-sveltekit/server` | `handle`, `handleFetch`, `handleError`, `init`                                                                                                                     | server runtime (`HttpClient` + `RequestEvent`)   |
+| `@thomasfosterau/effect-sveltekit/client` | `handleError`, `init`                                                                                                                                              | a bare Effect runtime                            |
 
 ```ts
 // src/hooks.ts
@@ -68,18 +68,57 @@ To additionally provide your application's services to the server hooks, use the
 
 ## `transport` hook from Effect Schema
 
-Move custom types (`Option`, `DateTime`, branded types, `Schema.Class` instances, tagged errors, ...) across the server/client boundary — for `load` data and remote functions — by building SvelteKit's universal `transport` hook from Effect schemas (also reachable as `Hooks.transport`):
+SvelteKit's universal `transport` hook moves non-POJO values from server `load`s, form actions and remote functions to the browser. `effectTransport` is the whole hook for an Effect app: a transporter for each of Effect's data types, plus entries for the app's own types.
 
 ```ts
 // src/hooks.ts
-import { transport as effectTransport } from "@thomasfosterau/effect-sveltekit";
-import { Schema } from "effect";
+import { effectTransport } from "@thomasfosterau/effect-sveltekit";
+import { User } from "$lib/user"; // a Schema.Class
 
-export const transport = effectTransport({
-  Option: Schema.Option(Schema.Number),
-  Date: Schema.Date,
-});
+export const transport = effectTransport({ User });
 ```
+
+| Type               | Crosses as                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `Option`           | `Some(value)` as `[value]`, `None` as `[]` ([below](#option-values-optiontransporter))                          |
+| `Result`, `Exit`   | the tag and the success or failure (an `Exit`'s failure as its `Cause`)                                         |
+| `Cause`            | its reasons in order; a `Die` defect that is an `Error` as its name and message only, rebuilt as `UnknownError` |
+| `DateTime`         | epoch milliseconds, plus the zone (IANA name or offset) for a `Zoned`                                           |
+| `Duration`         | nanoseconds as a `bigint` (`[]` for infinity)                                                                   |
+| `BigDecimal`       | the unscaled `bigint` and the scale, exactly                                                                    |
+| `Chunk`, `HashSet` | their elements                                                                                                  |
+| `HashMap`          | its `[key, value]` entries                                                                                      |
+| `Redacted`         | its label only: the client gets a `Redacted` of `undefined`, so a secret never leaves the server                |
+
+Each built-in encodes structure only and leaves the contents to SvelteKit's serialiser, which walks them with the whole hook again: an `Option` of a `HashMap` of `DateTime`s crosses, and so does anything SvelteKit sends natively (`Date`, `Map`, `Set`, `bigint`, `URL`, …). The built-ins are keyed `Effect.<Type>` (`effectTransporters`); an extra under the same key replaces one.
+
+Extras are schemas (a `Schema.Class`, a tagged error, a branded type: decoding needs the schema, so these can't be covered generically) or ready `Transporter`s. `transport(entries)` builds a hook from extras alone, without the built-ins. Live values (`Effect`, `Stream`, `Fiber`, functions) can't cross at all.
+
+### Typed loads and actions: `Register`
+
+Register the hook, and `serverLoad`, `action` and `actions` (the defaults from `./server`, a `makeServerRuntime` runtime's, and a `makeRuntimeAdapter` adapter's) reject at compile time any output that can't cross through it:
+
+```ts
+// src/hooks.ts, after the hook
+declare module "@thomasfosterau/effect-sveltekit" {
+  interface Register {
+    transport: typeof transport;
+  }
+}
+```
+
+```ts
+// src/routes/notes/[id]/+page.server.ts
+export const load = serverLoad((event) =>
+  Effect.succeed({
+    note: Option.some(note), // fine: Option and the note's contents cross
+    // @ts-expect-error: NotTransportable<"an Effect is a live computation: run it in the load and return its result">
+    later: fetchComments(event.params.id),
+  }),
+);
+```
+
+The check walks plain objects, arrays, `Map`s, `Set`s and promises, and inside the registered Effect containers (`Option<A>` crosses when `A` does). It rejects functions (so class instances with methods, unless their type is registered), `Effect`s, `Stream`s, `Fiber`s, `Redacted` (which the transporter would strip), and any Effect type whose transporter isn't in the hook. The page's `data` keeps the load's own types. A class instance with no methods passes the check structurally, so register its schema all the same. With nothing registered, nothing is checked.
 
 ### `Option` values: `optionTransporter`
 
@@ -87,10 +126,12 @@ Register `optionTransporter` once and any `Option` crosses the boundary, whateve
 
 ```ts
 // src/hooks.ts
-import { optionTransporter, transport as effectTransport } from "@thomasfosterau/effect-sveltekit";
+import { optionTransporter, transport as buildTransport } from "@thomasfosterau/effect-sveltekit";
 
-export const transport = effectTransport({ Option: optionTransporter });
+export const transport = buildTransport({ Option: optionTransporter });
 ```
+
+(`effectTransport` registers it as `Effect.Option`.)
 
 It encodes the structure only (`Some(value)` as `[value]`, `None` as `[]`) and leaves the value to SvelteKit's serialiser, which walks it with the whole `transport` again. A `Some` may therefore hold a `Date`, a `Map`, a `Set`, a `BigInt`, a `URL`, `undefined`, `null`, another `Option` or any other registered transport type. Look-alike objects such as `{ _tag: "None" }` are not claimed.
 
@@ -98,7 +139,7 @@ Do not register `Option` through a JSON codec:
 
 ```ts
 // Hazard: type-checks, passes unit tests, and 500s the page at run time.
-export const transport = effectTransport({
+export const transport = buildTransport({
   Option: Schema.toCodecJson(Schema.Option(Schema.Unknown)),
 });
 ```
@@ -124,10 +165,7 @@ declare global {
 }
 
 // src/hooks.ts
-import {
-  transport as effectTransport,
-  responseHeadersTransporter,
-} from "@thomasfosterau/effect-sveltekit";
+import { effectTransport, responseHeadersTransporter } from "@thomasfosterau/effect-sveltekit";
 export const transport = effectTransport({ ResponseHeaders: responseHeadersTransporter });
 
 // src/hooks.server.ts

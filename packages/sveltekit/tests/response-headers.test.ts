@@ -1,3 +1,4 @@
+import type { Transport } from "@sveltejs/kit/hooks";
 /**
  * `ResponseHeaders` — the response-headers buffer the applications hand-wrote
  * (`lib/cache.ts` + the `transport` in `hooks.ts`).
@@ -40,7 +41,8 @@ describe("ResponseHeaders", () => {
 
 describe("responseHeadersTransporter", () => {
   it("claims ResponseHeaders only, and decodes to a fresh empty buffer", () => {
-    const hooks = transport({ ResponseHeaders: responseHeadersTransporter });
+    // SvelteKit offers every value to every entry, so read the hook as it does.
+    const hooks: Transport = transport({ ResponseHeaders: responseHeadersTransporter });
     const entry = hooks["ResponseHeaders"];
     assert(entry !== undefined, "expected the ResponseHeaders transporter");
 

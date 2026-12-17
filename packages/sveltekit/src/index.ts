@@ -47,9 +47,31 @@ export {
   markerTransporter,
   optionTransporter,
   responseHeadersTransporter,
+  effectTransport,
+  effectTransporters,
+  resultTransporter,
+  exitTransporter,
+  causeTransporter,
+  dateTimeTransporter,
+  durationTransporter,
+  bigDecimalTransporter,
+  chunkTransporter,
+  hashMapTransporter,
+  hashSetTransporter,
+  redactedTransporter,
   type MarkerTransporterOptions,
   type TransportEntry,
+  type TransportOf,
 } from "./Hooks.js";
+
+// Register the app's `transport` hook to type-check server load and action output.
+export type {
+  Register,
+  NotTransportable,
+  Transportable,
+  TransportedBy,
+  CheckTransportable,
+} from "./transportable.js";
 
 // A response-headers buffer that can be returned from `load` (see `Hooks.responseHeadersTransporter`).
 export { ResponseHeaders } from "./response-headers.js";
