@@ -74,6 +74,27 @@ Absence is an `Option` (`effect/Option`), never `null` or `undefined`:
 
 An option a caller has no value for is omitted, not passed as `undefined` (`{ runtime: undefined }` is a type error under `exactOptionalPropertyTypes`).
 
+## Query caching (`useQuery` with a `key`, `useInfiniteQuery`)
+
+Pass a `key` to join the shared query cache: components using the same key share one fetch (in-flight requests are de-duplicated), one result, and invalidation. Option names and semantics follow `effect/ui`'s `Query` where they translate:
+
+- `staleTime` — how long an entry is fresh; mounting a component whose key is still fresh does not refetch (default `0`: always stale).
+- `idleTimeToLive` — an entry with no subscribers is garbage-collected after this idle period (default 5 minutes).
+- `refetchInterval` — refetch on this interval while mounted, on the runtime's clock (`TestClock` in tests).
+- `refetchOnWindowFocus` / `refetchOnReconnect` — refetch a stale entry on `visibilitychange`/`online` (default `true`).
+- `invalidate()` on the handle, or `invalidateQuery(key)`, marks the entry stale and refetches its live subscribers. `setData` on a keyed query writes through to every component sharing the key.
+
+```svelte
+<script lang="ts">
+  import { useQuery } from "@thomasfosterau/effect-svelte";
+
+  // Both components below share one request for "post-42".
+  const post = useQuery(loadPost("42"), { key: "post-42", staleTime: "30 seconds" });
+</script>
+```
+
+`useInfiniteQuery(fetchPage, { key })` accumulates pages: `fetchPage(pageParam)` fetches one page, `current` is the array of pages so far, and `fetchNextPage()` appends the next one. Without a `key`, `useQuery` is per-component exactly as before.
+
 ## Runtimes
 
 Provide a runtime once at the root of your app with `provideRuntime()`, then run Effects from any component below it. Called with no argument it provides `defaultSvelteRuntime`; pass a `ManagedRuntime` (for example `SvelteRuntime.extend(layer)`) or a `Context` to provide your own services. `getRuntime()` returns the provided runtime and throws a `RuntimeNotFoundError` when no parent component called `provideRuntime()`.

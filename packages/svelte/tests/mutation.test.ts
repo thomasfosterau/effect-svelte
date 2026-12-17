@@ -43,6 +43,10 @@ function fakeResult<A, E>(): ResultState<A, E> & { history: Array<string> } {
       history.push("succeed");
       current = AsyncResult.success<A, E>(value);
     },
+    set(result) {
+      history.push("set");
+      current = result;
+    },
     failCause(cause) {
       if (Cause.hasInterrupts(cause)) return;
       history.push("failCause");

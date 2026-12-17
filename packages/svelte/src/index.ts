@@ -32,7 +32,15 @@ export {
   type UseDerivedReturn,
   type DerivedReturn,
 } from "./derived.svelte.js";
-export { useQuery, type UseQueryOptions, type UseQueryReturn } from "./query.svelte.js";
+export {
+  invalidateQuery,
+  useInfiniteQuery,
+  useQuery,
+  type UseInfiniteQueryOptions,
+  type UseInfiniteQueryReturn,
+  type UseQueryOptions,
+  type UseQueryReturn,
+} from "./query.svelte.js";
 export {
   useMutation,
   type UseMutationOptions,
