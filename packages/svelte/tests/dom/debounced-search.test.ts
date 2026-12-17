@@ -25,7 +25,10 @@ const filter = (query: string) =>
 /** An async, interruptible search (a microtask yield before filtering — no wall clock). */
 const asyncSearch = (query: string) =>
   Effect.map(
-    Effect.promise(() => Promise.resolve()),
+    Effect.tryPromise({
+      try: () => Promise.resolve(),
+      catch: (cause) => new ForeignError("yield rejected", { cause }),
+    }),
     () => filter(query),
   );
 
@@ -81,9 +84,13 @@ describe("useDebouncedSearch", () => {
     const gate = Deferred.makeUnsafe<void>();
     const { target, emit, runtime } = setup(
       (q) =>
-        (q === "beta" ? Deferred.await(gate) : Effect.promise(() => Promise.resolve())).pipe(
-          Effect.map(() => filter(q)),
-        ),
+        (q === "beta"
+          ? Deferred.await(gate)
+          : Effect.tryPromise({
+              try: () => Promise.resolve(),
+              catch: (cause) => new ForeignError("yield rejected", { cause }),
+            })
+        ).pipe(Effect.map(() => filter(q))),
       10,
     );
     await flush();

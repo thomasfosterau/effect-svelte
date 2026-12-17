@@ -8,6 +8,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as Realtime from "../src/realtime.js";
+import { ForeignError } from "./fixtures/foreign-error.js";
 
 /**
  * Wait until the forked stream fiber has opened a fake socket and attached its
@@ -18,7 +19,10 @@ import * as Realtime from "../src/realtime.js";
 const awaitSocket = (): Effect.Effect<FakeSocket> =>
   Effect.gen(function* () {
     const socket = yield* FakeSocket.next;
-    yield* Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    yield* Effect.tryPromise({
+      try: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+      catch: (cause) => new ForeignError("macrotask yield rejected", { cause }),
+    });
     return socket;
   });
 
