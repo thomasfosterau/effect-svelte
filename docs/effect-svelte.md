@@ -176,16 +176,16 @@ The cookbook has a recipe for [loading and error chrome around an atom query](co
 
 Beyond `useAtom` / `useAtomResult`, the binding mirrors `@effect/atom-react`'s hooks (same names and semantics; getter-based handles instead of bare return values). All of them take the ambient registry, or one given via `options.registry`, and must be called during component initialisation:
 
-| Hook | Returns | Notes |
-| ---- | ------- | ----- |
-| `useAtomSet(atom, { mode })` | a setter | `"value"` (default) accepts a value or updater; `"promise"` / `"promiseExit"` are for `AsyncResult` atoms (`Atom.fn`) and resolve with the next settled `Success` / full `Exit` |
-| `useAtomRefresh(atom)` | `() => void` | mounts the atom, refreshes it on call |
-| `useAtomMount(atom)` | `void` | keeps the atom mounted for the component's lifetime |
-| `useAtomSubscribe(atom, f, { immediate })` | `void` | runs `f` on every change, optionally immediately |
-| `useAtomInitialValues(values)` | `void` | seeds each atom at most once per registry |
-| `useAtomRef(ref)` / `useAtomRefProp(ref, prop)` / `useAtomRefPropValue(ref, prop)` | `{ current, set }` | `AtomRef` reads; `current` is `bind:value`-able for writable refs |
-| `useAtomPromise(() => atom)` | `{ current, promise }` | the suspense-style read: `promise` drives `{#await}` / `<svelte:boundary>` |
-| `ScopedAtom.make(f)` | `{ provide, use }` | one atom instance per providing subtree, through Svelte context |
+| Hook                                                                               | Returns                | Notes                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAtomSet(atom, { mode })`                                                       | a setter               | `"value"` (default) accepts a value or updater; `"promise"` / `"promiseExit"` are for `AsyncResult` atoms (`Atom.fn`) and resolve with the next settled `Success` / full `Exit` |
+| `useAtomRefresh(atom)`                                                             | `() => void`           | mounts the atom, refreshes it on call                                                                                                                                           |
+| `useAtomMount(atom)`                                                               | `void`                 | keeps the atom mounted for the component's lifetime                                                                                                                             |
+| `useAtomSubscribe(atom, f, { immediate })`                                         | `void`                 | runs `f` on every change, optionally immediately                                                                                                                                |
+| `useAtomInitialValues(values)`                                                     | `void`                 | seeds each atom at most once per registry                                                                                                                                       |
+| `useAtomRef(ref)` / `useAtomRefProp(ref, prop)` / `useAtomRefPropValue(ref, prop)` | `{ current, set }`     | `AtomRef` reads; `current` is `bind:value`-able for writable refs                                                                                                               |
+| `useAtomPromise(() => atom)`                                                       | `{ current, promise }` | the suspense-style read: `promise` drives `{#await}` / `<svelte:boundary>`                                                                                                      |
+| `ScopedAtom.make(f)`                                                               | `{ provide, use }`     | one atom instance per providing subtree, through Svelte context                                                                                                                 |
 
 ## Debounced search with `useDebouncedSearch`
 
