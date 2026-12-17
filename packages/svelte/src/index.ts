@@ -86,11 +86,13 @@ export {
   provideAtomRegistry,
   getAtomRegistry,
   AtomRegistryUnavailable,
+  AtomHydration,
   type AtomRegistry,
   type MakeAtomRegistryOptions,
   type UseAtomOptions,
   type UseAtomReturn,
   type UseWritableAtomReturn,
+  type AtomHydrationBoundaryOptions,
 } from "./atom.svelte.js";
 export {
   useDebouncedSearch,

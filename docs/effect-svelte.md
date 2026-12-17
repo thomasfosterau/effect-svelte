@@ -27,7 +27,7 @@ The package has one entry point.
 | `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                                                                   | Run an Effect and expose its `AsyncResult` via `.current`                                                         |
 | `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`                                                         | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                         |
 | `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`                                                       | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                                     |
-| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`, `getAtomRegistry`, `AtomRegistryUnavailable` | The Svelte binding for Effect's atoms (and the error raised when no registry is reachable on the server)          |
+| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`, `getAtomRegistry`, `AtomRegistryUnavailable`, `AtomHydration` | The Svelte binding for Effect's atoms, SSR atom hydration, and the error raised when no registry is reachable on the server |
 | `useDebouncedSearch`                                                                                                                      | Debounced, latest-wins, interruptible typeahead                                                                   |
 | `Store`, `SignalEmitter`                                                                                                                  | Interop with Svelte stores and `$state`                                                                           |
 | `effectUi`, `useEffectUi`, `useEffectUiHydrate`, `ServerRendered`                                                                         | Mount an `effect/ui` component tree in a Svelte component (see [Effect UI in Svelte and SvelteKit](effect-ui.md)) |
@@ -168,7 +168,38 @@ Effect v4 ships atoms, the registry behind them and keyed invalidation in core (
 </script>
 ```
 
-Atoms are browser state: during SSR `useAtomResult` renders `AsyncResult.initial(true)` without evaluating the atom (so no request whose value would be discarded is issued), and the implicit registry throws a tagged `AtomRegistryUnavailable` if reached on the server.
+By default atoms are browser state: during SSR `useAtomResult` renders `AsyncResult.initial(true)` without evaluating the atom (so no request whose value would be discarded is issued), and the implicit registry throws a tagged `AtomRegistryUnavailable` if reached on the server.
+
+### SSR rendering and hydration of atoms
+
+An atom marked with `Atom.serializable({ key, schema, skipInitialRun })` can be rendered on the server and carried to the browser, so the page's first paint contains its value and a `skipInitialRun` atom's effect does not re-run on hydration. Provide a per-request registry in a root component and register the hydration boundary with the same registry:
+
+```svelte
+<script lang="ts">
+  // +layout.svelte — on the server this runs once per request, so the
+  // registry is request-scoped; in the browser it becomes the implicit one.
+  import { AtomHydration, makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte";
+
+  const registry = provideAtomRegistry(makeAtomRegistry());
+  AtomHydration.boundary(registry, { encodeInitialAs: "promise" });
+</script>
+```
+
+```ts
+import { AsyncResult, Atom } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+export const userAtom = Atom.make(fetchUser).pipe(
+  Atom.serializable({
+    key: "user",
+    schema: AsyncResult.Schema({ success: User, error: Schema.Never }),
+    skipInitialRun: true, // keep the hydrated value instead of re-fetching
+  }),
+);
+```
+
+On the server, `useAtomResult` / `useAtom` evaluate serializable atoms in that registry (honouring `Atom.withServerValue` overrides) and render their values into the HTML; `AtomHydration.boundary` then dehydrates the registry through Svelte's `hydratable("effect-svelte/atoms", …)` into the page head. In the browser the same key is read during hydration and `Hydration.hydrate` preloads the values before the first atom read. With `encodeInitialAs: "promise"`, an atom still pending at the end of the server render is streamed and resolves on the client without a refetch. Non-serializable atoms keep the default behaviour (`initial(true)`), and the `ssr` option on `useAtom` / `useAtomResult` (`"never" | "serializable" | "always"`, default `"serializable"`) controls which atoms evaluate on the server. Two concurrent SSR requests never share a registry: `provideAtomRegistry` never writes module state on the server.
 
 The cookbook has a recipe for [loading and error chrome around an atom query](cookbook.md#loading-and-error-chrome-around-an-atom-query-useatomresult).
 
