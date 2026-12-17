@@ -21,7 +21,7 @@ const app = Effect.succeed(
 const withServer = (
   port: number,
   options: ServeOptions,
-  run: (url: string) => Effect.Effect<void, unknown, never>,
+  run: (url: string) => Effect.Effect<void, unknown>,
 ) =>
   Effect.gen(function* () {
     yield* Layer.build(layer(app, options));
@@ -39,6 +39,7 @@ describe("serve layer compression", () => {
     withServer(34611, { compression: true, disableLogger: true }, (url) =>
       Effect.gen(function* () {
         const response = yield* Effect.tryPromise(() =>
+          // oxlint-disable-next-line effect/avoid-native-fetch -- deliberately exercises the real loopback server end-to-end
           fetch(`${url}/`, { headers: { "accept-encoding": "gzip" } }),
         );
         expect(response.status).toBe(200);
@@ -52,6 +53,7 @@ describe("serve layer compression", () => {
     withServer(34612, { disableLogger: true }, (url) =>
       Effect.gen(function* () {
         const response = yield* Effect.tryPromise(() =>
+          // oxlint-disable-next-line effect/avoid-native-fetch -- deliberately exercises the real loopback server end-to-end
           fetch(`${url}/`, { headers: { "accept-encoding": "gzip" } }),
         );
         expect(response.status).toBe(200);
