@@ -57,6 +57,24 @@ const etagMatches = (ifNoneMatch: string, etag: string): boolean =>
   });
 
 /**
+ * Parses an `Accept-Encoding` header into the set of accepted tokens (`q=0`
+ * excluded; `*` included as `"*"`). An absent header accepts nothing.
+ */
+const parseAcceptEncoding = (header: Option.Option<string>): HashSet.HashSet<string> =>
+  Option.match(header, {
+    onNone: () => HashSet.empty<string>(),
+    onSome: (value) =>
+      Arr.reduce(value.split(","), HashSet.empty<string>(), (accepted, part) => {
+        const [token, ...params] = part.split(";");
+        const name = (token ?? "").trim().toLowerCase();
+        if (name === "") return accepted;
+        const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+        if (q !== undefined && Number(q.slice(2)) === 0) return accepted;
+        return HashSet.add(accepted, name);
+      }),
+  });
+
+/**
  * Serve static client assets and prerendered pages from a build directory on
  * disk (the Node default). `dir` contains `client/` and `prerendered/`.
  */
@@ -65,6 +83,12 @@ export const fileSystem = (config: {
   readonly dir: string;
   /** The configured `manifest.appPath` — its `immutable/` subtree gets immutable caching. */
   readonly appPath: string;
+  /**
+   * The configured `paths.base` (`""`, or e.g. `"/app"`): client assets are
+   * written to `client${base}` and served under it, so the immutable prefix
+   * includes it. Defaults to `""`.
+   */
+  readonly base?: string;
   /**
    * The prerendered paths exported by the build output (the build's
    * `prerendered` `Set`, or any iterable of paths).
@@ -91,11 +115,17 @@ export const fileSystem = (config: {
 
         const clientDir = path.join(config.dir, "client");
         const prerenderedDir = path.join(config.dir, "prerendered");
-        const immutablePrefix = `/${config.appPath}/immutable/`;
+        const base = config.base ?? "";
+        const immutablePrefix = `${base}/${config.appPath}/immutable/`;
 
         /**
          * Serve a file from `root` if `pathname` resolves to an existing file
          * inside it (rejecting path traversal). `Option.none()` otherwise.
+         *
+         * When the build precompressed the file (`builder.compress` writes
+         * `.br` / `.gz` siblings) and the request accepts that encoding,
+         * the sibling is served with its `Content-Encoding` and
+         * `Vary: Accept-Encoding`; brotli wins over gzip.
          */
         const serveFile = (
           root: string,
@@ -114,8 +144,29 @@ export const fileSystem = (config: {
             const stat = yield* fs.stat(filePath).pipe(Effect.option);
             if (Option.isNone(stat) || stat.value.type !== "File") return Option.none();
 
-            const response = yield* HttpServerResponse.file(filePath, {
-              headers: baseHeaders,
+            const accepted = parseAcceptEncoding(
+              Option.fromNullOr(request.headers.get("accept-encoding")),
+            );
+            const accepts = (encoding: string): boolean =>
+              HashSet.has(accepted, encoding) || HashSet.has(accepted, "*");
+            const sibling = accepts("br") ? ".br" : accepts("gzip") ? ".gz" : undefined;
+            let servedPath = filePath;
+            let responseHeaders = baseHeaders;
+            if (sibling !== undefined) {
+              const compressedPath = filePath + sibling;
+              const compressedStat = yield* fs.stat(compressedPath).pipe(Effect.option);
+              if (Option.isSome(compressedStat) && compressedStat.value.type === "File") {
+                servedPath = compressedPath;
+                responseHeaders = {
+                  ...baseHeaders,
+                  "content-encoding": sibling === ".br" ? "br" : "gzip",
+                  vary: "accept-encoding",
+                };
+              }
+            }
+
+            const response = yield* HttpServerResponse.file(servedPath, {
+              headers: responseHeaders,
             }).pipe(Effect.orDie);
 
             // Conditional request (RFC 9110 §13): when the client already
