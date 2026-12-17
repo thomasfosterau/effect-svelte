@@ -66,7 +66,7 @@ const parseAcceptEncoding = (header: Option.Option<string>): HashSet.HashSet<str
     onSome: (value) =>
       Arr.reduce(value.split(","), HashSet.empty<string>(), (accepted, part) => {
         const [token, ...params] = part.split(";");
-        const name = token.trim().toLowerCase();
+        const name = (token ?? "").trim().toLowerCase();
         if (name === "") return accepted;
         const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
         if (q !== undefined && Number(q.slice(2)) === 0) return accepted;
