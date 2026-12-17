@@ -76,11 +76,14 @@ describe("sveltekitConfig", () => {
     }),
   );
 
-  it("can be merged with an application layer", () => {
-    // The config layer is a `Layer<never>`, so it composes with any app layer.
-    const merged: Layer.Layer<never> = Layer.merge(sveltekitConfig({ A: "1" }), Layer.empty);
-    expect(merged).toBeDefined();
-  });
+  it.effect("can be merged with an application layer", () =>
+    Effect.gen(function* () {
+      // The config layer is a `Layer<never>`, so it composes with any app layer.
+      const merged: Layer.Layer<never> = Layer.merge(sveltekitConfig({ A: "1" }), Layer.empty);
+      const result = yield* Effect.provide(Config.String("A"), merged);
+      expect(result).toBe("1");
+    }),
+  );
 });
 
 describe("readConfig", () => {

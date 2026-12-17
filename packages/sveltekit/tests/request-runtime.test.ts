@@ -233,7 +233,9 @@ describe("makeRuntimeAdapter wrappers", () => {
     const map = actions({
       create: () => Effect.map(Greeter, (g) => ({ created: g.greet("c") })),
     });
-    expect(await map.create(mockEvent())).toEqual({ created: "hello c" });
+    const create = map.create;
+    assert(create !== undefined, "expected `create` to be wrapped");
+    expect(await create(mockEvent())).toEqual({ created: "hello c" });
 
     const get = endpoint(() => Effect.map(Greeter, (g) => new Response(g.greet("e"))));
     expect(await (await get(mockEvent())).text()).toBe("hello e");

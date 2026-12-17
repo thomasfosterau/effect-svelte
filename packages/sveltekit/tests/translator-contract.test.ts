@@ -337,7 +337,9 @@ describe("makeRuntimeAdapter actions", () => {
       save: () => Effect.fail(new Invalid({ field: "name" })),
     });
     expectTypeOf<ActionResult<(typeof all)[string]>>().toEqualTypeOf<ActionFailure<FieldFailure>>();
-    const fromMap = await all.save(mockEvent());
+    const saveAction = all.save;
+    assert(saveAction !== undefined, "expected `save` to be wrapped");
+    const fromMap = await saveAction(mockEvent());
     expect(isActionFailure(fromMap)).toBe(true);
     expect(fromMap.data).toEqual({ field: "name" });
 
@@ -396,7 +398,9 @@ describe("makeServerRuntime actions", () => {
     expect(result.data).toEqual({ field: "email" });
 
     const all = runtime.actions({ save: () => Effect.fail(new Invalid({ field: "name" })) });
-    const fromMap = await all.save(mockEvent());
+    const saveAction = all.save;
+    assert(saveAction !== undefined, "expected `save` to be wrapped");
+    const fromMap = await saveAction(mockEvent());
     expect(isActionFailure(fromMap)).toBe(true);
     expect(fromMap.data).toEqual({ field: "name" });
 
@@ -434,14 +438,19 @@ describe("the auto-wrapped actions", () => {
       },
       { runtime },
     );
-    const translated = await all.save(mockEvent());
+    const save = all.save;
+    const find = all.find;
+    const plain = all.plain;
+    assert(
+      save !== undefined && find !== undefined && plain !== undefined,
+      "expected all actions to be wrapped",
+    );
+    const translated = await save(mockEvent());
     assert(isActionFailure(translated), "expected an ActionFailure");
     expect(translated.status).toBe(422);
     expect(translated.data).toEqual({ field: "name" });
-    await expect(all.find(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
-    );
-    expect(await all.plain(mockEvent())).toEqual({ plain: true });
+    await expect(find(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 404);
+    expect(await plain(mockEvent())).toEqual({ plain: true });
     await runtime.dispose();
   });
 });
