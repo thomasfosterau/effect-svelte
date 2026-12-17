@@ -21,7 +21,9 @@
   } = $props();
 
   // Per-request on the server: Svelte context, never module state.
+  // svelte-ignore state_referenced_locally
   const registry = provideAtomRegistry(makeAtomRegistry());
+  // svelte-ignore state_referenced_locally
   AtomHydration.boundary(registry, encodeInitialAs === undefined ? {} : { encodeInitialAs });
 
   const resultSchema = AsyncResult.Schema({ success: Schema.String, error: Schema.Never });

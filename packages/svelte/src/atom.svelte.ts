@@ -27,7 +27,13 @@ import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { AsyncResult, Atom, AtomRegistry as Registry, Hydration, Reactivity } from "effect/reactivity";
+import {
+  AsyncResult,
+  Atom,
+  AtomRegistry as Registry,
+  Hydration,
+  Reactivity,
+} from "effect/reactivity";
 import { getContext, hydratable, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 
