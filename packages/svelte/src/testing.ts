@@ -49,7 +49,7 @@ export interface RenderWithRuntimeOptions<Props, R = never> {
    * the test provides (e.g. `TestClock` under `it.effect`) reach the hooks.
    * Ignored when `runtime` is given.
    */
-  readonly layer?: Layer.Layer<R, never, never>;
+  readonly layer?: Layer.Layer<R>;
   /** An explicit runtime to provide instead of ambient-context-plus-`layer`. */
   readonly runtime?: RuntimeLike<R>;
   /** An atom registry to provide through `provideAtomRegistry`. */
@@ -82,26 +82,25 @@ export const renderWithRuntime = <Props extends Record<string, any>, R = never>(
   options: RenderWithRuntimeOptions<Props, R>,
 ): Effect.Effect<RenderedComponent, never, Scope.Scope> =>
   Effect.gen(function* () {
-    const ambient = yield* Effect.context<never>();
+    const ambient = yield* Effect.context();
+    const layerContext = yield* Layer.build(options.layer ?? Layer.empty);
+    // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: Context is invariant in its services, so merging the ambient Context<never> with the built layer context (which contains the layer's R services at runtime) can only be typed via this assertion
     const runtime: RuntimeLike<R> =
-      options.runtime ??
-      (Context.merge(
-        ambient,
-        yield* Layer.build(options.layer ?? Layer.empty),
-      ) as Context.Context<R>);
+      options.runtime ?? (Context.merge(ambient, layerContext) as Context.Context<R>);
 
     const target = document.createElement("div");
     document.body.appendChild(target);
+    // oxlint-disable-next-line effect/avoid-native-object-helpers -- Svelte's mount() context option requires a native Map
     const context = new Map<any, any>([[runtimeContextKey, runtime]]);
     if (options.atomRegistry !== undefined)
       context.set(atomRegistryContextKey, options.atomRegistry);
     const instance = mount(component, { target, props: options.props, context });
 
-    const unmountView = (): Promise<void> =>
-      unmount(instance).then(() => {
-        target.remove();
-      });
-    yield* Effect.addFinalizer(() => Effect.promise(unmountView));
+    const unmountView = (): Promise<void> => unmount(instance).then(() => void target.remove());
+    yield* Effect.addFinalizer(() =>
+      // oxlint-disable-next-line effect/effect-promise-vs-trypromise -- unmount rejections surface through the returned promise, not the Effect channel
+      Effect.promise(unmountView),
+    );
 
     return {
       target,
@@ -128,9 +127,17 @@ export const text = (target: HTMLElement, testid: string): Option.Option<string>
  * Svelte's DOM updates. Bounded to three rounds — enough for the chain's
  * depth, with no wall-clock waits.
  */
-export const flushEffects: Effect.Effect<void> = Effect.gen(function* () {
-  for (let round = 0; round < 3; round++) {
-    yield* Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-    yield* Effect.promise(() => tick());
-  }
-});
+const flushRound = (rounds: number): Effect.Effect<void> =>
+  rounds === 0
+    ? Effect.void
+    : Effect.andThen(
+        // oxlint-disable-next-line effect/effect-promise-vs-trypromise -- the macrotask yield never rejects
+        Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 0))),
+        Effect.andThen(
+          // oxlint-disable-next-line effect/effect-promise-vs-trypromise -- tick() never rejects
+          Effect.promise(() => tick()),
+          flushRound(rounds - 1),
+        ),
+      );
+
+export const flushEffects: Effect.Effect<void> = flushRound(3);

@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { TestClock } from "effect/testing";
+import { ForeignError } from "../fixtures/foreign-error.js";
 import DebouncedSearch from "./DebouncedSearch.svelte";
 import { flushEffects, renderWithRuntime } from "../../src/testing.js";
 
@@ -24,21 +25,23 @@ const filter = (query: string) =>
 describe("@effect-svelte/testing renderWithRuntime", () => {
   it.effect("drives useDebouncedSearch on the TestClock — no real sleeps", () =>
     Effect.gen(function* () {
-      let emit: (q: string) => void = () => {
-        throw new Error("not mounted");
-      };
+      let emit = Option.none<(q: string) => void>();
       const view = yield* renderWithRuntime(DebouncedSearch, {
         props: {
           debounceMs: 100,
           onSearch: (q: string) => Effect.succeed(filter(q)),
           expose: (c: { emit: (q: string) => void }) => {
-            emit = c.emit;
+            emit = Option.some(c.emit);
           },
         },
         layer: Layer.empty,
       });
 
-      emit("issue");
+      if (Option.isSome(emit)) {
+        emit.value("issue");
+      } else {
+        yield* Effect.die(new ForeignError("component did not expose emit"));
+      }
       // Debounce (100 ms) has not elapsed: still idle, no results.
       yield* flushEffects;
       expect(view.text("pending")).toEqual(Option.some("idle"));
@@ -56,7 +59,7 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
   );
 
   it.effect("unmounts on scope close", () => {
-    let target: HTMLElement | undefined;
+    let target = Option.none<HTMLElement>();
     return Effect.gen(function* () {
       const view = yield* renderWithRuntime(DebouncedSearch, {
         props: {
@@ -65,14 +68,14 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
         },
         layer: Layer.empty,
       });
-      target = view.target;
-      assert(document.body.contains(target));
+      target = Option.some(view.target);
+      assert(Option.isSome(target) && document.body.contains(target.value));
     }).pipe(
       Effect.scoped,
       Effect.andThen(
         Effect.sync(() => {
-          assert(target !== undefined);
-          expect(document.body.contains(target)).toBe(false);
+          assert(Option.isSome(target));
+          expect(document.body.contains(target.value)).toBe(false);
         }),
       ),
     );
