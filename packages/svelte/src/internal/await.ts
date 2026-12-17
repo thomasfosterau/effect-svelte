@@ -1,5 +1,5 @@
 import * as Cause from "effect/Cause";
-import * as Data from "effect/Data";
+import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -10,9 +10,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
  * `Cause.pretty`) — the same shape `effect-sveltekit`'s server side wraps
  * causes in (`EffectCauseError`).
  */
-export class EffectCauseRejection<E> extends Data.TaggedError("EffectCauseRejection")<{
-  readonly cause: Cause.Cause<E>;
-}> {
+export class EffectCauseRejection<E> extends Schema.TaggedError<EffectCauseRejection<never>>()(
+  "EffectCauseRejection",
+  { cause: Schema.declare<Cause.Cause<unknown>>(Cause.isCause) },
+) {
+  declare readonly cause: Cause.Cause<E>;
   override get message(): string {
     return Cause.pretty(this.cause);
   }
@@ -24,12 +26,16 @@ export class EffectCauseRejection<E> extends Data.TaggedError("EffectCauseReject
  * `onInterrupt` for interruption, `onOther` for anything not from this bridge
  * (e.g. the default `reject: "error"` mode rejecting with the bare error).
  */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- E types onFailure's parameter; both are inferred from the cases object
 export const matchRejection = <E, A>(
+  // oxlint-disable-next-line effect/no-unknown-parameters -- a rejection value is untyped by design; this matcher inspects arbitrary unknowns
   error: unknown,
   cases: {
     readonly onFailure: (error: E) => A;
+    // oxlint-disable-next-line effect/no-unknown-parameters -- a defect is untyped by design
     readonly onDefect: (defect: unknown) => A;
     readonly onInterrupt?: () => A;
+    // oxlint-disable-next-line effect/no-unknown-parameters -- foreign rejections are untyped by design
     readonly onOther: (error: unknown) => A;
   },
 ): A => {

@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
+import { ForeignError } from "../fixtures/foreign-error.js";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { mount, tick, unmount } from "svelte";
 import Boundary from "./Boundary.svelte";
@@ -196,7 +197,7 @@ describe("useLiveStream (DOM boundary)", () => {
     const component = mount(Boundary, {
       target,
       props: {
-        make: () => Stream.die(new Error("kaput")),
+        make: () => Stream.die(new ForeignError("kaput")),
         runtime,
         reject: "cause",
       },
