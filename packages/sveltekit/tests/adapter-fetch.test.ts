@@ -162,3 +162,57 @@ describe("toWebHandler with AssetSource.cloudflareAssets", () => {
     expect(await response.text()).toBe("from-custom");
   });
 });
+
+describe('webResponses: "passthrough" (web-handler response passthrough)', () => {
+  it("returns SvelteKit's own Response object unchanged on the SSR path", async () => {
+    const ssrResponse = new Response("ssr-body", { status: 200, headers: { "x-ssr": "1" } });
+    class PassthroughServer implements Server {
+      async init(): Promise<void> {}
+      async respond(): Promise<Response> {
+        return ssrResponse;
+      }
+    }
+    const fetchHandler = toWebHandler(
+      makeHandlerWith({
+        server: new PassthroughServer(),
+        assets: AssetSource.cloudflareAssets(fakeAssets),
+        read: () => {
+          throw new ForeignError("read() not supported in this test");
+        },
+        webResponses: "passthrough",
+      }),
+      Layer.empty,
+    );
+    const response = await fetchHandler(new Request("http://localhost/page"));
+    expect(response).toBe(ssrResponse);
+  });
+
+  it("returns the assets binding's own Response object unchanged", async () => {
+    const assetResponse = new Response("static-asset", { status: 200 });
+    const fetchHandler = toWebHandler(
+      makeHandlerWith({
+        server: new FakeServer(),
+        assets: AssetSource.cloudflareAssets(
+          {
+            fetch: async () => assetResponse,
+          },
+          { webResponses: "passthrough" },
+        ),
+        read: () => {
+          throw new ForeignError("read() not supported in this test");
+        },
+        webResponses: "passthrough",
+      }),
+      Layer.empty,
+    );
+    const response = await fetchHandler(new Request("http://localhost/asset.txt"));
+    expect(response).toBe(assetResponse);
+  });
+
+  it("converts with fromWeb when the option is not set", async () => {
+    const fetchHandler = makeFetch();
+    const response = await fetchHandler(new Request("http://localhost/dynamic"));
+    expect(response.headers.get("x-ssr")).toBe("1");
+    expect(await response.text()).toContain('"url"');
+  });
+});

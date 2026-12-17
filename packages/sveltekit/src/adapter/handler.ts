@@ -129,6 +129,16 @@ export interface SvelteKitNeutralHandlerOptions<RAssets> {
    * own mechanism.
    */
   readonly read: (file: string) => ReadableStream<Uint8Array>;
+  /**
+   * `"passthrough"` returns SvelteKit's web `Response` unchanged
+   * (`HttpServerResponse.raw`), so `toWebHandler` hands the runtime the
+   * original native body instead of re-pumping it through an Effect `Stream` —
+   * on Workers a JS-pumped body keeps the isolate running and cannot be passed
+   * through natively. Only set this for web-handler output (the generated
+   * Workers fetch entry does): the Node server cannot write a raw `Response`
+   * body. Default: convert with `HttpServerResponse.fromWeb`.
+   */
+  readonly webResponses?: "passthrough";
 }
 
 const byteUnits = HashMap.make(["K", 1024], ["M", 1024 ** 2], ["G", 1024 ** 3]);
@@ -470,7 +480,12 @@ export const makeHandlerWith = <RAssets = never>(
         }
         return payloadTooLarge;
       }
-      return HttpServerResponse.fromWeb(yield* Effect.orDie(response));
+      const web = yield* Effect.orDie(response);
+      // On the web-handler path, pass the original `Response` through as a raw
+      // body: `toWeb` returns it unchanged, skipping the stream round trip.
+      return options.webResponses === "passthrough"
+        ? HttpServerResponse.raw(web)
+        : HttpServerResponse.fromWeb(web);
     });
   });
 

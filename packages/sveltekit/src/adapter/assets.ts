@@ -223,6 +223,14 @@ export const cloudflareAssets = (
     readonly files?: Iterable<string>;
     /** The build's prerendered paths (`manifest.js`'s `prerendered`). */
     readonly prerendered?: Iterable<string>;
+    /**
+     * `"passthrough"` returns the binding's `Response` unchanged
+     * (`HttpServerResponse.raw`) instead of converting it with `fromWeb`, so a
+     * web handler serves the native body. Only for web-handler output (the
+     * generated Workers fetch entry sets it); the Node server cannot write a
+     * raw `Response` body.
+     */
+    readonly webResponses?: "passthrough";
   },
 ): AssetSource => {
   const files = options?.files === undefined ? undefined : HashSet.fromIterable(options.files);
@@ -246,7 +254,11 @@ export const cloudflareAssets = (
           catch: (cause) => new AssetFetchError({ url: request.url, cause }),
         }).pipe(Effect.orDie);
         if (response.status === 404) return Option.none();
-        return Option.some(HttpServerResponse.fromWeb(response));
+        return Option.some(
+          options?.webResponses === "passthrough"
+            ? HttpServerResponse.raw(response)
+            : HttpServerResponse.fromWeb(response),
+        );
       }),
   };
 };
