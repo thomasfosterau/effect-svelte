@@ -58,7 +58,7 @@ import { fileURLToPath } from "node:url";
 import process from "node:process";
 import { makeHandler } from "${PACKAGE}/adapter/handler";
 import { server } from "./server.js";
-import { prerendered, base, appPath } from "./manifest.js";
+import { prerendered, base, appPath, clientFiles } from "./manifest.js";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 
@@ -73,6 +73,7 @@ export const handler = makeHandler({
   appPath,
   prerendered,
   base,
+  clientFiles,
   dir,
   env: process.env,
   envPrefix: ${jsLiteral(envPrefix)},
@@ -98,6 +99,7 @@ const fetchEntryTemplate = (envPrefix: string): string => `\
 import * as Layer from "effect/Layer";
 import { makeHandlerWith, AssetSource, toWebHandler } from "${PACKAGE}/adapter/handler";
 import { server } from "./server.js";
+import { prerendered, clientFiles } from "./manifest.js";
 
 let fetchHandler;
 
@@ -111,7 +113,9 @@ export default {
         envPrefix: ${jsLiteral(envPrefix)},
         // Static assets come from the Workers ASSETS binding (configure it to
         // serve the uploaded \`client/\` + \`prerendered/\` output).
-        assets: AssetSource.cloudflareAssets(env.ASSETS),
+        // Only the build's own files are asked of the ASSETS binding, so SSR
+        // pages never pay a binding round trip that can only 404.
+        assets: AssetSource.cloudflareAssets(env.ASSETS, { files: clientFiles, prerendered }),
         // \`read()\` from \`$app/server\` is not backed by a file system on workerd.
         read: (file) => {
           throw new Error(\`read() is not supported on this deployment (\${file})\`);
@@ -147,11 +151,14 @@ export const writeBuild = (
     yield* fs.remove(out, { recursive: true, force: true });
     yield* fs.makeDirectory(out, { recursive: true });
 
-    yield* Effect.sync(() => {
-      builder.log.minor("Copying assets");
-      builder.writeClient(`${out}/client${base}`);
-      builder.writePrerendered(`${out}/prerendered${base}`);
-    });
+    // `writeClient` returns the files it wrote (posix paths relative to the
+    // destination); the list goes into the manifest as URL paths, so the
+    // handler can skip disk/binding lookups for paths the build never produced.
+    yield* Effect.sync(() => builder.log.minor("Copying assets"));
+    const writtenClientFiles = yield* Effect.sync(() =>
+      builder.writeClient(`${out}/client${base}`),
+    );
+    yield* Effect.sync(() => builder.writePrerendered(`${out}/prerendered${base}`));
 
     if (precompress) {
       yield* Effect.sync(() => builder.log.minor("Compressing assets"));
@@ -180,6 +187,7 @@ export const writeBuild = (
         `export const prerendered = new Set(${jsLiteral(builder.prerendered.paths)});`,
         `export const base = ${jsLiteral(base)};`,
         `export const appPath = ${jsLiteral(builder.getAppPath())};`,
+        `export const clientFiles = new Set(${jsLiteral(writtenClientFiles.map((file) => `${base}/${file}`))});`,
       ].join("\n\n"),
     );
 

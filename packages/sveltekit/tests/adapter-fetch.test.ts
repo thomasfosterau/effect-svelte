@@ -115,6 +115,33 @@ describe("toWebHandler with AssetSource.cloudflareAssets", () => {
     expect((await response.json()).method).toBe("POST");
   });
 
+  it("only asks the binding for paths in the build's file sets", async () => {
+    const calls: Array<string> = [];
+    const fetchHandler = toWebHandler(
+      makeHandlerWith({
+        server: new FakeServer(),
+        assets: AssetSource.cloudflareAssets(
+          {
+            fetch: async (request) => {
+              calls.push(new URL(request.url).pathname);
+              return new Response(null, { status: 404 });
+            },
+          },
+          { files: ["/asset.txt"], prerendered: [] },
+        ),
+        read: () => {
+          throw new ForeignError("read() not supported in this test");
+        },
+      }),
+      Layer.empty,
+    );
+    const ssr = await fetchHandler(new Request("http://localhost/dynamic"));
+    expect(ssr.headers.get("x-ssr")).toBe("1");
+    expect(calls).toEqual([]);
+    await fetchHandler(new Request("http://localhost/asset.txt"));
+    expect(calls).toEqual(["/asset.txt"]);
+  });
+
   it("supports a custom AssetSource", async () => {
     const fetchHandler = toWebHandler(
       makeHandlerWith({

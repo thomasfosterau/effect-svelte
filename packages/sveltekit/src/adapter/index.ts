@@ -111,8 +111,8 @@ export function effectAdapter(options: EffectAdapterOptions = {}): EffectAdapter
       // The build hook is a runtime boundary: SvelteKit calls it as a Promise
       // API, so the build runs on a runtime this call owns.
       const runtime = ManagedRuntime.make(NodeFileSystem.layer);
-      // Disposed once the run has settled, not from inside it: on effect
-      // 4.0.0 a runtime disposed by the program it is running never settles.
+      // Disposed once the run has settled, not from inside it: a runtime
+      // disposed by the program it is running never settles.
       return runtime
         .runPromise(writeBuild(builder, { out, precompress, envPrefix, target }))
         .finally(() => runtime.dispose());

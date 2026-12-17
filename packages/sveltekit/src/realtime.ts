@@ -16,7 +16,6 @@ import * as Effect from "effect/Effect";
 import * as P from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { failQueueOnSetupError } from "./internal/stream-callback.js";
 
 // ---------------------------------------------------------------------------
 // EventSource
@@ -153,7 +152,7 @@ export const fromEventSource = (
           catch: (cause) => new EventSourceError({ url, cause }),
         }),
         (source) => Effect.sync(() => source.close()),
-      ).pipe(failQueueOnSetupError(queue)),
+      ),
     { bufferSize: options?.bufferSize ?? 16, strategy: options?.strategy ?? "sliding" },
   );
 };
@@ -293,7 +292,7 @@ export const fromWebSocket = (
             // Only close a socket that is still connecting/open.
             if (socket.readyState === 0 || socket.readyState === 1) socket.close();
           }),
-      ).pipe(failQueueOnSetupError(queue)),
+      ),
     { bufferSize: options?.bufferSize ?? 16, strategy: options?.strategy ?? "suspend" },
   );
 };

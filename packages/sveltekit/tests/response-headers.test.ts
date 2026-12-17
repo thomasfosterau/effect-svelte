@@ -49,7 +49,7 @@ describe("responseHeadersTransporter", () => {
     expect(entry.encode(new globalThis.Headers())).toBe(false);
     expect(entry.encode({})).toBe(false);
     const encoded = entry.encode(new ResponseHeaders({ "set-cookie": "secret=1" }));
-    expect(encoded).toBeTruthy();
+    expect(encoded).toBe(1);
     // The contents never leave the server.
     expect(toJson(encoded)).not.toContain("secret");
 

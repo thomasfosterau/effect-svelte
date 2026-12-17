@@ -187,6 +187,24 @@ describe("makeHandler", () => {
     }),
   );
 
+  it.live("skips the disk for client paths not in clientFiles", () =>
+    Effect.gen(function* () {
+      const result = yield* withTestServer(
+        Effect.gen(function* () {
+          const client = yield* HttpClient.HttpClient;
+          // Present in the build dir but not in `clientFiles`: falls through
+          // to SSR instead of paying a `stat`.
+          const unlisted = yield* client.get("/_app/immutable/chunks/app.js");
+          const listed = yield* client.get("/favicon.png");
+          return { unlistedSsr: unlisted.headers["x-ssr"], listedStatus: listed.status };
+        }),
+        { clientFiles: ["/favicon.png"] },
+      );
+      expect(result.unlistedSsr).toBe("1");
+      expect(result.listedStatus).toBe(200);
+    }),
+  );
+
   it.live("serves prerendered pages", () =>
     Effect.gen(function* () {
       const text = yield* withTestServer(
@@ -198,6 +216,66 @@ describe("makeHandler", () => {
         }),
       );
       expect(text).toBe("<html>about</html>");
+    }),
+  );
+
+  it.live("answers 304 when If-None-Match matches the asset's ETag", () =>
+    Effect.gen(function* () {
+      const result = yield* withTestServer(
+        Effect.gen(function* () {
+          const client = yield* HttpClient.HttpClient;
+          const first = yield* client.get("/favicon.png");
+          expect(first.status).toBe(200);
+          const etag = first.headers["etag"];
+          expect(etag).toBeDefined();
+          const revalidated = yield* client.get("/favicon.png", {
+            headers: { "if-none-match": etag },
+          });
+          return {
+            status: revalidated.status,
+            etag: revalidated.headers["etag"],
+            body: yield* revalidated.text,
+          };
+        }),
+      );
+      expect(result.status).toBe(304);
+      expect(result.etag).toBeDefined();
+      expect(result.body).toBe("");
+    }),
+  );
+
+  it.live("answers 200 when If-None-Match does not match", () =>
+    Effect.gen(function* () {
+      const status = yield* withTestServer(
+        Effect.gen(function* () {
+          const client = yield* HttpClient.HttpClient;
+          const response = yield* client.get("/favicon.png", {
+            headers: { "if-none-match": '"stale-etag"' },
+          });
+          return response.status;
+        }),
+      );
+      expect(status).toBe(200);
+    }),
+  );
+
+  it.live("answers 304 on If-Modified-Since at or after Last-Modified", () =>
+    Effect.gen(function* () {
+      const result = yield* withTestServer(
+        Effect.gen(function* () {
+          const client = yield* HttpClient.HttpClient;
+          const first = yield* client.get("/about");
+          expect(first.status).toBe(200);
+          const lastModified = first.headers["last-modified"];
+          expect(lastModified).toBeDefined();
+          const revalidated = yield* client.get("/about", {
+            headers: { "if-modified-since": lastModified },
+          });
+          return { status: revalidated.status, lastModified: revalidated.headers["last-modified"] };
+        }),
+      );
+      expect(result.status).toBe(304);
+      expect(result.lastModified).toBeDefined();
     }),
   );
 

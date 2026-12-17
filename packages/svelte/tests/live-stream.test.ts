@@ -11,8 +11,12 @@ import { resultToPromise } from "../src/internal/await.js";
 import { makeLiveStream, type LiveResultState } from "../src/internal/live-stream.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
-/** Yields to the event loop so forked stream fibers process an emission/exit. */
-const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+/**
+ * Yields one macrotask so forked stream fibers drain their pending microtasks
+ * (queue take → emit → settle). A macrotask yield cannot be beaten by a slow
+ * runner the way a fixed millisecond delay can.
+ */
+const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
  * A plain, non-rune {@link LiveResultState} for testing the orchestrator without
