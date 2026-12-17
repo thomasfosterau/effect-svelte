@@ -8,15 +8,17 @@
     make,
     runtime,
     seed = Option.none(),
+    reject = "error",
   }: {
     make: () => Stream.Stream<A, string, never>;
     runtime: RuntimeLike<never>;
     seed?: Option.Option<A>;
+    reject?: "error" | "cause";
   } = $props();
 
   const live = Option.isSome(seed)
-    ? useLiveStream<A, string, never>(make, { runtime, initial: seed.value })
-    : useLiveStream<A, string, never>(make, { runtime });
+    ? useLiveStream<A, string, never>(make, { runtime, initial: seed.value, reject })
+    : useLiveStream<A, string, never>(make, { runtime, reject });
 </script>
 
 <svelte:boundary>

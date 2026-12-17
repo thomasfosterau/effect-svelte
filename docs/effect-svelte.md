@@ -127,6 +127,20 @@ const posts = useQuery(loadPosts, { runtime });
 
 It also exposes a reactive `promise` for `{#await}`-free async templates (`experimental.async` + `<svelte:boundary>`): pending until the first emission, replaced with an already-resolved promise on every subsequent emission (no pending flash), rejecting on failure. Pass `initial` to seed a synchronous `Success` (and a pre-resolved `promise`) — the SSR seam that avoids a hydration-mismatching empty first paint.
 
+`useQueryPromise` and `useLiveStream` take `reject: "error" | "cause"` (default `"error"`): by default `promise` rejects with the typed error `E` (or the squashed cause for a defect); with `"cause"` it rejects with an `EffectCauseRejection` carrying the whole `Cause`, so a `{:catch}` / `failed` snippet can tell a failure from a defect. Use `matchRejection` to handle the rejection:
+
+```svelte
+{#snippet failed(error)}
+  {@const outcome = matchRejection(error, {
+    onFailure: (e) => `failed: ${e.message}`,
+    onDefect: (d) => `defect: ${String(d)}`,
+    onInterrupt: () => "interrupted",
+    onOther: () => "not from this bridge",
+  })}
+  <p role="alert">{outcome}</p>
+{/snippet}
+```
+
 ```svelte
 <script lang="ts">
   import { useLiveStream } from "@thomasfosterau/effect-svelte";

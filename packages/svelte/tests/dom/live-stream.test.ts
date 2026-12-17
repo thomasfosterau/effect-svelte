@@ -169,6 +169,49 @@ describe("useLiveStream (DOM boundary)", () => {
     await runtime.dispose();
   });
 
+  it('with reject: "cause", a typed failure renders as EffectCauseRejection', async () => {
+    const runtime = ManagedRuntime.make(Layer.empty);
+    const target = mountTarget();
+
+    const component = mount(Boundary, {
+      target,
+      props: { make: () => Stream.fail("boom"), runtime, reject: "cause" },
+    });
+    track(component, target);
+    await settle();
+
+    const rendered = text(target, "error");
+    expect(Option.isSome(rendered)).toBe(true);
+    assert(Option.isSome(rendered));
+    expect(rendered.value).toContain("EffectCauseRejection");
+    expect(rendered.value).toContain("boom");
+
+    await runtime.dispose();
+  });
+
+  it('with reject: "cause", a defect is distinguishable from a failure', async () => {
+    const runtime = ManagedRuntime.make(Layer.empty);
+    const target = mountTarget();
+
+    const component = mount(Boundary, {
+      target,
+      props: {
+        make: () => Stream.die(new Error("kaput")),
+        runtime,
+        reject: "cause",
+      },
+    });
+    track(component, target);
+    await settle();
+
+    const rendered = text(target, "error");
+    assert(Option.isSome(rendered));
+    expect(rendered.value).toContain("EffectCauseRejection");
+    expect(rendered.value).toContain("kaput");
+
+    await runtime.dispose();
+  });
+
   it("runs against an explicit typed runtime via options.runtime", async () => {
     const runtime = ManagedRuntime.make(MultiplierLayer);
     const target = mountTarget();
