@@ -66,6 +66,13 @@ describe("Transportable", () => {
     expectTypeOf<Crosses<{ o: Option.Option<number> }, Bundle>>().toEqualTypeOf<true>();
   });
 
+  it("accepts null and undefined inside a union", () => {
+    expectTypeOf<
+      Crosses<{ name: string | null; at?: Date | undefined; o: { n: number } | null }, never>
+    >().toEqualTypeOf<true>();
+    expectTypeOf<Crosses<{ f: (() => void) | null }, never>>().toEqualTypeOf<false>();
+  });
+
   it("passes any and unknown through", () => {
     expectTypeOf<Crosses<{ a: any; u: unknown }, never>>().toEqualTypeOf<true>();
   });
