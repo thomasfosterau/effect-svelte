@@ -329,6 +329,18 @@ export const makeHandler = (
 
     const serverDir = path.join(options.dir, "server");
 
+    const assetConfig: {
+      readonly dir: string;
+      readonly appPath: string;
+      readonly prerendered: Iterable<string>;
+      files?: Iterable<string>;
+    } = {
+      dir: options.dir,
+      appPath: options.appPath,
+      prerendered: options.prerendered,
+    };
+    if (options.clientFiles !== undefined) assetConfig.files = options.clientFiles;
+
     // `options` is passed through whole, so an `env` / `envPrefix` the caller
     // omitted stays omitted; the neutral core ignores the file-system keys.
     return yield* makeHandlerWith<SvelteKitHttpAppServices>({
@@ -336,12 +348,7 @@ export const makeHandler = (
       // `read` backs the `read()` helper from `$app/server`, streaming server
       // assets from the build output.
       read: (file) => Stream.toReadableStreamWith(fs.stream(path.join(serverDir, file)), context),
-      assets: AssetSource.fileSystem({
-        dir: options.dir,
-        appPath: options.appPath,
-        prerendered: options.prerendered,
-        ...(options.clientFiles !== undefined ? { files: options.clientFiles } : {}),
-      }),
+      assets: AssetSource.fileSystem(assetConfig),
     });
   });
 
