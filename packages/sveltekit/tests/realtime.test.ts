@@ -16,7 +16,7 @@ import { ForeignError } from "./fixtures/foreign-error.js";
  * afterwards lets the setup's synchronous listener registration finish. No
  * polling, no timed sleeps.
  */
-const awaitSocket = (): Effect.Effect<FakeSocket> =>
+const awaitSocket = (): Effect.Effect<FakeSocket, ForeignError> =>
   Effect.gen(function* () {
     const socket = yield* FakeSocket.next;
     yield* Effect.tryPromise({
