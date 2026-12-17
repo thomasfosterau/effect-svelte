@@ -61,6 +61,7 @@ describe("Navigation promise wrappers: success", () => {
     "%s forwards its arguments and succeeds",
     ([operation, run, expectedArgs]) =>
       Effect.gen(function* () {
+        expect.hasAssertions();
         const calls: Array<Array<unknown>> = [];
         navigationStubs[operation] = (...args) => {
           calls.push(args);
@@ -87,6 +88,7 @@ describe("Navigation promise wrappers: failure", () => {
     "%s fails with a NavigationError carrying the rejection",
     ([operation, run]) =>
       Effect.gen(function* () {
+        expect.hasAssertions();
         const cause = new ForeignError(`${operation} rejected`);
         navigationStubs[operation] = () => Promise.reject(cause);
 
@@ -106,6 +108,7 @@ describe("Navigation promise wrappers: failure", () => {
       };
 
       return Effect.gen(function* () {
+        expect.hasAssertions();
         const error = yield* failureOf(run());
         expect(error).toMatchObject({ _tag: "NavigationError", operation, cause });
       });
