@@ -45,6 +45,16 @@ export type FileSystemAssetServices = FileSystem.FileSystem | Path.Path | HttpPl
 
 const IMMUTABLE_HEADERS = { "cache-control": "public, max-age=31536000, immutable" };
 
+/** Weak ETag comparison (RFC 9110 §13.1.2): `W/` prefixes are ignored. */
+const weakEtag = (etag: string): string => (etag.startsWith("W/") ? etag.slice(2) : etag);
+
+/** Whether an `If-None-Match` header value matches `etag` (weakly). */
+const etagMatches = (ifNoneMatch: string, etag: string): boolean =>
+  ifNoneMatch.split(",").some((candidate) => {
+    const c = candidate.trim();
+    return c === "*" || weakEtag(c) === weakEtag(etag);
+  });
+
 /**
  * Serve static client assets and prerendered pages from a build directory on
  * disk (the Node default). `dir` contains `client/` and `prerendered/`.
@@ -98,6 +108,34 @@ export const fileSystem = (config: {
             const response = yield* HttpServerResponse.file(filePath, { headers }).pipe(
               Effect.orDie,
             );
+
+            // Conditional request (RFC 9110 §13): when the client already
+            // holds this exact representation, answer 304 with no body. The
+            // ETag is the served file's own, so a precompressed sibling (see
+            // `precompress`) is a distinct representation with its own ETag.
+            const responseEtag = response.headers["etag"];
+            const responseLastModified = response.headers["last-modified"];
+            const ifNoneMatch = request.headers.get("if-none-match");
+            const ifModifiedSince = request.headers.get("if-modified-since");
+            const notModified =
+              (ifNoneMatch !== null &&
+                responseEtag !== undefined &&
+                etagMatches(ifNoneMatch, responseEtag)) ||
+              (ifNoneMatch === null &&
+                ifModifiedSince !== null &&
+                responseLastModified !== undefined &&
+                Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
+            if (notModified) {
+              const notModifiedHeaders: Record<string, string> = {};
+              for (const key of ["cache-control", "etag", "last-modified", "vary"]) {
+                const value = response.headers[key];
+                if (value !== undefined) notModifiedHeaders[key] = value;
+              }
+              return Option.some(
+                HttpServerResponse.empty({ status: 304, headers: notModifiedHeaders }),
+              );
+            }
+
             return Option.some(response);
           });
 
