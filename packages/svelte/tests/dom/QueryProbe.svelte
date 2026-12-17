@@ -9,6 +9,7 @@
 
   interface Props {
     use: () => H;
+    // oxlint-disable-next-line effect/no-unknown-parameters -- the handle type is the caller's generic
     expose?: (handle: unknown) => void;
   }
 

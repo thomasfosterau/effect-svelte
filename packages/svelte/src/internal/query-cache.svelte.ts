@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import { interruptFiber, runFork, type RuntimeLike } from "./run.js";
 
 /** A cache entry: the shared result state plus fetch bookkeeping. */
@@ -28,12 +29,12 @@ export class QueryCacheEntry<A, E> {
   /** Wall-clock millis of the last successful fetch (`0` = never / stale). Plain field: read untracked (staleness is not reactive). */
   updatedAt = 0;
   subscribers = 0;
-  inflight: Fiber.Fiber<unknown, never> | undefined;
-  gcTimer: ReturnType<typeof setTimeout> | undefined;
+  inflight = Option.none<Fiber.Fiber<unknown, never>>();
+  gcTimer = Option.none<ReturnType<typeof setTimeout>>();
   /** The runtime of the last fetch, reused by key-level invalidation. */
-  runtime: RuntimeLike<unknown> | undefined;
+  runtime = Option.none<RuntimeLike<unknown>>();
   /** Set by a subscriber: refetches the entry when it is invalidated by key. */
-  onInvalidate: (() => void) | undefined;
+  onInvalidate = Option.none<() => void>();
 
   get isStale(): boolean {
     return this.updatedAt === 0;
@@ -41,13 +42,16 @@ export class QueryCacheEntry<A, E> {
 }
 
 /** The live cache entries, by key. Exported for `invalidateQuery`. */
+// oxlint-disable-next-line effect/avoid-native-object-helpers, effect/avoid-any, effect/prefer-svelte-reactivity -- plain Map: only the entries' own $state fields are reactive (module-level $state would break non-DOM imports); the map is keyed per query type
 export const entries = new Map<string, QueryCacheEntry<any, any>>();
 
 /** The entry for `key`, creating it on first use. */
 export const getOrCreateEntry = <A, E>(key: string): QueryCacheEntry<A, E> => {
   const existing = entries.get(key);
+  // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: a key is used with one query type; the entry was created by the first caller with its A/E
   if (existing !== undefined) return existing as QueryCacheEntry<A, E>;
   const entry = new QueryCacheEntry<A, E>();
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: see above; the map is heterogeneous by design
   entries.set(key, entry as QueryCacheEntry<any, any>);
   return entry;
 };
@@ -73,8 +77,9 @@ export const fetchEntry = <A, E, R>(
   runtime: RuntimeLike<R>,
   effect: Effect.Effect<A, E, R>,
 ): void => {
-  if (entry.inflight !== undefined) return;
-  entry.runtime = runtime as RuntimeLike<unknown>;
+  if (Option.isSome(entry.inflight)) return;
+  // oxlint-disable-next-line effect/casting-awareness, typescript/no-unsafe-type-assertion -- SAFETY: RuntimeLike<R> is a Context<R> or ManagedRuntime<R>; stored as unknown to share the entry
+  entry.runtime = Option.some(runtime as RuntimeLike<unknown>);
   entry.result = AsyncResult.waiting(entry.result);
   const fiber = runFork(runtime)(
     Effect.gen(function* () {
@@ -84,13 +89,14 @@ export const fetchEntry = <A, E, R>(
       return { exit, now };
     }),
   );
-  entry.inflight = fiber;
+  entry.inflight = Option.some(fiber);
   runFork(runtime)(
     Effect.gen(function* () {
       const settled = yield* Fiber.await(fiber);
       if (Exit.isFailure(settled)) return;
       const { exit, now } = settled.value;
-      if (entry.inflight === fiber) entry.inflight = undefined;
+      if (Option.isSome(entry.inflight) && entry.inflight.value === fiber)
+        entry.inflight = Option.none();
       if (Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)) return;
       entry.updatedAt = now;
       entry.result = AsyncResult.fromExitWithPrevious(exit, Option.some(entry.result));
@@ -100,10 +106,11 @@ export const fetchEntry = <A, E, R>(
 
 /** Interrupt any in-flight fetch of `entry` and mark it stale. */
 export const invalidateEntry = <A, E>(entry: QueryCacheEntry<A, E>): void => {
-  if (entry.inflight !== undefined) interruptFiber(entry.inflight);
-  entry.inflight = undefined;
+  Option.match(entry.inflight, { onNone: () => {}, onSome: interruptFiber });
+  entry.inflight = Option.none();
   entry.updatedAt = 0;
-  if (entry.subscribers > 0) entry.onInvalidate?.();
+  if (entry.subscribers > 0)
+    Option.match(entry.onInvalidate, { onNone: () => {}, onSome: (refetch) => refetch() });
 };
 
 /** Mark `key`'s entry stale and refetch it if it has subscribers. */
@@ -119,8 +126,7 @@ export const setEntryData = <A, E>(
   updater: A | ((previous: Option.Option<A>) => A),
 ): void => {
   const previous = AsyncResult.value(entry.result);
-  const next =
-    typeof updater === "function" ? (updater as (p: Option.Option<A>) => A)(previous) : updater;
+  const next = P.isFunction(updater) ? updater(previous) : updater;
   entry.result = AsyncResult.success<A, E>(next);
 };
 
@@ -133,19 +139,19 @@ export const scheduleGc = (
   entry: QueryCacheEntry<any, any>,
   idleTimeToLive: Duration.Duration,
 ): void => {
-  if (entry.gcTimer !== undefined) clearTimeout(entry.gcTimer);
+  Option.match(entry.gcTimer, { onNone: () => {}, onSome: clearTimeout });
   const key = [...entries].find(([, e]) => e === entry)?.[0];
   if (key === undefined) return;
-  entry.gcTimer = setTimeout(() => {
-    entry.gcTimer = undefined;
-    if (entry.subscribers === 0) entries.delete(key);
-  }, Duration.toMillis(idleTimeToLive));
+  entry.gcTimer = Option.some(
+    setTimeout(() => {
+      entry.gcTimer = Option.none();
+      if (entry.subscribers === 0) entries.delete(key);
+    }, Duration.toMillis(idleTimeToLive)),
+  );
 };
 
 /** Cancel a pending GC timer (a new subscriber arrived). */
 export const cancelGc = (entry: QueryCacheEntry<any, any>): void => {
-  if (entry.gcTimer !== undefined) {
-    clearTimeout(entry.gcTimer);
-    entry.gcTimer = undefined;
-  }
+  Option.match(entry.gcTimer, { onNone: () => {}, onSome: clearTimeout });
+  entry.gcTimer = Option.none();
 };

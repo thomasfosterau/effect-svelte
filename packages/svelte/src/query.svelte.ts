@@ -188,20 +188,21 @@ const useKeyedQuery = <A, E, R>(
   $effect(() => {
     entry.subscribers++;
     cancelGc(entry);
-    entry.onInvalidate = refetch;
+    entry.onInvalidate = Option.some(refetch);
     // Untracked: refetch writes the entry's `result`, which this effect must
     // not depend on (a settle would re-run it and refetch again).
     untrack(refetchIfStale);
     return () => {
       entry.subscribers--;
-      if (entry.onInvalidate === refetch) entry.onInvalidate = undefined;
+      if (Option.isSome(entry.onInvalidate) && entry.onInvalidate.value === refetch)
+        entry.onInvalidate = Option.none();
       scheduleGc(entry, idleTimeToLive);
     };
   });
 
   // Periodic refetch on the runtime's clock (TestClock-adjustable in tests).
   $effect(() => {
-    if (options.refetchInterval === undefined) return;
+    if (options.refetchInterval === undefined) return undefined;
     const interval = Duration.fromInputUnsafe(options.refetchInterval);
     const fiber = runFork(runtime)(
       Effect.forever(Effect.andThen(Effect.sleep(interval), Effect.sync(refetch))),
@@ -211,8 +212,8 @@ const useKeyedQuery = <A, E, R>(
 
   // Refetch on window focus / visibility and on reconnect (browser only).
   $effect(() => {
-    if (typeof document === "undefined" || typeof window === "undefined") return;
-    if (!refetchOnWindowFocus && !refetchOnReconnect) return;
+    if (!("document" in globalThis) || !("window" in globalThis)) return undefined;
+    if (!refetchOnWindowFocus && !refetchOnReconnect) return undefined;
     const onVisibility = () => {
       if (refetchOnWindowFocus && document.visibilityState === "visible") refetchIfStale();
     };
