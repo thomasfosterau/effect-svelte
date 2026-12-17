@@ -35,9 +35,10 @@ import {
   Atom,
   AtomRef,
   AtomRegistry as Registry,
+  Hydration,
   Reactivity,
 } from "effect/reactivity";
-import { getContext, setContext } from "svelte";
+import { getContext, hydratable, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import { resultToPromise } from "./internal/await.js";
 
@@ -162,6 +163,18 @@ export const getAtomRegistry = (): AtomRegistry =>
 export interface UseAtomOptions {
   /** Read from this registry instead of the ambient one ({@link getAtomRegistry}). */
   readonly registry?: AtomRegistry;
+  /**
+   * What to do with the atom during SSR. Default `"serializable"`: with a
+   * registry in scope ({@link provideAtomRegistry} or `registry`), atoms marked
+   * with `Atom.serializable` are evaluated on the server (honouring
+   * `Atom.withServerValue`) and carried to the browser by
+   * {@link AtomHydration.boundary}; every other atom keeps the server fallback
+   * (`AsyncResult.initial(true)` from `useAtomResult`, a one-shot evaluation
+   * from `useAtom`). `"always"` evaluates any atom on the server (only
+   * serializable ones are dehydrated); `"never"` keeps the fallbacks for all
+   * atoms. Without a registry in scope the fallbacks apply regardless.
+   */
+  readonly ssr?: "never" | "serializable" | "always";
 }
 
 /** The reactive view {@link useAtom} returns for a read-only atom. */
@@ -225,27 +238,21 @@ export function useAtom<R, W>(
   atom: () => Atom.Atom<R> | Atom.Writable<R, W>,
   options: UseAtomOptions = {},
 ): UseWritableAtomReturn<R, W> {
+  if (!isBrowser()) return serverUseAtom(atom, options);
   const resolved = resolveRegistry(options);
   if (Option.isNone(resolved)) {
-    // Server, no registry: evaluate once in a throwaway registry.
-    return {
-      get current() {
-        const scratch = makeAtomRegistry();
-        const value = Result.try(() => scratch.get(atom()));
-        scratch.dispose();
-        if (Result.isFailure(value)) throw value.failure;
-        return value.success;
-      },
-      set: () => {
-        throw new AtomRegistryUnavailable({
-          message: "effect-svelte: useAtom(...).set has no registry to write to during SSR",
-        });
-      },
-    };
+    // Unreachable on the browser (the implicit registry always resolves), kept
+    // so the throwaway path stays total.
+    return serverUseAtom(atom, options);
   }
-  const registry = resolved.value;
-  const view = $derived(subscription(registry, atom()));
+  return useAtomBrowser(atom, resolved.value);
+}
 
+const useAtomBrowser = <R, W>(
+  atom: () => Atom.Atom<R> | Atom.Writable<R, W>,
+  registry: AtomRegistry,
+): UseWritableAtomReturn<R, W> => {
+  const view = $derived(subscription(registry, atom()));
   return {
     get current() {
       view.subscribe();
@@ -259,7 +266,42 @@ export function useAtom<R, W>(
       registry.set(target, value);
     },
   };
-}
+};
+
+/**
+ * The server half of {@link useAtom}: with a request registry in scope and
+ * `ssr` permitting the atom, read it there (via `Atom.getServerValue`, so
+ * `Atom.withServerValue` overrides apply) so it can be dehydrated by
+ * {@link AtomHydration.boundary}; otherwise evaluate once in a throwaway
+ * registry, as before.
+ */
+const serverUseAtom = <R, W>(
+  atom: () => Atom.Atom<R> | Atom.Writable<R, W>,
+  options: UseAtomOptions,
+): UseWritableAtomReturn<R, W> => {
+  const ssr = options.ssr ?? "serializable";
+  const resolved = resolveRegistry(options);
+  const registry =
+    Option.isSome(resolved) && ssr !== "never" ? resolved : Option.none<AtomRegistry>();
+  return {
+    get current() {
+      const target = atom();
+      if (Option.isSome(registry) && (ssr === "always" || Atom.isSerializable(target))) {
+        return Atom.getServerValue(registry.value)(target);
+      }
+      const scratch = makeAtomRegistry();
+      const value = Result.try(() => scratch.get(target));
+      scratch.dispose();
+      if (Result.isFailure(value)) throw value.failure;
+      return value.success;
+    },
+    set: () => {
+      throw new AtomRegistryUnavailable({
+        message: "effect-svelte: useAtom(...).set has no registry to write to during SSR",
+      });
+    },
+  };
+};
 
 /**
  * Read an atom's `AsyncResult` reactively — the common case for query atoms
@@ -277,9 +319,13 @@ export function useAtom<R, W>(
  * with `waiting: true` rather than dropping back to `Initial`, so a template can
  * keep the list on screen and merely dim it.
  *
- * Safe during SSR: on the server it returns `AsyncResult.initial(true)` without
- * touching any registry, so a template renders its loading state and no request
- * whose value would be discarded is issued.
+ * Safe during SSR by default: on the server without a registry in scope it
+ * returns `AsyncResult.initial(true)` without touching any registry, so a
+ * template renders its loading state and no request whose value would be
+ * discarded is issued. With a per-request registry ({@link provideAtomRegistry})
+ * and the default `ssr: "serializable"`, an `Atom.serializable` atom is
+ * evaluated on the server and its value renders into the HTML; pair with
+ * {@link AtomHydration.boundary} to carry it to the browser.
  *
  * @example
  * ```svelte
@@ -302,17 +348,38 @@ export function useAtom<R, W>(
  * {/if}
  * ```
  */
+/**
+ * The server half of {@link useAtomResult}: with a request registry in scope
+ * and `ssr` permitting the atom, read it there (via `Atom.getServerValue`, so
+ * `Atom.withServerValue` overrides apply) so the value renders into the SSR
+ * HTML and can be dehydrated by {@link AtomHydration.boundary}. Otherwise keep
+ * the loading state without touching any registry.
+ */
+const serverUseAtomResult = <A, E>(
+  atom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  options: UseAtomOptions,
+): UseAtomReturn<AsyncResult.AsyncResult<A, E>> => {
+  const ssr = options.ssr ?? "serializable";
+  const resolved = resolveRegistry(options);
+  const registry =
+    Option.isSome(resolved) && ssr !== "never" ? resolved : Option.none<AtomRegistry>();
+  return {
+    get current() {
+      if (Option.isNone(registry)) return AsyncResult.initial<A, E>(true);
+      const target = atom();
+      if (ssr === "serializable" && !Atom.isSerializable(target)) {
+        return AsyncResult.initial<A, E>(true);
+      }
+      return Atom.getServerValue(registry.value)(target);
+    },
+  };
+};
+
 export function useAtomResult<A, E>(
   atom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
   options: UseAtomOptions = {},
 ): UseAtomReturn<AsyncResult.AsyncResult<A, E>> {
-  if (!isBrowser()) {
-    return {
-      get current() {
-        return AsyncResult.initial<A, E>(true);
-      },
-    };
-  }
+  if (!isBrowser()) return serverUseAtomResult(atom, options);
   const registry = getOrThrow(resolveRegistry(options));
   // Re-derived when the thunk's own reactive dependencies change, so a new
   // request builds a new subscription against the new atom.
@@ -792,5 +859,85 @@ export const ScopedAtom = {
       },
       provide,
     };
+  },
+};
+
+/**
+ * The `hydratable` key the atom dehydration payload is stored under. Prefixed
+ * per Svelte's library-author convention.
+ */
+const atomHydrationKey = "effect-svelte/atoms";
+
+/**
+ * What crosses the wire: the dehydrated registry state. On the server it is a
+ * promise (resolved after the render pass, so pending atoms stream through it
+ * with `encodeInitialAs: "promise"`); during hydration the browser receives the
+ * same promise revived from the page, outside hydration the fallback is an
+ * empty array.
+ */
+type AtomHydrationPayload =
+  | ReadonlyArray<Hydration.DehydratedAtomValue>
+  | Promise<ReadonlyArray<Hydration.DehydratedAtomValue>>;
+
+/** Options for {@link AtomHydration.boundary}. */
+export interface AtomHydrationBoundaryOptions {
+  /**
+   * How `Hydration.dehydrate` encodes atoms still in `AsyncResult.Initial` at
+   * the end of the server render. `"promise"` (recommended) streams them: the
+   * browser receives a promise that resolves when the atom settles, without a
+   * refetch. Default `"ignore"`.
+   */
+  readonly encodeInitialAs?: "ignore" | "promise" | "value-only";
+}
+
+/**
+ * Carries a server-rendered registry's serializable atoms to the browser.
+ *
+ * Call `boundary` once in a root component, right after
+ * {@link provideAtomRegistry}, with the same (per-request, on the server)
+ * registry the hooks read from:
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   // +layout.svelte — on the server this runs per request, so the registry
+ *   // is request-scoped; in the browser it is the app-wide implicit registry.
+ *   import { AtomHydration, makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte";
+ *
+ *   const registry = provideAtomRegistry(makeAtomRegistry());
+ *   AtomHydration.boundary(registry, { encodeInitialAs: "promise" });
+ * </script>
+ * ```
+ *
+ * Server: after the render pass, `Hydration.dehydrate(registry, options)` is
+ * serialised into the SSR `head` through Svelte's `hydratable("effect-svelte/atoms", …)`.
+ * Browser: the same key is read during hydration and `Hydration.hydrate`
+ * preloads the values into `registry` before the first atom read, so an
+ * `Atom.serializable` atom with `skipInitialRun` keeps its server value
+ * instead of re-running its effect.
+ */
+export const AtomHydration = {
+  boundary: (registry: AtomRegistry, options: AtomHydrationBoundaryOptions = {}): void => {
+    if (isBrowser()) {
+      const payload = hydratable(atomHydrationKey, (): AtomHydrationPayload => []);
+      if (payload instanceof Promise) {
+        void payload.then((values) => Hydration.hydrate(registry, values));
+      } else {
+        Hydration.hydrate(registry, payload);
+      }
+      return;
+    }
+    void hydratable(
+      atomHydrationKey,
+      (): AtomHydrationPayload =>
+        new Promise((resolve) => {
+          // Dehydrate after the render pass: every atom read during SSR has
+          // mounted in the request registry by the time this microtask runs, and
+          // atoms still pending stream through the promise placeholder.
+          queueMicrotask(() => {
+            resolve(Hydration.toValues(Hydration.dehydrate(registry, options)));
+          });
+        }),
+    );
   },
 };

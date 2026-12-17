@@ -182,6 +182,49 @@ queries given `reactivityKeys`); the list stays on screen, dimmed, until the new
 value lands. If you `provideAtomRegistry(...)` a configured registry in the root
 layout, it is also the one `invalidateAtomKeys` uses from non-component code.
 
+## Server-render atoms and hydrate them (`AtomHydration.boundary`)
+
+An atom page reads through `useAtomResult` otherwise server-renders its loading
+state and fetches again in the browser. Mark the atom `Atom.serializable`, give
+the server a per-request registry, and register the hydration boundary in the
+root layout — the atom's value is in the SSR HTML, and with `skipInitialRun` its
+effect does not re-run on hydration:
+
+```svelte
+<!-- src/routes/+layout.svelte -->
+<script lang="ts">
+  import { AtomHydration, makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte";
+
+  // Per request on the server (Svelte context, never module state), the
+  // app-wide implicit registry in the browser.
+  const registry = provideAtomRegistry(makeAtomRegistry());
+  AtomHydration.boundary(registry, { encodeInitialAs: "promise" });
+</script>
+
+{@render children()}
+```
+
+```ts
+// src/lib/atoms.ts
+import { AsyncResult, Atom } from "effect/reactivity";
+import * as Schema from "effect/Schema";
+
+export const userAtom = Atom.make(fetchUser).pipe(
+  Atom.serializable({
+    key: "user",
+    schema: AsyncResult.Schema({ success: User, error: Schema.Never }),
+    skipInitialRun: true,
+  }),
+);
+```
+
+`encodeInitialAs: "promise"` streams atoms still pending at the end of the server
+render, so they resolve on the client without a refetch. Atoms without
+`Atom.serializable` keep `initial(true)` during SSR; pass `ssr: "always"` to a
+hook to evaluate them on the server anyway (they just won't be dehydrated), or
+`ssr: "never"` to opt a serializable atom back out. See
+[SSR rendering and hydration of atoms](effect-svelte.md#ssr-rendering-and-hydration-of-atoms).
+
 ## Typeahead / combobox search (`useDebouncedSearch`)
 
 ```svelte
