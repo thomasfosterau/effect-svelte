@@ -26,15 +26,11 @@
   // Props seed the fixture once at construction. Without a `runtime` prop the
   // hook reads the ambient context (what `renderWithRuntime` provides).
   const search = useDebouncedSearch<Option, unknown>(
-    untrack(() => {
-      const options: {
-        search: (q: string) => Effect.Effect<ReadonlyArray<Option>, unknown>;
-        debounce: number;
-        runtime?: typeof runtime;
-      } = { search: (q: string) => onSearch(q), debounce: debounceMs };
-      if (runtime !== undefined) options.runtime = runtime;
-      return options;
-    }),
+    untrack(() =>
+      runtime === undefined
+        ? { search: (q: string) => onSearch(q), debounce: debounceMs }
+        : { search: (q: string) => onSearch(q), debounce: debounceMs, runtime },
+    ),
   );
   untrack(() => expose({ emit: (q) => search.emit(q) }));
 </script>

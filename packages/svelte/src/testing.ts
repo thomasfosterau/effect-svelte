@@ -84,9 +84,10 @@ export const renderWithRuntime = <Props extends Record<string, any>, R = never>(
   Effect.gen(function* () {
     const ambient = yield* Effect.context();
     const layerContext = yield* Layer.build(options.layer ?? Layer.empty);
-    // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: Context is invariant in its services, so merging the ambient Context<never> with the built layer context (which contains the layer's R services at runtime) can only be typed via this assertion
     const runtime: RuntimeLike<R> =
-      options.runtime ?? (Context.merge(ambient, layerContext) as Context.Context<R>);
+      options.runtime ??
+      // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: Context is invariant in its services, so merging the ambient Context<never> with the built layer context (which contains the layer's R services at runtime) can only be typed via this assertion
+      (Context.merge(ambient, layerContext) as Context.Context<R>);
 
     const target = document.createElement("div");
     document.body.appendChild(target);
@@ -96,7 +97,10 @@ export const renderWithRuntime = <Props extends Record<string, any>, R = never>(
       context.set(atomRegistryContextKey, options.atomRegistry);
     const instance = mount(component, { target, props: options.props, context });
 
-    const unmountView = (): Promise<void> => unmount(instance).then(() => void target.remove());
+    const unmountView = async (): Promise<void> => {
+      await unmount(instance);
+      target.remove();
+    };
     yield* Effect.addFinalizer(() =>
       // oxlint-disable-next-line effect/effect-promise-vs-trypromise -- unmount rejections surface through the returned promise, not the Effect channel
       Effect.promise(unmountView),
