@@ -1,4 +1,5 @@
 <script lang="ts" generics="A">
+  import { untrack } from "svelte";
   import * as Option from "effect/Option";
   import type * as Stream from "effect/Stream";
   import type { RuntimeLike } from "../../src/internal/run.js";
@@ -14,9 +15,13 @@
     seed?: Option.Option<A>;
   } = $props();
 
-  const live = Option.isSome(seed)
-    ? useLiveStream<A, string, never>(make, { runtime, initial: seed.value })
-    : useLiveStream<A, string, never>(make, { runtime });
+  // Mount-once fixture: the props are deliberately read for their initial
+  // value only.
+  const live = untrack(() =>
+    Option.isSome(seed)
+      ? useLiveStream<A, string, never>(make, { runtime, initial: seed.value })
+      : useLiveStream<A, string, never>(make, { runtime }),
+  );
 </script>
 
 <svelte:boundary>
