@@ -2,6 +2,7 @@
 // tasks. Each package's own vite.config.ts holds its pack and test config.
 
 import effect from "@enfect/oxlint";
+import { recommended as effectTsgo } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "vite-plus";
 import eslintPluginSvelte from "eslint-plugin-svelte";
 
@@ -108,7 +109,10 @@ export default defineConfig({
   /** `vp check` (Oxlint), plus `vp lint` on its own. */
   lint: {
     ignorePatterns: ["**/dist/**", "**/coverage/**", "**/node_modules/**"],
-    extends: [effect.configs.recommended],
+    // `@effect/tsgo`'s preset adds Effect's own type-aware diagnostics
+    // (`effecttsgo/floating-effect`, `missing-layer-context`, ...) on top of
+    // `@enfect/oxlint`'s rules; the language-service plugin stays editor-only.
+    extends: [effectTsgo, effect.configs.recommended],
     // oxlint's built-in plugins beyond its defaults (`import`, `promise`,
     // `vitest`), so `correctness`, `perf` and `suspicious` cover them too.
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "vitest"],
@@ -127,6 +131,8 @@ export default defineConfig({
       // A React-only rule matching calls by name; effect-svelte's own rune
       // hook is named `useEffect`. Apps that call the hook need the same line.
       "effect/avoid-react-hooks": "off",
+      // `@effect/vitest` and `effect/unstable/*` are used deliberately here.
+      "effecttsgo/unstable-api-usage": "off",
       "vite-plus/prefer-vite-plus-imports": "error",
       ...svelteRecommended,
       // The suites assert through their own helpers (`expectFailsWith`,
@@ -303,6 +309,7 @@ export default defineConfig({
     options: {
       typeAware: true,
       typeCheck: true,
+      denyWarnings: true,
     },
     jsPlugins: [
       {
