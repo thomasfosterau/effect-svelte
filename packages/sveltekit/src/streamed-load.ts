@@ -3,9 +3,9 @@
  *
  * SvelteKit can stream fields of a `load` return value to the browser as they
  * resolve when you return a `Promise` alongside eagerly-computed fields. This
- * module provides {@link defer} — an Effect that captures the current service
- * context and launches the slow effect in the background, handing SvelteKit
- * the resulting `Promise`.
+ * module provides {@link defer} — an Effect that launches the slow effect in
+ * the background with the current services, handing SvelteKit the resulting
+ * `Promise`.
  *
  * @example
  * ```ts
@@ -51,13 +51,19 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import { RequestLifetime } from "./internal/request-lifetime.js";
+import { runPromise } from "./internal/run.js";
 
 /**
- * Capture the current service context and run `effect` in the background,
- * returning the `Promise` immediately so SvelteKit can stream the result.
+ * Run `effect` in the background, returning the `Promise` immediately so
+ * SvelteKit can stream the result.
  *
  * The deferred effect runs with exactly the same services as the parent
- * `serverLoad` handler — you can `yield*` the same application services.
+ * `serverLoad` handler — you can `yield*` the same application services — and
+ * belongs to the request: under the package's wrappers it is interrupted when
+ * the client disconnects, and a per-request runtime
+ * (`RequestRuntime.fromLayerPerRequest`) is disposed only after it settles.
  *
  * @param effect - The slow Effect to run in the background. Failures cause the
  *   returned Promise to reject; wrap with `Effect.orElse` for a fallback.
@@ -71,4 +77,10 @@ import * as Effect from "effect/Effect";
 export const defer = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<Promise<A>, never, R> =>
-  Effect.map(Effect.context<R>(), (ctx) => Effect.runPromiseWith(ctx)(effect));
+  Effect.gen(function* () {
+    const lifetime = yield* RequestLifetime;
+    // Detached, so it outlives the `load` effect that returns its promise.
+    const fiber = yield* Effect.forkDetach(effect);
+    lifetime.track(fiber);
+    return runPromise(Fiber.join(fiber));
+  });

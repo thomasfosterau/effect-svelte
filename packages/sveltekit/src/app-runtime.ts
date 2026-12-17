@@ -38,6 +38,11 @@ import type {
 import type { ErrorTranslator } from "./request-runtime.js";
 import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.js";
 import {
+  abortedAsKitError,
+  openRequestLifetime,
+  requestRunOptions,
+} from "./internal/request-lifetime.js";
+import {
   SvelteKitCookies,
   SvelteKitLocals,
   SvelteKitResponseHeaders,
@@ -67,22 +72,24 @@ export type SvelteKitServices =
  * effects share one `HttpClient` and one request scope. Retrieve it from an
  * event with `ServerRuntime.requestRuntime` to run your own effects.
  */
-export interface RequestRuntime<R = never> {
+export interface ScopedRequestRuntime<R = never> {
   /** Run an effect for this request, returning its `Exit`. */
   readonly runPromiseExit: <A>(
     effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
+    options?: Effect.RunOptions,
   ) => Promise<Exit.Exit<A, unknown>>;
   /** Run an effect for this request, throwing on failure (passing SvelteKit control flow through). */
   readonly runPromise: <A>(effect: Effect.Effect<A, unknown, R | SvelteKitServices>) => Promise<A>;
   /** Fork an effect for this request, returning the running fiber. */
   readonly runFork: <A>(
     effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
+    options?: Effect.RunOptions,
   ) => Fiber.Fiber<A, unknown>;
 }
 
 /**
  * Symbol under which a {@link ServerRuntime}'s `handle` stores the per-request
- * {@link RequestRuntime} on `event.locals`. `Symbol.for` so the key is stable
+ * {@link ScopedRequestRuntime} on `event.locals`. `Symbol.for` so the key is stable
  * across module instances.
  */
 const RequestRuntimeKey: unique symbol = Symbol.for(
@@ -271,7 +278,7 @@ export interface ServerRuntime<
   readonly init: (effect: Effect.Effect<void, unknown, R>) => ServerInit;
 
   /**
-   * The per-request {@link RequestRuntime} this runtime's `handle` stored on the
+   * The per-request {@link ScopedRequestRuntime} this runtime's `handle` stored on the
    * event, as an `Option`: `Some` inside a request that went through this
    * runtime's `handle`, `None` when `handle` was not used for the request (or
    * the event carries another runtime's). Use it to run your own effects on
@@ -290,7 +297,7 @@ export interface ServerRuntime<
    * }
    * ```
    */
-  readonly requestRuntime: (event: RequestEvent) => Option.Option<RequestRuntime<R>>;
+  readonly requestRuntime: (event: RequestEvent) => Option.Option<ScopedRequestRuntime<R>>;
 
   /**
    * Wraps an Effect-based function as a SvelteKit `+server.ts` endpoint
@@ -411,8 +418,8 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
    * application layer.
    */
   class RequestRuntimeEntry {
-    readonly runtime: RequestRuntime<R>;
-    constructor(requestRuntime: RequestRuntime<R>) {
+    readonly runtime: ScopedRequestRuntime<R>;
+    constructor(requestRuntime: ScopedRequestRuntime<R>) {
       this.runtime = requestRuntime;
     }
   }
@@ -422,15 +429,20 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
   /** A {@link ScopedRequestRuntime} that provides the prebuilt request services. */
   const makeRequestRuntime = (
     requestServices: Context.Context<SvelteKitServices>,
-  ): RequestRuntime<R> => {
+  ): ScopedRequestRuntime<R> => {
     const provide = <A>(
       effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
     ): Effect.Effect<A, unknown, R> =>
       provideContext<A, unknown, R, SvelteKitServices>(effect, requestServices);
     return {
-      runPromiseExit: (effect) => runtime.runPromiseExit(provide(effect)),
+      runPromiseExit: (effect, runOptions) =>
+        runtime.runPromiseExit(
+          openRequestLifetime(runOptions).provide(provide(effect)),
+          runOptions,
+        ),
       runPromise: (effect) => runtime.runPromiseExit(provide(effect)).then(settleRequest),
-      runFork: (effect) => runtime.runFork(provide(effect)),
+      runFork: (effect, runOptions) =>
+        runtime.runFork(openRequestLifetime(runOptions).provide(provide(effect)), runOptions),
     };
   };
 
@@ -439,7 +451,7 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
    * the event carries none (or has no `locals`), or one another
    * `ServerRuntime` created.
    */
-  const requestRuntimeOf = (event: RequestEvent): Option.Option<RequestRuntime<R>> =>
+  const requestRuntimeOf = (event: RequestEvent): Option.Option<ScopedRequestRuntime<R>> =>
     P.hasProperty(event.locals, RequestRuntimeKey)
       ? Option.map(
           Option.liftPredicate(event.locals[RequestRuntimeKey], isOwnEntry),
@@ -452,12 +464,19 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
     effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
   ): Promise<Exit.Exit<A, unknown>> => {
     // Reuse the per-request runtime `handle` installed, if any; otherwise build
-    // the per-request services for this single call.
+    // the per-request services for this single call. Either way the request's
+    // `AbortSignal` interrupts the run.
+    const runOptions = requestRunOptions(event);
     const requestRuntime = requestRuntimeOf(event);
-    if (Option.isSome(requestRuntime)) return requestRuntime.value.runPromiseExit(effect);
-    return runtime.runPromiseExit(
-      provideLayer<A, unknown, R, SvelteKitServices, never>(effect, requestLayer(event)),
-    );
+    const exit = Option.isSome(requestRuntime)
+      ? requestRuntime.value.runPromiseExit(effect, runOptions)
+      : runtime.runPromiseExit(
+          openRequestLifetime(runOptions).provide(
+            provideLayer<A, unknown, R, SvelteKitServices, never>(effect, requestLayer(event)),
+          ),
+          runOptions,
+        );
+    return exit.then((settled) => abortedAsKitError(runOptions.signal, settled));
   };
 
   const run = <A>(

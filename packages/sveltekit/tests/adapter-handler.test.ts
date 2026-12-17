@@ -395,4 +395,24 @@ describe("makeHandler", () => {
       expect(response.headers["x-ssr"]).toBe("1");
     }),
   );
+
+  it.live("aborts the request SvelteKit sees when the client disconnects", () =>
+    Effect.gen(function* () {
+      let aborted = false;
+      // A server that answers only once its request is aborted.
+      const hanging: Server = {
+        init: () => Promise.resolve(),
+        respond: (request) =>
+          new Promise((resolve) => {
+            request.signal.addEventListener("abort", () => {
+              aborted = true;
+              resolve(new Response(null, { status: 204 }));
+            });
+          }),
+      };
+      const client = yield* testClient({ server: hanging });
+      yield* client.get("/slow").pipe(Effect.timeout("50 millis"), Effect.ignore);
+      yield* Effect.tryPromise(() => expect.poll(() => aborted).toBe(true));
+    }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest)),
+  );
 });

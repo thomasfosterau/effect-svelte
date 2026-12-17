@@ -1,9 +1,11 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import type * as Exit from "effect/Exit";
+import * as Cause from "effect/Cause";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 
 /**
  * A runtime that the Svelte hooks can run effects against.
@@ -34,18 +36,25 @@ export const runSync =
     Context.isContext(runtime) ? Effect.runSyncWith(runtime)(effect) : runtime.runSync(effect);
 
 /**
- * Runs an Effect that needs no services and cannot suspend, where no runtime
- * is in reach: a Svelte `$effect` teardown. Throws if the
- * Effect fails or reaches an asynchronous boundary, so it is only for work
- * that is synchronous by construction, such as closing a scope whose
- * finalizers are synchronous.
+ * Closes a scope in the background, where no runtime is in reach: a Svelte
+ * `$effect` teardown. Returns at once; a finalizer that suspends (an async
+ * release, a fiber forked into the scope) finishes on the scheduler, and a
+ * finalizer that fails is logged rather than thrown into the teardown.
  *
  * This module is the package's runtime edge: Svelte calls in from non-Effect
  * code, and the runners here are the only place an Effect is run with no
  * caller-supplied runtime (the `effect/effect-run-in-body` lint rule is off
  * for this file alone).
  */
-export const runSyncDefault = <A, E>(effect: Effect.Effect<A, E>): A => Effect.runSync(effect);
+export const closeScopeInBackground = (scope: Scope.Closeable): void => {
+  Effect.runFork(
+    Scope.close(scope, Exit.void).pipe(
+      Effect.tapCause((cause) =>
+        Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(cause),
+      ),
+    ),
+  );
+};
 
 /**
  * Interrupts a fiber in the background without waiting for it to finish.

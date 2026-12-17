@@ -405,6 +405,36 @@ describe("useScope", () => {
         expect(closed).toBe(true);
       }),
   );
+
+  it.live("closes a scope with an async finalizer and a forked fiber without throwing", () =>
+    Effect.gen(function* () {
+      let ref: ScopeRef = { current: Option.none() };
+      mountProbe({
+        use: () => {
+          ref = useScope();
+          return { current: AsyncResult.initial() };
+        },
+      });
+      const scope = ref.current;
+      assert(Option.isSome(scope));
+
+      const released = yield* Deferred.make<void>();
+      const interrupted = yield* Deferred.make<void>();
+      yield* Scope.addFinalizer(
+        scope.value,
+        Effect.sleep("1 millis").pipe(Effect.andThen(Deferred.succeed(released, undefined))),
+      );
+      yield* Effect.never.pipe(
+        Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
+        Effect.forkIn(scope.value),
+      );
+      yield* Effect.yieldNow;
+
+      expect(() => mounter.cleanup()).not.toThrow();
+      yield* Deferred.await(released);
+      yield* Deferred.await(interrupted);
+    }),
+  );
 });
 
 describe("useQuery", () => {

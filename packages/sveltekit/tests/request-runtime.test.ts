@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as P from "effect/Predicate";
 import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
+import { defer } from "../src/streamed-load.js";
 import { mockEvent } from "./fixtures/request-event.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
@@ -131,6 +132,93 @@ describe("RequestRuntime constructors", () => {
     expect(deferred).toHaveLength(1);
     await deferred[0]?.();
     expect(events).toEqual(["dispose"]);
+  });
+});
+
+/** A mock event whose request is aborted by `controller`. */
+const abortableEvent = (controller: AbortController) => ({
+  ...mockEvent(),
+  request: new Request("http://localhost/", { signal: controller.signal }),
+});
+
+/** A per-request layer that records when it is built and disposed. */
+const recordingLayer = (events: string[]) => () =>
+  Layer.effect(
+    Greeter,
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        events.push("build");
+        return { greet: (n: string) => n };
+      }),
+      () => Effect.sync(() => events.push("dispose")),
+    ),
+  );
+
+describe("request lifetime", () => {
+  it("fromLayerPerRequest disposes the runtime only after deferred work settles", async () => {
+    const events: string[] = [];
+    const { serverLoad } = makeRuntimeAdapter(
+      RequestRuntime.fromLayerPerRequest(recordingLayer(events)),
+    );
+    const load = serverLoad(() =>
+      Effect.gen(function* () {
+        const later = Effect.sleep("10 millis").pipe(
+          Effect.andThen(Greeter),
+          Effect.map((g) => {
+            events.push("deferred");
+            return g.greet("late");
+          }),
+        );
+        return { later: yield* defer(later) };
+      }),
+    );
+
+    const data = await load(mockEvent());
+    expect(events).toEqual(["build"]);
+    expect(await data.later).toBe("late");
+    await expect.poll(() => events).toEqual(["build", "deferred", "dispose"]);
+  });
+
+  it("an aborted request interrupts its handler and settles as error(499)", async () => {
+    const events: string[] = [];
+    const controller = new AbortController();
+    const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromLayer(greeterLayer));
+    const load = serverLoad(() =>
+      Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(() => events.push("interrupted")))),
+    );
+
+    const running = load(abortableEvent(controller));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+
+    await expect(running).rejects.toSatisfy(
+      (thrown) => isHttpError(thrown) && thrown.status === 499,
+    );
+    expect(events).toEqual(["interrupted"]);
+  });
+
+  it("an aborted request interrupts the work it deferred, then disposes", async () => {
+    const events: string[] = [];
+    const controller = new AbortController();
+    const { serverLoad } = makeRuntimeAdapter(
+      RequestRuntime.fromLayerPerRequest(recordingLayer(events)),
+    );
+    const load = serverLoad(() =>
+      Effect.gen(function* () {
+        const never = Effect.never.pipe(
+          Effect.onInterrupt(() => Effect.sync(() => events.push("interrupted"))),
+        );
+        return { later: yield* defer(never) };
+      }),
+    );
+
+    const data = await load(abortableEvent(controller));
+    expect(events).toEqual(["build"]);
+    // Let the deferred fiber start before the client goes away.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(data.later).rejects.toBeDefined();
+    await expect.poll(() => events).toEqual(["build", "interrupted", "dispose"]);
   });
 });
 

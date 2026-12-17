@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type { RequestEvent } from "@sveltejs/kit";
+import { runPromise } from "./internal/run.js";
 
 /**
  * Service that provides access to the current SvelteKit RequestEvent.
@@ -13,6 +14,15 @@ import type { RequestEvent } from "@sveltejs/kit";
 export class SvelteKitRequestEvent extends Context.Service<SvelteKitRequestEvent, RequestEvent>()(
   "SvelteKitRequestEvent",
 ) {}
+
+/** The `HttpClient` (over the request's `fetch`) and `SvelteKitRequestEvent` for a request. */
+const requestEventLayer = (
+  event: RequestEvent,
+): Layer.Layer<HttpClient.HttpClient | SvelteKitRequestEvent> =>
+  Layer.merge(
+    FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, event.fetch))),
+    Layer.succeed(SvelteKitRequestEvent, event),
+  );
 
 /**
  * Custom runtime for SvelteKit server-side helpers.
@@ -52,20 +62,19 @@ export class SvelteKitRuntime {
   private static createRequestLayer(
     event: RequestEvent,
   ): Layer.Layer<HttpClient.HttpClient | SvelteKitRequestEvent> {
-    // Provide HttpClient using SvelteKit's fetch
-    const httpClientLayer = FetchHttpClient.layer.pipe(
-      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, event.fetch)),
-    );
-
-    // Provide access to the RequestEvent
-    const requestEventLayer = Layer.succeed(SvelteKitRequestEvent, event);
-
-    return Layer.merge(httpClientLayer, requestEventLayer);
+    return requestEventLayer(event);
   }
 
   /**
    * Creates a runtime for a specific SvelteKit request.
    * This runtime includes all platform services configured for the request.
+   *
+   * The caller owns the runtime: `dispose()` it once the request is done.
+   *
+   * @deprecated Use `RequestRuntime.fromLayerPerRequest` with
+   *   `makeRuntimeAdapter`, or `makeServerRuntime`, which build and dispose
+   *   the per-request services for you (with the request's cookies, locals and
+   *   response headers too).
    *
    * @param event - The SvelteKit RequestEvent
    * @returns A managed runtime with platform services
@@ -78,6 +87,13 @@ export class SvelteKitRuntime {
 
   /**
    * Extends the request runtime with additional services.
+   *
+   * The caller owns the runtime: `dispose()` it once the request is done, or
+   * the layer's finalizers never run.
+   *
+   * @deprecated Use `RequestRuntime.fromLayerPerRequest` with
+   *   `makeRuntimeAdapter`, which builds the layer per request and disposes it
+   *   once the request's work has settled.
    *
    * @param event - The SvelteKit RequestEvent
    * @param layer - Additional layer to merge
@@ -98,7 +114,7 @@ export class SvelteKitRuntime {
    *
    * export const load = (event) => {
    *   const runtime = SvelteKitRuntime.extend(event, dbLayer);
-   *   // Use runtime...
+   *   return runtime.runPromise(loadItems).finally(() => runtime.dispose());
    * };
    * ```
    */
@@ -168,6 +184,6 @@ export function runWithSvelteKitRuntime<A, E>(
   event: RequestEvent,
   effect: Effect.Effect<A, E, HttpClient.HttpClient | SvelteKitRequestEvent>,
 ): Promise<A> {
-  const runtime = SvelteKitRuntime.forRequest(event);
-  return runtime.runPromise(effect);
+  // The request layer is built for this run and released when it ends.
+  return runPromise(Effect.provide(effect, requestEventLayer(event)));
 }

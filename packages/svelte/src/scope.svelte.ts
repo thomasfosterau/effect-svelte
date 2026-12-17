@@ -1,9 +1,8 @@
 import * as Scope from "effect/Scope";
-import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import { untrack } from "svelte";
-import { runSyncDefault } from "./internal/run.js";
+import { closeScopeInBackground } from "./internal/run.js";
 
 /**
  * What {@link useScope} returns: the component's scope, read through
@@ -18,6 +17,9 @@ export interface ScopeRef {
 /**
  * Creates an Effect Scope that is tied to the component lifecycle.
  * The scope is created when the component mounts and closed when it unmounts.
+ * The close starts on unmount and runs in the background, so asynchronous
+ * finalizers (an async release, a fiber forked into the scope) are fine; they
+ * may still be running when `unmount()` returns.
  *
  * Note: Due to Svelte's initialization order ($effect runs after mount),
  * `current` is `None` initially. Use the callback-based approach for
@@ -47,10 +49,9 @@ export function useScope(): ScopeRef {
     const made = Scope.makeUnsafe();
     scope = Option.some(made);
 
-    // Clean up: close the scope when component unmounts
-    return () => {
-      runSyncDefault(Scope.close(made, Exit.void));
-    };
+    // Close the scope when the component unmounts. Its finalizers may be
+    // asynchronous, so the close runs in the background.
+    return () => closeScopeInBackground(made);
   });
 
   return {
@@ -93,8 +94,8 @@ export function useScopeCallback(callback: (scope: Scope.Closeable) => void | ((
         cleanup();
       }
 
-      // Close the scope
-      runSyncDefault(Scope.close(scope, Exit.void));
+      // Close the scope in the background: its finalizers may be asynchronous.
+      closeScopeInBackground(scope);
     };
   });
 }

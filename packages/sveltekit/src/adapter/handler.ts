@@ -251,19 +251,23 @@ const limitBody = (
 
 /**
  * Build a web `Request` for SvelteKit from an `HttpServerRequest`, with
- * `exceeded` reporting whether its body ran past `bodySizeLimit`.
+ * `exceeded` reporting whether its body ran past `bodySizeLimit`. `signal`
+ * becomes the request's `signal`, so SvelteKit (and the wrappers, through
+ * `event.request.signal`) see the client go away.
  */
 const toWebRequest = (
   request: HttpServerRequest.HttpServerRequest,
   url: URL,
   bodySizeLimit: number,
   context: Context.Context<never>,
+  signal: AbortSignal,
 ): LimitedRequest => {
   // `Headers` is a redactable record-like value; copy the enumerable string
   // entries into a plain record for the web `Request` constructor.
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,
     headers: { ...request.headers },
+    signal,
   };
   if (!HttpMethod.hasBody(request.method)) {
     return { request: new Request(url, init), exceeded: () => false };
@@ -425,15 +429,27 @@ export const makeHandlerWith = <RAssets = never>(
 
       // 2. Server-side rendering, of a body no larger than the limit.
       if (declaresTooLarge(request, bodySizeLimit)) return payloadTooLarge;
-      const webRequest = toWebRequest(request, url, bodySizeLimit, requestContext);
+      // Effect aborts the `tryPromise` signal when this fiber is interrupted,
+      // which the HTTP server does when the client disconnects (only inside an
+      // interruptible region: it runs the handler uninterruptibly); forward it
+      // to the request SvelteKit sees.
+      const disconnected = new AbortController();
+      const webRequest = toWebRequest(
+        request,
+        url,
+        bodySizeLimit,
+        requestContext,
+        disconnected.signal,
+      );
       const response = yield* Effect.tryPromise({
-        try: () =>
-          server.respond(webRequest.request, {
+        try: (signal) => {
+          signal.addEventListener("abort", () => disconnected.abort(signal.reason), { once: true });
+          return server.respond(webRequest.request, {
             getClientAddress: () => clientAddressOf(request, config),
-          }),
+          });
+        },
         catch: (cause) => new SvelteKitServerError({ operation: "respond", cause }),
-      }).pipe(Effect.exit);
-      // An over-long body is a 413 whatever SvelteKit made of the failed read.
+      }).pipe(Effect.interruptible, Effect.exit);
       if (webRequest.exceeded()) {
         if (Exit.isSuccess(response)) {
           yield* Effect.tryPromise(() => response.value.body?.cancel() ?? Promise.resolve()).pipe(

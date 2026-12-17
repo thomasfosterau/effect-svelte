@@ -59,7 +59,13 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import type { SvelteRouteId, SvelteRouteParams } from "./internal/route-params.js";
-import { runPromiseExit } from "./internal/run.js";
+import {
+  abortedAsKitError,
+  openRequestLifetime,
+  requestRunOptions,
+  type RequestLifetimeHandle,
+} from "./internal/request-lifetime.js";
+import { runPromise, runPromiseExit } from "./internal/run.js";
 import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.js";
 
 /**
@@ -69,12 +75,20 @@ import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.
  * {@link makeRuntimeAdapter}) decides how failures surface.
  */
 export interface RequestRuntimeRunners<in R> {
-  /** Run the request's effect, keeping its `Exit` (never rejects). */
+  /**
+   * Run the request's effect, keeping its `Exit` (never rejects). The wrappers
+   * pass the request's `AbortSignal` in `options`, so a client that
+   * disconnects interrupts the effect.
+   */
   readonly runPromiseExit: <A>(
     effect: Effect.Effect<A, unknown, R>,
+    options?: Effect.RunOptions,
   ) => Promise<Exit.Exit<A, unknown>>;
   /** Fork the request's effect, returning the running fiber. */
-  readonly runFork: <A>(effect: Effect.Effect<A, unknown, R>) => Fiber.Fiber<A, unknown>;
+  readonly runFork: <A>(
+    effect: Effect.Effect<A, unknown, R>,
+    options?: Effect.RunOptions,
+  ) => Fiber.Fiber<A, unknown>;
 }
 
 /**
@@ -102,14 +116,17 @@ export interface RequestRuntimeProvider<R, E = never> {
 const runnersFromManagedRuntime = <R>(
   rt: ManagedRuntime.ManagedRuntime<R, unknown>,
 ): RequestRuntimeRunners<R> => ({
-  runPromiseExit: (effect) => rt.runPromiseExit(effect),
-  runFork: (effect) => rt.runFork(effect),
+  runPromiseExit: (effect, options) =>
+    rt.runPromiseExit(openRequestLifetime(options).provide(effect), options),
+  runFork: (effect, options) => rt.runFork(openRequestLifetime(options).provide(effect), options),
 });
 
 /** Runners backed by a built service `Context` (run on the default scheduler). */
 const runnersFromContext = <R>(context: Context.Context<R>): RequestRuntimeRunners<R> => ({
-  runPromiseExit: (effect) => Effect.runPromiseExitWith(context)(effect),
-  runFork: (effect) => Effect.runForkWith(context)(effect),
+  runPromiseExit: (effect, options) =>
+    Effect.runPromiseExitWith(context)(openRequestLifetime(options).provide(effect), options),
+  runFork: (effect, options) =>
+    Effect.runForkWith(context)(openRequestLifetime(options).provide(effect), options),
 });
 
 /** Runners for a target that is either a `ManagedRuntime` or a `Context`. */
@@ -177,7 +194,9 @@ export const RequestRuntime = {
    * Let the package build *and dispose* a `ManagedRuntime` per request from a
    * layer factory. Each handler invocation builds its own runtime from
    * `layer(event)` and disposes it once the effect settles — so a per-request
-   * resource (a DB pool) dies with the request. Use `opts.afterResponse` to
+   * resource (a DB pool) dies with the request. Work the effect `defer`red is
+   * part of the request: the runtime is disposed only once it has settled too
+   * (in the background, so streaming is not held up). Use `opts.afterResponse` to
    * defer disposal to after the response (Workers `ctx.waitUntil`).
    *
    * For sharing one runtime across every load/action of a request, prefer
@@ -196,23 +215,53 @@ export const RequestRuntime = {
         }
         return rt.dispose();
       };
+      // Tear the runtime down once the effect and the work it deferred have
+      // settled.
+      const teardownAfter = (
+        rt: ManagedRuntime.ManagedRuntime<R, E>,
+        lifetime: RequestLifetimeHandle,
+      ): void => {
+        void runPromise(lifetime.settled).finally(() => teardown(rt));
+      };
       return {
-        runPromiseExit: async (effect) => {
+        runPromiseExit: async (effect, options) => {
           const rt = ManagedRuntime.make(layer(event));
-          // Tear the runtime down once the effect settles; a teardown failure
-          // rejects in place of the exit.
-          return rt.runPromiseExit(effect).finally(() => teardown(rt));
+          const lifetime = openRequestLifetime(options);
+          const exit = await rt.runPromiseExit(lifetime.provide(effect), options);
+          if (lifetime.pending()) {
+            teardownAfter(rt, lifetime);
+            return exit;
+          }
+          // Nothing deferred: tear down inline, and a teardown failure rejects
+          // in place of the exit.
+          return teardown(rt).then(() => exit);
         },
-        runFork: (effect) => {
+        runFork: (effect, options) => {
           const rt = ManagedRuntime.make(layer(event));
-          const fiber = rt.runFork(effect);
-          fiber.addObserver(() => void teardown(rt));
+          const lifetime = openRequestLifetime(options);
+          const fiber = rt.runFork(lifetime.provide(effect), options);
+          fiber.addObserver(() => teardownAfter(rt, lifetime));
           return fiber;
         },
       };
     },
   }),
 };
+
+/**
+ * Run a request's effect on the provider's runners with the request's
+ * `AbortSignal`: a client that disconnects interrupts it, and that
+ * interruption settles as SvelteKit's `error(499)` rather than a server error.
+ */
+export const runForRequest = <A, R>(
+  provider: RequestRuntimeProvider<R, any>,
+  event: RequestEvent,
+  effect: Effect.Effect<A, unknown, R>,
+): Promise<Exit.Exit<A, unknown>> =>
+  provider
+    .run(event)
+    .runPromiseExit(effect, requestRunOptions(event))
+    .then((exit) => abortedAsKitError(event.request.signal, exit));
 
 /**
  * A boundary translator: turn a failed `Cause` into a thrown value. It never
@@ -384,7 +433,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
     effect: Effect.Effect<A, unknown, R>,
     translate: KitErrorTranslator<Failure>,
   ): Promise<A | Failure> => {
-    const exit = await provider.run(event).runPromiseExit(effect);
+    const exit = await runForRequest(provider, event, effect);
     // Settle (the translator throws for a failure, or for an action may
     // return its `ActionFailure`), then dispose, then surface the settled
     // value or rethrow what the translator threw.
@@ -434,7 +483,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
           kind: "server",
         }),
       );
-      const exit = await provider.run(event).runPromiseExit(effect);
+      const exit = await runForRequest(provider, event, effect);
       // The exit's cause may come from the provider (a layer that failed to
       // build), not from `effect`, so the failure is settled after the run, as
       // a second Effect with no services (`settleEndpoint`).

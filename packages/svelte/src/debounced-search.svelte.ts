@@ -1,9 +1,11 @@
+import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import { ambientRuntime } from "./context.svelte.js";
@@ -11,13 +13,18 @@ import { runSync, type RuntimeLike } from "./internal/run.js";
 import { useStream } from "./stream.svelte.js";
 
 /** The reactive state a debounced search exposes to the template. */
-export interface DebouncedSearchState<T> {
+export interface DebouncedSearchState<T, E = unknown> {
   /** A (debounced) search is in flight. Prior `results` are kept meanwhile. */
   readonly pending: boolean;
   /** Latest results (or the prior results while `pending`). */
   readonly results: ReadonlyArray<T>;
   /** Message for a failed search, else `""`. */
   readonly error: string;
+  /**
+   * The failed search's whole `Cause` (its typed error, or a defect), else
+   * `None`: for telling failures apart beyond `error`'s message.
+   */
+  readonly failure: Option.Option<Cause.Cause<E>>;
 }
 
 /** Options for {@link useDebouncedSearch}. */
@@ -32,7 +39,8 @@ export interface UseDebouncedSearchOptions<T, E, R> {
   readonly debounce?: Duration.Input;
   /**
    * Turn a failure into the `error` message. Defaults to an `Error`'s `message`,
-   * else `"Search failed."`.
+   * else `"Search failed."`. A defect (or an `errorMessage` that throws) gets
+   * `"Search failed."`, and the defect is logged.
    */
   readonly errorMessage?: (error: E) => string;
   /**
@@ -43,19 +51,21 @@ export interface UseDebouncedSearchOptions<T, E, R> {
 }
 
 /** The controller returned by {@link useDebouncedSearch}. */
-export interface UseDebouncedSearchReturn<T> {
+export interface UseDebouncedSearchReturn<T, E = unknown> {
   /** Push the current query. Call from a `$effect` tracking the input, or an `oninput`. */
   readonly emit: (query: string) => void;
   /** Current search state — the stream's latest emission (empty before the first). */
-  readonly current: DebouncedSearchState<T>;
+  readonly current: DebouncedSearchState<T, E>;
 }
 
 /** One phase emitted per query before `scan` folds it into a {@link DebouncedSearchState}. */
-type Phase<T> =
+type Phase<T, E> =
   | { readonly kind: "empty" }
   | { readonly kind: "pending" }
   | { readonly kind: "done"; readonly results: ReadonlyArray<T> }
-  | { readonly kind: "error"; readonly error: string };
+  | { readonly kind: "error"; readonly error: string; readonly cause: Cause.Cause<E> };
+
+const fallbackMessage = "Search failed.";
 
 /**
  * The default `errorMessage`. It is typed as the option itself, for an error of
@@ -63,7 +73,7 @@ type Phase<T> =
  */
 const defaultErrorMessage: NonNullable<
   UseDebouncedSearchOptions<never, unknown, never>["errorMessage"]
-> = (error) => (P.isError(error) ? error.message : "Search failed.");
+> = (error) => (P.isError(error) ? error.message : fallbackMessage);
 
 /**
  * Debounced, latest-wins typeahead search on {@link useStream}.
@@ -73,7 +83,8 @@ const defaultErrorMessage: NonNullable<
  * is aborted and its late result can never clobber a newer one. A `scan` keeps
  * the previous results while a new search is in flight
  * (stale-while-revalidate), and an empty (or whitespace-only) query resets the
- * state without searching.
+ * state without searching. A failed search, defects included, is reported in
+ * `error` / `failure` and the next query searches again.
  *
  * Queries are buffered through an Effect `Queue` (`Stream.fromQueue`), which
  * keeps every query emitted before the stream has connected (connection is
@@ -104,20 +115,56 @@ const defaultErrorMessage: NonNullable<
  */
 export function useDebouncedSearch<T, E = never, R = never>(
   options: UseDebouncedSearchOptions<T, E, R>,
-): UseDebouncedSearchReturn<T> {
+): UseDebouncedSearchReturn<T, E> {
   const runtime = options.runtime ?? ambientRuntime<R>();
   const debounce = options.debounce ?? Duration.millis(150);
   const errorMessage: (error: E) => string = options.errorMessage ?? defaultErrorMessage;
-  const empty: DebouncedSearchState<T> = { pending: false, results: [], error: "" };
+  const empty: DebouncedSearchState<T, E> = {
+    pending: false,
+    results: [],
+    error: "",
+    failure: Option.none(),
+  };
 
   // Folds each phase into the view state; stale-while-revalidate on `pending`.
-  const step = (previous: DebouncedSearchState<T>, phase: Phase<T>): DebouncedSearchState<T> =>
+  const step = (
+    previous: DebouncedSearchState<T, E>,
+    phase: Phase<T, E>,
+  ): DebouncedSearchState<T, E> =>
     Match.value(phase).pipe(
       Match.discriminatorsExhaustive("kind")({
         empty: () => empty,
-        pending: () => ({ pending: true, results: previous.results, error: "" }),
-        done: (done) => ({ pending: false, results: done.results, error: "" }),
-        error: (failed) => ({ pending: false, results: [], error: failed.error }),
+        pending: () => ({ ...empty, pending: true, results: previous.results }),
+        done: (done) => ({ ...empty, results: done.results }),
+        error: (failed) => ({ ...empty, error: failed.error, failure: Option.some(failed.cause) }),
+      }),
+    );
+
+  // The `error` message for a failed search: `errorMessage` of its typed
+  // error, or the fallback for a defect or a throwing `errorMessage`.
+  const describe = (cause: Cause.Cause<E>): string =>
+    Option.match(Cause.findErrorOption(cause), {
+      onNone: () => fallbackMessage,
+      onSome: (error) =>
+        Result.getOrElse(
+          Result.try(() => errorMessage(error)),
+          () => fallbackMessage,
+        ),
+    });
+
+  // One query's outcome as a phase. Every failure but an interruption (a newer
+  // query superseding this one) is caught here, so it cannot end the stream.
+  const outcome = (query: string): Effect.Effect<Phase<T, E>, never, R> =>
+    options.search(query).pipe(
+      Effect.matchCauseEffect({
+        onSuccess: (results) => Effect.succeed<Phase<T, E>>({ kind: "done", results }),
+        onFailure: (cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.as(
+                Cause.hasDies(cause) ? Effect.logError("useDebouncedSearch", cause) : Effect.void,
+                { kind: "error", error: describe(cause), cause },
+              ),
       }),
     );
 
@@ -127,19 +174,12 @@ export function useDebouncedSearch<T, E = never, R = never>(
 
   const stream = Stream.fromQueue(queries).pipe(
     Stream.debounce(debounce),
-    Stream.switchMap((raw): Stream.Stream<Phase<T>, never, R> => {
+    Stream.switchMap((raw): Stream.Stream<Phase<T, E>, never, R> => {
       const query = raw.trim();
-      if (Str.isEmpty(query)) return Stream.succeed<Phase<T>>({ kind: "empty" });
+      if (Str.isEmpty(query)) return Stream.succeed<Phase<T, E>>({ kind: "empty" });
       return Stream.concat(
-        Stream.succeed<Phase<T>>({ kind: "pending" }),
-        Stream.fromEffect(
-          options.search(query).pipe(
-            Effect.match({
-              onSuccess: (results): Phase<T> => ({ kind: "done", results }),
-              onFailure: (error): Phase<T> => ({ kind: "error", error: errorMessage(error) }),
-            }),
-          ),
-        ),
+        Stream.succeed<Phase<T, E>>({ kind: "pending" }),
+        Stream.fromEffect(outcome(query)),
       );
     }),
     Stream.scan(() => empty, step),

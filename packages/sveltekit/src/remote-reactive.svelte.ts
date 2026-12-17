@@ -1,4 +1,5 @@
 import type { RemoteResource } from "$app/server";
+import * as P from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 /**
@@ -16,6 +17,13 @@ export interface RemoteQueryResult<T> {
  * `@thomasfosterau/effect-svelte` expose — so remote-function data folds into
  * the same templates and combinators (`AsyncResult.match`, `isSuccess`, ...).
  *
+ * Pass a thunk that names the resource (`() => getPost(id)`), as the atom hooks
+ * take one: the hook derives the resource from it, so `$state` the thunk reads
+ * (a prop, a search box) is tracked and the result follows the resource it
+ * currently names. A resource passed directly (`useRemoteQuery(getPost(id))`)
+ * is still accepted, but `id` is then read once, when the component
+ * initialises. Call during component initialisation.
+ *
  * A `RemoteResource<T>` is already reactive (`current` / `loading` / `error` /
  * `ready`); reading them inside the returned `current` getter tracks them, so
  * the result updates as the resource does. The `loading` flag is surfaced as
@@ -29,7 +37,8 @@ export interface RemoteQueryResult<T> {
  *   import { AsyncResult } from '@thomasfosterau/effect-svelte';
  *   import { getTodos } from './todos.remote';
  *
- *   const todos = useRemoteQuery(getTodos());
+ *   let { listId } = $props();
+ *   const todos = useRemoteQuery(() => getTodos(listId));
  * </script>
  *
  * {#if AsyncResult.isSuccess(todos.current)}
@@ -37,19 +46,26 @@ export interface RemoteQueryResult<T> {
  * {/if}
  * ```
  */
-export function useRemoteQuery<T>(query: RemoteResource<T>): RemoteQueryResult<T> {
+export function useRemoteQuery<T>(
+  query: (() => RemoteResource<T>) | RemoteResource<T>,
+): RemoteQueryResult<T> {
+  // Derived, so the resource is re-created only when the thunk's dependencies
+  // change, and held meanwhile: SvelteKit evicts a cached query once no
+  // resource for it is reachable.
+  const resource = $derived(P.isFunction(query) ? query() : query);
   return {
     get current() {
+      const current = resource;
       // Read every reactive field so the consumer's effect tracks the resource.
-      const loading = query.loading;
-      const error = query.error;
-      const ready = query.ready;
+      const loading = current.loading;
+      const error = current.error;
+      const ready = current.ready;
 
       if (error !== undefined && error !== null) {
         return AsyncResult.fail<unknown, T>(error, { waiting: loading });
       }
       if (ready) {
-        return AsyncResult.success<T, unknown>(query.current, { waiting: loading });
+        return AsyncResult.success<T, unknown>(current.current, { waiting: loading });
       }
       return AsyncResult.initial<T, unknown>(loading);
     },
