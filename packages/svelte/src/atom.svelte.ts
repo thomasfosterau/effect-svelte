@@ -19,17 +19,27 @@
  * @module
  */
 
+import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { AsyncResult, Atom, AtomRegistry as Registry, Reactivity } from "effect/reactivity";
+import {
+  AsyncResult,
+  Atom,
+  AtomRef,
+  AtomRegistry as Registry,
+  Reactivity,
+} from "effect/reactivity";
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
+import { resultToPromise } from "./internal/await.js";
 
 /**
  * The store behind every atom a component reads: it evaluates each atom once,
@@ -387,4 +397,403 @@ export const invalidateAtomKeys = (
     });
   }
   result.value.invalidateUnsafe(keys);
+};
+
+/** Options for {@link useAtomSet}. */
+export interface UseAtomSetOptions extends UseAtomOptions {
+  /**
+   * How the returned setter reports the outcome. `"value"` (default) writes and
+   * returns nothing. `"promise"` / `"promiseExit"` are for `AsyncResult` atoms
+   * (e.g. `Atom.fn`): the setter writes, then resolves with the atom's next
+   * settled result — the `Success` value (rejecting on failure), or the full
+   * `Exit`. Like upstream, the observed result is the atom's *next* settled one,
+   * not one correlated with that write, so serialize overlapping writes when each
+   * caller needs its own result.
+   */
+  readonly mode?: "value" | "promise" | "promiseExit";
+}
+
+/** Wait for an `AsyncResult` atom's next settled (non-initial, non-waiting) result. */
+const nextSettledExit = <A, E>(
+  registry: AtomRegistry,
+  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+): Promise<Exit.Exit<AsyncResult.Success<A, E>, AsyncResult.Failure<A, E>>> =>
+  new Promise((resolve) => {
+    const observe = (result: AsyncResult.AsyncResult<A, E>): boolean => {
+      if (AsyncResult.isSuccess(result)) {
+        resolve(Exit.succeed(result));
+        return true;
+      }
+      if (AsyncResult.isFailure(result)) {
+        resolve(Exit.fail(result));
+        return true;
+      }
+      return false;
+    };
+    if (observe(registry.get(atom))) return;
+    const unsubscribe = registry.subscribe(atom, (next) => {
+      if (observe(next)) unsubscribe();
+    });
+  });
+
+/**
+ * Mount a writable atom for the component's lifetime and return a setter for it,
+ * without subscribing to its value — the parity counterpart of
+ * `@effect/atom-react`'s `useAtomSet`.
+ *
+ * In `"value"` mode the setter accepts a write value or an updater function. In
+ * `"promise"` / `"promiseExit"` modes (for `AsyncResult` atoms such as
+ * `Atom.fn`) it returns a promise of the atom's next settled result.
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { useAtomSet } from "@thomasfosterau/effect-svelte";
+ *
+ *   const save = useAtomSet(savePostFn, { mode: "promiseExit" });
+ * </script>
+ *
+ * <button onclick={async () => console.log(await save({ title }))}>Save</button>
+ * ```
+ */
+export function useAtomSet<R, W>(
+  atom: Atom.Writable<R, W>,
+  options?: UseAtomSetOptions & { readonly mode?: "value" },
+): (value: W | ((value: R) => W)) => void;
+export function useAtomSet<A, E, W>(
+  atom: Atom.Writable<AsyncResult.AsyncResult<A, E>, W>,
+  options: UseAtomSetOptions & { readonly mode: "promise" },
+): (value: W) => Promise<AsyncResult.Success<A, E>>;
+export function useAtomSet<A, E, W>(
+  atom: Atom.Writable<AsyncResult.AsyncResult<A, E>, W>,
+  options: UseAtomSetOptions & { readonly mode: "promiseExit" },
+): (value: W) => Promise<Exit.Exit<AsyncResult.Success<A, E>, AsyncResult.Failure<A, E>>>;
+export function useAtomSet<R, W>(
+  atom: Atom.Writable<R, W>,
+  options: UseAtomSetOptions = {},
+): (value: W | ((value: R) => W)) => void | Promise<unknown> {
+  const resolved = resolveRegistry(options);
+  if (!isBrowser() || Option.isNone(resolved)) {
+    return () => {
+      throw new AtomRegistryUnavailable({
+        message: "effect-svelte: useAtomSet(...) has no registry to write to during SSR",
+      });
+    };
+  }
+  const registry = resolved.value;
+  $effect(() => registry.mount(atom));
+  const mode = options.mode ?? "value";
+  return (value: W | ((value: R) => W)): void | Promise<unknown> => {
+    if (mode === "value") {
+      if (P.isFunction(value)) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: a function write is the updater branch of `W | ((value: R) => W)`; the non-function branch is handled below
+        registry.update(atom, value as (value: R) => W);
+      } else {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: P.isFunction excluded the updater branch, so the value is a plain `W`
+        registry.set(atom, value as W);
+      }
+      return undefined;
+    }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the promise/promiseExit overloads only accept `Writable<AsyncResult<A, E>, W>`, so a non-function write here is a plain `W`
+    registry.set(atom, value as W);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the promise/promiseExit overloads only accept `Writable<AsyncResult<A, E>, W>`, so R is an AsyncResult here
+    const settled = nextSettledExit(
+      registry,
+      atom as Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>,
+    );
+    return mode === "promise"
+      ? settled.then((exit) =>
+          Exit.isSuccess(exit)
+            ? Promise.resolve(exit.value)
+            : Promise.reject(Cause.squash(exit.cause)),
+        )
+      : settled;
+  };
+}
+
+/**
+ * Mount an atom for the component's lifetime and return a callback that
+ * refreshes it in the registry — `@effect/atom-react`'s `useAtomRefresh`.
+ */
+export const useAtomRefresh = <A>(
+  atom: Atom.Atom<A>,
+  options: UseAtomOptions = {},
+): (() => void) => {
+  const resolved = resolveRegistry(options);
+  if (!isBrowser() || Option.isNone(resolved)) {
+    return () => {
+      throw new AtomRegistryUnavailable({
+        message: "effect-svelte: useAtomRefresh(...) has no registry during SSR",
+      });
+    };
+  }
+  const registry = resolved.value;
+  $effect(() => registry.mount(atom));
+  return () => registry.refresh(atom);
+};
+
+/**
+ * Keep an atom mounted in the registry for the component's lifetime, without
+ * reading, writing or refreshing it — `@effect/atom-react`'s `useAtomMount`.
+ * The mount is released when the component unmounts.
+ */
+export const useAtomMount = <A>(atom: Atom.Atom<A>, options: UseAtomOptions = {}): void => {
+  const resolved = resolveRegistry(options);
+  if (!isBrowser() || Option.isNone(resolved)) return;
+  const registry = resolved.value;
+  $effect(() => registry.mount(atom));
+};
+
+/** Options for {@link useAtomSubscribe}. */
+export interface UseAtomSubscribeOptions extends UseAtomOptions {
+  /** Also call the subscriber with the atom's current value when subscribing. */
+  readonly immediate?: boolean;
+}
+
+/**
+ * Subscribe a callback to an atom for the component's lifetime, without reading
+ * the value during render — `@effect/atom-react`'s `useAtomSubscribe`.
+ */
+export const useAtomSubscribe = <A>(
+  atom: Atom.Atom<A>,
+  f: (value: A) => void,
+  options: UseAtomSubscribeOptions = {},
+): void => {
+  const resolved = resolveRegistry(options);
+  if (!isBrowser() || Option.isNone(resolved)) return;
+  const registry = resolved.value;
+  $effect(() =>
+    registry.subscribe(
+      atom,
+      f,
+      options.immediate === undefined ? undefined : { immediate: options.immediate },
+    ),
+  );
+};
+
+/** Follow an atom's `initialValueTarget` chain to the node that stores initial values. */
+const initialValueTarget = (atom: Atom.Atom<any>): Atom.Atom<any> =>
+  atom.initialValueTarget === undefined ? atom : initialValueTarget(atom.initialValueTarget);
+
+/**
+ * Seed initial values into the registry — `@effect/atom-react`'s
+ * `useAtomInitialValues`. Each atom is initialized at most once per registry:
+ * an atom that already has a node keeps its current value.
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { useAtomInitialValues } from "@thomasfosterau/effect-svelte";
+ *
+ *   useAtomInitialValues([[sessionAtom, sessionFromLocals]]);
+ * </script>
+ * ```
+ */
+export const useAtomInitialValues = (
+  initialValues: Iterable<readonly [Atom.Atom<any>, any]>,
+  options: UseAtomOptions = {},
+): void => {
+  const registry = getOrThrow(resolveRegistry(options));
+  Arr.forEach(Arr.fromIterable(initialValues), ([atom, value]) => {
+    const target = initialValueTarget(atom);
+    if (registry.getNodes().has(target)) return;
+    registry.ensureNode(target).setInitialValue(value);
+  });
+};
+
+/** The reactive view {@link useAtomRef} returns for a read-only ref. */
+export interface UseAtomRefReturn<A> {
+  /** The ref's current value, re-read whenever the ref notifies. `bind:value`-able. */
+  readonly current: A;
+}
+
+/** The reactive view {@link useAtomRef} returns for a writable ref. */
+export interface UseWritableAtomRefReturn<A> {
+  /** The ref's current value; assignable, so `bind:value={handle.current}` writes through. */
+  current: A;
+  /** Replace the ref's value (`ref.set`). */
+  readonly set: (value: A) => void;
+}
+
+/** Subscribe to an `AtomRef` through `createSubscriber`, like {@link subscription}. */
+const refSubscription = <A>(ref: AtomRef.ReadonlyRef<A>) => ({
+  subscribe: createSubscriber((update) => ref.subscribe(() => queueMicrotask(update))),
+});
+
+/**
+ * Read an `AtomRef` reactively — `@effect/atom-react`'s `useAtomRef`, returning
+ * a getter-based handle instead of a snapshot: `handle.current` re-reads on every
+ * notification (and is `bind:value`-able for a writable ref), `handle.set`
+ * replaces the value.
+ *
+ * @example
+ * ```svelte
+ * <input bind:value={doc.current.title} />
+ * ```
+ */
+export function useAtomRef<A>(ref: AtomRef.AtomRef<A>): UseWritableAtomRefReturn<A>;
+export function useAtomRef<A>(ref: AtomRef.ReadonlyRef<A>): UseAtomRefReturn<A>;
+export function useAtomRef<A>(
+  ref: AtomRef.ReadonlyRef<A>,
+): UseAtomRefReturn<A> | UseWritableAtomRefReturn<A> {
+  if (!isBrowser()) {
+    return {
+      get current() {
+        return ref.value;
+      },
+    };
+  }
+  const view = $derived(refSubscription(ref));
+  if ("set" in ref && P.isFunction(ref.set)) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the presence of a callable `set` is exactly `AtomRef.AtomRef`'s shape; the writable overload passes one
+    const writable = ref as AtomRef.AtomRef<A>;
+    return {
+      get current() {
+        view.subscribe();
+        return ref.value;
+      },
+      set current(value: A) {
+        writable.set(value);
+      },
+      set: (value: A) => {
+        writable.set(value);
+      },
+    };
+  }
+  return {
+    get current() {
+      view.subscribe();
+      return ref.value;
+    },
+  };
+}
+
+/**
+ * A reactive handle for one property of an object-shaped `AtomRef` —
+ * `@effect/atom-react`'s `useAtomRefProp`. The prop ref is memoised on the
+ * `[ref, prop]` pair.
+ */
+export const useAtomRefProp = <A, K extends keyof A>(
+  ref: AtomRef.AtomRef<A>,
+  prop: K,
+): UseWritableAtomRefReturn<A[K]> => useAtomRef(ref.prop(prop));
+
+/**
+ * The reactive read of one property of an object-shaped `AtomRef` —
+ * `@effect/atom-react`'s `useAtomRefPropValue`, as a getter-based handle.
+ */
+export const useAtomRefPropValue = <A, K extends keyof A>(
+  ref: AtomRef.AtomRef<A>,
+  prop: K,
+): UseWritableAtomRefReturn<A[K]> => useAtomRefProp(ref, prop);
+
+/** The handle {@link useAtomPromise} returns. */
+export interface UseAtomPromiseReturn<A, E> {
+  /** The underlying atom result (same as {@link useAtomResult}). */
+  readonly current: AsyncResult.AsyncResult<A, E>;
+  /**
+   * A `Promise` reflecting `current`, for `{#await}` / `<svelte:boundary>`:
+   * pending while initial, resolved with the (possibly stale) value once
+   * settled, rejected on failure. Identity is stable until the result transitions.
+   */
+  readonly promise: Promise<A>;
+}
+
+/**
+ * Read an `AsyncResult` atom as a `Promise`, for Svelte 5's native async — the
+ * suspense-style read (`@effect/atom-react`'s `useAtomSuspense`) translated to
+ * `{await}`: a settled value renders without a pending flash, a pending atom
+ * suspends in the boundary's `pending` snippet, a failure lands in `{:catch}`.
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { useAtomPromise } from "@thomasfosterau/effect-svelte";
+ *
+ *   const post = useAtomPromise(() => postAtom(postId));
+ * </script>
+ *
+ * <svelte:boundary>
+ *   <p>{(await post.promise).title}</p>
+ *   {#snippet pending()}<p>Loading…</p>{/snippet}
+ * </svelte:boundary>
+ * ```
+ */
+export const useAtomPromise = <A, E>(
+  atom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  options: UseAtomOptions = {},
+): UseAtomPromiseReturn<A, E> => {
+  const result = useAtomResult(atom, options);
+  const promise = $derived(resultToPromise(result.current));
+  return {
+    get current() {
+      return result.current;
+    },
+    get promise() {
+      return promise;
+    },
+  };
+};
+
+/**
+ * Raised when a {@link ScopedAtom}'s `use()` runs outside its `provide()`.
+ */
+export class ScopedAtomUnavailable extends Schema.TaggedError<ScopedAtomUnavailable>()(
+  "ScopedAtomUnavailable",
+  { message: Schema.String },
+) {}
+
+/**
+ * An atom instance owned by a component subtree, provided through Svelte context
+ * — `@effect/atom-react`'s `ScopedAtom` translated to `provide` / `use` (there
+ * is no Provider component in Svelte; call `provide` in the subtree's root
+ * component and `use` in any descendant).
+ */
+export interface ScopedAtom<A extends Atom.Atom<any>, Input = never> {
+  /** The atom instance of the nearest ancestor's `provide`. During component init. */
+  readonly use: () => A;
+  /** Create the atom and provide it to this component's subtree. During component init. */
+  readonly provide: [Input] extends [never] ? () => A : (input: Input) => A;
+}
+
+/**
+ * Create a scoped atom: one instance per providing component subtree.
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { ScopedAtom } from "@thomasfosterau/effect-svelte";
+ *   import { Atom } from "effect/reactivity";
+ *
+ *   const Counter = ScopedAtom.make(() => Atom.make(0));
+ *   Counter.provide(); // in the subtree's root component
+ * </script>
+ * ```
+ */
+export const ScopedAtom = {
+  make: <A extends Atom.Atom<any>, Input = never>(f: (input: Input) => A): ScopedAtom<A, Input> => {
+    const key = Symbol("@thomasfosterau/effect-svelte/scoped-atom");
+    const provide = (input?: Input): A => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: with `Input = never` the factory is a zero-arg lambda (assignable to `(input: never) => A`) and ignores the argument; otherwise `provide` requires the input
+      const atom = P.isUndefined(input) ? (f as () => A)() : f(input);
+      setContext(key, atom);
+      return atom;
+    };
+    return {
+      use: () => {
+        const attempt = Result.try(() => getContext<A>(key));
+        if (Result.isFailure(attempt)) throw attempt.failure;
+        // `getContext` returns `undefined` for a key no ancestor set.
+        if (P.isUndefined(attempt.success)) {
+          throw new ScopedAtomUnavailable({
+            message:
+              "effect-svelte: ScopedAtom.use() called with no ancestor provide() — call provide() in the subtree's root component",
+          });
+        }
+        return attempt.success;
+      },
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the conditional signature hides the input parameter exactly when `Input` is `never`, matching the runtime `input?: Input`
+      provide: provide as ScopedAtom<A, Input>["provide"],
+    };
+  },
 };

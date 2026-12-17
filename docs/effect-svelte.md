@@ -172,6 +172,21 @@ Atoms are browser state: during SSR `useAtomResult` renders `AsyncResult.initial
 
 The cookbook has a recipe for [loading and error chrome around an atom query](cookbook.md#loading-and-error-chrome-around-an-atom-query-useatomresult).
 
+### Atom-binding parity with `@effect/atom-react`
+
+Beyond `useAtom` / `useAtomResult`, the binding mirrors `@effect/atom-react`'s hooks (same names and semantics; getter-based handles instead of bare return values). All of them take the ambient registry, or one given via `options.registry`, and must be called during component initialisation:
+
+| Hook | Returns | Notes |
+| ---- | ------- | ----- |
+| `useAtomSet(atom, { mode })` | a setter | `"value"` (default) accepts a value or updater; `"promise"` / `"promiseExit"` are for `AsyncResult` atoms (`Atom.fn`) and resolve with the next settled `Success` / full `Exit` |
+| `useAtomRefresh(atom)` | `() => void` | mounts the atom, refreshes it on call |
+| `useAtomMount(atom)` | `void` | keeps the atom mounted for the component's lifetime |
+| `useAtomSubscribe(atom, f, { immediate })` | `void` | runs `f` on every change, optionally immediately |
+| `useAtomInitialValues(values)` | `void` | seeds each atom at most once per registry |
+| `useAtomRef(ref)` / `useAtomRefProp(ref, prop)` / `useAtomRefPropValue(ref, prop)` | `{ current, set }` | `AtomRef` reads; `current` is `bind:value`-able for writable refs |
+| `useAtomPromise(() => atom)` | `{ current, promise }` | the suspense-style read: `promise` drives `{#await}` / `<svelte:boundary>` |
+| `ScopedAtom.make(f)` | `{ provide, use }` | one atom instance per providing subtree, through Svelte context |
+
 ## Debounced search with `useDebouncedSearch`
 
 `useDebouncedSearch({ search, debounce })` is a typeahead controller on `useStream`: query changes are buffered through a `Queue`, `debounce`d, and `switchMap`ped into your interruptible `search` Effect, so a superseded request is interrupted (an `HttpClient` fetch is aborted) and a late result can never clobber a newer one. Previous results stay visible while the next search is `pending`; an empty query resets.
