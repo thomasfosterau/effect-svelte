@@ -48,7 +48,7 @@ The package has one entry, `@thomasfosterau/effect-svelte`. Every hook is named 
 
 | Exports                                                                                     | Purpose                                                                                                                                   |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `provideRuntime`, `getRuntime`, `SvelteRuntime`, `createRuntimeContext`                     | The runtime the hooks run on: ambient, or a typed context of your own                                                                     |
+| `provideRuntime`, `getRuntime`, `defaultSvelteRuntime`, `createRuntimeContext`              | The runtime the hooks run on: ambient, or a typed context of your own                                                                     |
 | `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                     | Run an Effect and expose its `AsyncResult` via `.current`                                                                                 |
 | `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`           | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                                                 |
 | `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`         | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                                                             |

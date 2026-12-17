@@ -108,7 +108,7 @@ These hold for all three mounts.
 The tree runs on the ambient runtime from `provideRuntime` (or the `runtime` option), which must provide what the tree requires, less the `Html.Host` the browser host provides itself. Follow `effect/ui`'s split: a component provides its own domain Layers with `Component.provide`, and the Svelte runtime provides platform services such as `FetchHttpClient.layer`:
 
 ```ts
-const runtime = SvelteRuntime.extend(FetchHttpClient.layer);
+const runtime = ManagedRuntime.make(FetchHttpClient.layer);
 ```
 
 On the server, `renderUi` requires the same services from the load: `serverLoad` gives SvelteKit's, and an app runtime made with `makeServerRuntime` gives the app's.

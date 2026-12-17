@@ -88,7 +88,8 @@ const defaultErrorMessage: NonNullable<
  *
  * Queries are buffered through an Effect `Queue` (`Stream.fromQueue`), which
  * keeps every query emitted before the stream has connected (connection is
- * asynchronous), so the initial query is never lost. The stream has exactly
+ * asynchronous), so the initial query is never lost; the queue is shut down
+ * when the component unmounts. The stream has exactly
  * one consumer, so it needs neither {@link SignalEmitter}'s multicast nor its
  * bounded pre-connect buffer.
  *
@@ -171,6 +172,12 @@ export function useDebouncedSearch<T, E = never, R = never>(
   // Created synchronously so `emit` can offer into it immediately; `unbounded`
   // is pure allocation, so `runSync` cannot suspend.
   const queries = runSync(runtime)(Queue.unbounded<string>());
+
+  // Shut the queue down on unmount: `shutdown` completes synchronously and ends
+  // the `Stream.fromQueue` consumer, so nothing is left offering into it.
+  $effect(() => () => {
+    runSync(runtime)(Queue.shutdown(queries));
+  });
 
   const stream = Stream.fromQueue(queries).pipe(
     Stream.debounce(debounce),

@@ -21,7 +21,7 @@ The package has one entry point.
 
 | Export                                                                                                                                    | Purpose                                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `provideRuntime` / `getRuntime`, `SvelteRuntime`, `defaultSvelteRuntime`, `RuntimeNotFoundError`                                          | The ambient runtime the hooks run on                                                                              |
+| `provideRuntime` / `getRuntime`, `defaultSvelteRuntime`, `RuntimeNotFoundError`                                                           | The ambient runtime the hooks run on                                                                              |
 | `createRuntimeContext`                                                                                                                    | A dedicated, service-typed runtime context for a library                                                          |
 | `useScope` / `useScopeCallback`, `ScopeRef`                                                                                               | A `Scope` tied to the component lifecycle                                                                         |
 | `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                                                                   | Run an Effect and expose its `AsyncResult` via `.current`                                                         |
@@ -76,7 +76,7 @@ An option a caller has no value for is omitted, not passed as `undefined` (`{ ru
 
 ## Runtimes
 
-Provide a runtime once at the root of your app with `provideRuntime()`, then run Effects from any component below it. Called with no argument it provides `defaultSvelteRuntime`; pass a `ManagedRuntime` (for example `SvelteRuntime.extend(layer)`) or a `Context` to provide your own services. `getRuntime()` returns the provided runtime and throws a `RuntimeNotFoundError` when no parent component called `provideRuntime()`.
+Provide a runtime once at the root of your app with `provideRuntime()`, then run Effects from any component below it. Called with no argument it provides `defaultSvelteRuntime`; pass a `ManagedRuntime` (for example `ManagedRuntime.make(layer)`) or a `Context` to provide your own services. `getRuntime()` returns the provided runtime and throws a `RuntimeNotFoundError` when no parent component called `provideRuntime()`.
 
 Every hook also accepts `options.runtime` to run against an explicit runtime instead of the ambient context. Unlike the shared `provideRuntime`/`getRuntime` context (which is untyped — `RuntimeLike<never>`), passing `options.runtime` constrains the effect's `R` to exactly what that runtime provides:
 
@@ -208,7 +208,3 @@ The cookbook shows [a `MediaQuery` as an Effect `Stream`](cookbook.md#a-mediaque
 // vite.config.ts (Vite+) or your oxlint config
 rules: { "effect/avoid-react-hooks": "off" }
 ```
-
-## Deprecated aliases
-
-`reactiveQuery`, `reactiveStream` and `reactiveMutation` are deprecated aliases of the `useReactive*` hooks, and `ReactiveOptions`, `ReactiveQueryReturn`, `ReactiveStreamReturn`, `ReactiveMutationReturn` and `DerivedReturn` are deprecated aliases of `UseReactiveOptions`, `UseReactiveQueryReturn`, `UseReactiveStreamReturn`, `UseReactiveMutationReturn` and `UseDerivedReturn`. All of them are kept for one minor release and removed in the next.
