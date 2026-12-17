@@ -18,12 +18,12 @@ import type {
   RemoteFormInvalidField as InvalidField,
 } from "$app/server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import * as HttpClient from "effect/http/HttpClient";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { SvelteKitRuntime, SvelteKitRequestEvent } from "./runtime.js";
+import type { SvelteKitServices } from "./app-runtime.js";
+import { defaultServerRuntime } from "./internal/default-runtime.js";
 import {
   type EffectVoidHandler,
   isBareHandler,
@@ -38,16 +38,23 @@ import {
   type RunHelpers,
   type Runner,
 } from "./internal/remote-run.js";
-import type { ErrorTranslator, RequestRuntimeProvider } from "./request-runtime.js";
+import {
+  runForRequest,
+  type ErrorTranslator,
+  type RequestRuntimeProvider,
+} from "./request-runtime.js";
 
 export type { FormErrorMapper } from "./internal/remote-run.js";
 
-type SvelteKitEffectEnv = HttpClient.HttpClient | SvelteKitRequestEvent;
-
-/** The default helpers: a fresh SvelteKit per-request runtime, passthrough translation. */
-const defaultHelpers: RunHelpers<SvelteKitEffectEnv> = RemoteRun.makeRunHelpers(() => {
+/**
+ * The default helpers: the package's default server runtime (the request
+ * runtime `handle` installed, if any), so a remote function gets the same
+ * {@link SvelteKitServices} as a `serverLoad` or `action`; passthrough
+ * translation.
+ */
+const defaultHelpers: RunHelpers<SvelteKitServices> = RemoteRun.makeRunHelpers(() => {
   const event = AppServer.getRequestEvent();
-  return { runExit: (effect) => SvelteKitRuntime.forRequest(event).runPromiseExit(effect) };
+  return { runExit: (effect) => defaultServerRuntime().runPromiseExit(event, effect) };
 }, defaultTranslate);
 
 /** Build helpers from a {@link RequestRuntimeProvider}, translator, and form-error mapper. */
@@ -60,7 +67,7 @@ const helpersFromProvider = <R>(
     () => {
       const event = AppServer.getRequestEvent();
       return {
-        runExit: (effect) => provider.run(event).runPromiseExit(effect),
+        runExit: (effect) => runForRequest(provider, event, effect),
         dispose: () => provider.disposeAfterResponse?.(event),
       };
     },
@@ -418,59 +425,59 @@ const makeQueryNamespace = <Env>(run: Runner<Env>): QueryNamespace<Env> =>
  * Standard Schema or a bare Effect `Schema` as the validator; `query.batch`
  * and `query.live` are attached.
  *
- * Handlers run on the default per-request runtime (`HttpClient` plus
- * `SvelteKitRequestEvent`); a failure that is not a SvelteKit `error()` /
+ * Handlers run on the default server runtime (`SvelteKitServices`: `HttpClient`,
+ * the request event, cookies, locals, response headers); a failure that is not a SvelteKit `error()` /
  * `redirect()` becomes a 500. Use {@link withRuntime} to run on your own
  * services.
  */
-export const query: QueryNamespace<SvelteKitEffectEnv> = makeQueryNamespace(defaultHelpers.run);
+export const query: QueryNamespace<SvelteKitServices> = makeQueryNamespace(defaultHelpers.run);
 /**
  * SvelteKit's remote `query.batch` with an Effect handler (the same function
  * as `query.batch`).
  *
- * Handlers run on the default per-request runtime (`HttpClient` plus
- * `SvelteKitRequestEvent`); a failure that is not a SvelteKit `error()` /
+ * Handlers run on the default server runtime (`SvelteKitServices`: `HttpClient`,
+ * the request event, cookies, locals, response headers); a failure that is not a SvelteKit `error()` /
  * `redirect()` becomes a 500. Use {@link withRuntime} to run on your own
  * services.
  */
-export const queryBatch: QueryBatchFn<SvelteKitEffectEnv> = query.batch;
+export const queryBatch: QueryBatchFn<SvelteKitServices> = query.batch;
 /**
  * SvelteKit's remote `query.live` with an Effect handler that returns an
  * `AsyncIterable` (the same function as `query.live`).
  *
- * Handlers run on the default per-request runtime (`HttpClient` plus
- * `SvelteKitRequestEvent`); a failure that is not a SvelteKit `error()` /
+ * Handlers run on the default server runtime (`SvelteKitServices`: `HttpClient`,
+ * the request event, cookies, locals, response headers); a failure that is not a SvelteKit `error()` /
  * `redirect()` becomes a 500. Use {@link withRuntime} to run on your own
  * services.
  */
-export const queryLive: QueryLiveFn<SvelteKitEffectEnv> = query.live;
+export const queryLive: QueryLiveFn<SvelteKitServices> = query.live;
 /**
  * SvelteKit's remote `form` with an Effect handler.
  *
- * Handlers run on the default per-request runtime (`HttpClient` plus
- * `SvelteKitRequestEvent`); a failure that is not a SvelteKit `error()` /
+ * Handlers run on the default server runtime (`SvelteKitServices`: `HttpClient`,
+ * the request event, cookies, locals, response headers); a failure that is not a SvelteKit `error()` /
  * `redirect()` becomes a 500. Use {@link withRuntime} to run on your own
  * services.
  */
-export const form: FormFn<SvelteKitEffectEnv> = makeForm(defaultHelpers);
+export const form: FormFn<SvelteKitServices> = makeForm(defaultHelpers);
 /**
  * SvelteKit's remote `command` with an Effect handler.
  *
- * Handlers run on the default per-request runtime (`HttpClient` plus
- * `SvelteKitRequestEvent`); a failure that is not a SvelteKit `error()` /
+ * Handlers run on the default server runtime (`SvelteKitServices`: `HttpClient`,
+ * the request event, cookies, locals, response headers); a failure that is not a SvelteKit `error()` /
  * `redirect()` becomes a 500. Use {@link withRuntime} to run on your own
  * services.
  */
-export const command: CommandFn<SvelteKitEffectEnv> = makeCommand(defaultHelpers.run);
+export const command: CommandFn<SvelteKitServices> = makeCommand(defaultHelpers.run);
 /**
  * SvelteKit's remote `prerender` with an Effect handler.
  *
- * Handlers run on the default per-request runtime (`HttpClient` plus
- * `SvelteKitRequestEvent`); a failure that is not a SvelteKit `error()` /
+ * Handlers run on the default server runtime (`SvelteKitServices`: `HttpClient`,
+ * the request event, cookies, locals, response headers); a failure that is not a SvelteKit `error()` /
  * `redirect()` becomes a 500. Use {@link withRuntime} to run on your own
  * services.
  */
-export const prerender: PrerenderFn<SvelteKitEffectEnv> = makePrerender(defaultHelpers.run);
+export const prerender: PrerenderFn<SvelteKitServices> = makePrerender(defaultHelpers.run);
 
 /** The set of remote-function helpers bound to a particular runner. */
 export interface RemoteFunctions<Env> {

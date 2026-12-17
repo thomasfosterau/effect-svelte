@@ -26,7 +26,7 @@ export const getTodo = RemoteFunction.query(Schema.String, (id) =>
 ```
 
 - **Validators.** The validator argument is `"unchecked"`, a Standard Schema, or a bare Effect `Schema`, which is accepted and wrapped for you.
-- **Runtime.** Handlers run on the default per-request runtime (`HttpClient` plus `SvelteKitRequestEvent`). A failure that is not a SvelteKit `error()` / `redirect()` becomes a 500.
+- **Runtime.** Handlers run on the default server runtime, with the same `SvelteKitServices` as `serverLoad` and `action` (`HttpClient`, `SvelteKitRequestEvent`, `SvelteKitCookies`, `SvelteKitLocals`, `SvelteKitResponseHeaders`), and on the request runtime a `handle` installed when there is one. A failure that is not a SvelteKit `error()` / `redirect()` becomes a 500.
 - **`RemoteFunction.requested`** is SvelteKit's `requested` from `$app/server`, with SvelteKit's own signature: inside a remote `command` or `form`, the `{ arg, query }` entries for the `query` (or `query.live`) instances the client asked to refresh (or reconnect), up to `limit`.
 - **`RemoteFunctionUsageError`** is thrown synchronously, when a remote function is defined, by a factory called with arguments no overload accepts (a schema with no handler), or by `requested` on a SvelteKit version that does not provide it. It is a programming error in the `*.remote.ts` module, never a request failure.
 
@@ -74,7 +74,7 @@ const feed = useStream(liveQueryStream(messages()));
 
 ## A remote resource as an `AsyncResult` (`useRemoteQuery`)
 
-`useRemoteQuery` (from `…/client`) bridges a reactive remote resource (`query(...)`, `query.live(...)`, `prerender(...)`) to the `AsyncResult` the `@thomasfosterau/effect-svelte` hooks expose, read through `.current`. The resource's `loading` flag becomes `waiting`, so a refresh keeps the previous `Success` on screen.
+`useRemoteQuery` (from `…/client`) bridges a reactive remote resource (`query(...)`, `query.live(...)`, `prerender(...)`) to the `AsyncResult` the `@thomasfosterau/effect-svelte` hooks expose, read through `.current`. The resource's `loading` flag becomes `waiting`, so a refresh keeps the previous `Success` on screen. Pass a thunk, as the atom hooks take one: `$state` it reads (a prop, a search box) is tracked, so the hook follows the resource the thunk currently names. A resource passed directly (`useRemoteQuery(getTodos(listId))`) still works, but reads `listId` only once.
 
 ```svelte
 <script lang="ts">
@@ -82,7 +82,8 @@ const feed = useStream(liveQueryStream(messages()));
   import { AsyncResult } from "@thomasfosterau/effect-svelte";
   import { getTodos } from "./todos.remote";
 
-  const todos = useRemoteQuery(getTodos());
+  let { listId } = $props();
+  const todos = useRemoteQuery(() => getTodos(listId));
 </script>
 
 {#if AsyncResult.isSuccess(todos.current)}

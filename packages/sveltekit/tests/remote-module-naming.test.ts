@@ -58,7 +58,7 @@ describe("published module naming vs SvelteKit remote-module matcher", () => {
     expect(REMOTE_MODULE_PATTERN.test("dist/remote.server.js")).toBe(true);
     // Our replacement name — and other hyphenated `remote-*` files — must not match.
     expect(REMOTE_MODULE_PATTERN.test("dist/remote-functions.js")).toBe(false);
-    expect(REMOTE_MODULE_PATTERN.test("dist/remote-reactive.js")).toBe(false);
+    expect(REMOTE_MODULE_PATTERN.test("dist/remote-reactive.svelte.js")).toBe(false);
   });
 
   it.effect("no source module builds to a name kit would treat as a remote module", () =>

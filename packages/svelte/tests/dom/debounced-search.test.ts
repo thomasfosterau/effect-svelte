@@ -115,6 +115,22 @@ describe("useDebouncedSearch", () => {
     await runtime.dispose();
   });
 
+  it("reports a defect in one search and keeps searching for the next query", async () => {
+    const { target, emit, runtime } = setup((q) =>
+      q === "crash" ? Effect.die(new ForeignError("thrown inside search")) : asyncSearch(q),
+    );
+    await flush();
+
+    emit("crash");
+    await expect.poll(() => text(target, "error")).toEqual(Option.some("Search failed."));
+    expect(text(target, "pending")).toEqual(Option.some("idle"));
+
+    emit("alpha");
+    await expect.poll(() => results(target)).toEqual(["Parent Issue alpha"]);
+    expect(text(target, "error")).toEqual(Option.some(""));
+    await runtime.dispose();
+  });
+
   it("interrupts the previous search Effect when a newer query supersedes it mid-flight", async () => {
     // Driven on fake timers: Effect's Clock schedules `Effect.sleep` and
     // `Stream.debounce` via the global `setTimeout`, which `vi.useFakeTimers()`

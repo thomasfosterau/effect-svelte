@@ -17,13 +17,23 @@ export interface UseWritableRefReturn<A> {
    * The current value of the `SubscriptionRef`. Reading tracks it reactively;
    * assigning writes back to the ref, so this property is usable directly with
    * Svelte's `bind:` directive (e.g. `bind:value={name.current}`).
+   *
+   * The value is not deeply reactive: mutating it in place
+   * (`settings.current.items.push(x)`, `bind:value={settings.current.name}`)
+   * neither re-renders nor reaches the ref. Replace it instead
+   * (`settings.update((s) => ({ ...s, name }))`).
    */
   current: A;
 
   /** Replace the ref's value. */
   readonly set: (value: A) => void;
 
-  /** Apply a function to the ref's current value. */
+  /**
+   * Apply a function to the ref's current value, atomically on the ref (a
+   * write made elsewhere that has not reached `current` yet is not lost).
+   * `f` also runs on `current` for an immediate local update, so it may run
+   * twice and should be pure.
+   */
   readonly update: (f: (current: A) => A) => void;
 }
 
@@ -64,7 +74,10 @@ export function useWritableRef<A, R = never>(
 
   // Read the initial value synchronously so it is available before (and during
   // SSR, instead of) the subscription.
-  let value = $state(runSync(runtime)(SubscriptionRef.get(ref)));
+  // `$state.raw`, not deep `$state`: the ref's value is replaced, never
+  // mutated in place, and an in-place edit of a deep proxy would re-render
+  // without ever reaching the ref.
+  let value = $state.raw(runSync(runtime)(SubscriptionRef.get(ref)));
 
   const writer = refWriter(runtime, ref);
 
@@ -76,7 +89,10 @@ export function useWritableRef<A, R = never>(
   };
 
   const update = (f: (current: A) => A): void => {
-    set(f(value));
+    // Optimistic locally, atomic on the ref: `f` runs again on the ref's own
+    // current value, so a write that has not reached `value` yet is kept.
+    value = f(value);
+    writer.update(f);
   };
 
   // Keep `value` in sync with updates made anywhere else in the app. The

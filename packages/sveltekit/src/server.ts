@@ -225,7 +225,7 @@ export {
   makeServerRuntime,
   type ServerRuntime,
   type ServerRuntimeOptions,
-  type RequestRuntime as ScopedRequestRuntime,
+  type ScopedRequestRuntime,
 } from "./app-runtime.js";
 
 /**

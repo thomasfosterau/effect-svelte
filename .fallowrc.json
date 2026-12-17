@@ -54,7 +54,7 @@
           "packages/sveltekit/src/State.ts",
           "packages/sveltekit/src/forms.ts",
           "packages/sveltekit/src/realtime.ts",
-          "packages/sveltekit/src/remote-reactive.ts",
+          "packages/sveltekit/src/remote-reactive.svelte.ts",
           "packages/sveltekit/src/internal/app-state.ts",
           "packages/sveltekit/src/internal/enhance.ts",
           "packages/sveltekit/src/internal/navigation-events.ts",
