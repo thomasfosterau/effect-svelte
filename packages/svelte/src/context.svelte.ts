@@ -7,7 +7,7 @@ import type { RuntimeLike } from "./internal/run.js";
 /**
  * The key of the shared runtime context. The context holds either a plain
  * services `Context.Context` (e.g. `Context.empty()`) or a `ManagedRuntime`
- * (e.g. `SvelteRuntime.defaultRuntime` / `SvelteRuntime.extend(...)`).
+ * (e.g. `defaultSvelteRuntime` or `ManagedRuntime.make(layer)`).
  */
 /** @internal The `mount` context key {@link provideRuntime} sets. */
 export const runtimeContextKey = Symbol("@thomasfosterau/effect-svelte/runtime");
@@ -65,21 +65,22 @@ function getRuntimeContext(): RuntimeLike<never> {
  * Provides an Effect runtime to the Svelte context tree.
  * This should be called at the root of your component tree, typically in your root layout.
  *
- * The default runtime (SvelteRuntime.defaultRuntime) is recommended for most applications.
- * For applications requiring custom services, extend the runtime using SvelteRuntime.extend().
+ * The default runtime (`defaultSvelteRuntime`) is recommended for most applications.
+ * For applications requiring custom services, build the runtime with `ManagedRuntime.make(layer)`.
  *
- * @param runtime - The Effect runtime to provide. Defaults to SvelteRuntime.defaultRuntime
+ * @param runtime - The Effect runtime to provide. Defaults to `defaultSvelteRuntime`
  *
  * @example
  * ```svelte
  * <script lang="ts">
- *   import { provideRuntime, SvelteRuntime } from '@thomasfosterau/effect-svelte';
+ *   import { provideRuntime } from '@thomasfosterau/effect-svelte';
+ *   import { ManagedRuntime } from 'effect';
  *
  *   // Use default runtime
  *   provideRuntime();
  *
  *   // Or provide a custom runtime
- *   const customRuntime = SvelteRuntime.extend(myCustomLayer);
+ *   const customRuntime = ManagedRuntime.make(myCustomLayer);
  *   provideRuntime(customRuntime);
  * </script>
  * ```
