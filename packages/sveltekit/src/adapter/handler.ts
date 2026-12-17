@@ -73,6 +73,12 @@ export interface SvelteKitHandlerOptions {
   readonly prerendered: Iterable<string>;
   /** The configured `paths.base`, exported by the build output (`./manifest.js`). */
   readonly base: string;
+  /**
+   * The client files the build wrote, as URL paths (the build's `manifest.js`
+   * `clientFiles` set). When given, asset lookups for unlisted paths skip the
+   * disk entirely. Optional: hand-written `makeHandler` callers may omit it.
+   */
+  readonly clientFiles?: Iterable<string>;
   /** Absolute path of the build output directory (contains `client/`, `server/`, `prerendered/`). */
   readonly dir: string;
   /**
@@ -123,6 +129,16 @@ export interface SvelteKitNeutralHandlerOptions<RAssets> {
    * own mechanism.
    */
   readonly read: (file: string) => ReadableStream<Uint8Array>;
+  /**
+   * `"passthrough"` returns SvelteKit's web `Response` unchanged
+   * (`HttpServerResponse.raw`), so `toWebHandler` hands the runtime the
+   * original native body instead of re-pumping it through an Effect `Stream` —
+   * on Workers a JS-pumped body keeps the isolate running and cannot be passed
+   * through natively. Only set this for web-handler output (the generated
+   * Workers fetch entry does): the Node server cannot write a raw `Response`
+   * body. Default: convert with `HttpServerResponse.fromWeb`.
+   */
+  readonly webResponses?: "passthrough";
 }
 
 const byteUnits = HashMap.make(["K", 1024], ["M", 1024 ** 2], ["G", 1024 ** 3]);
@@ -323,6 +339,12 @@ export const makeHandler = (
 
     const serverDir = path.join(options.dir, "server");
 
+    const assetConfig = {
+      dir: options.dir,
+      appPath: options.appPath,
+      prerendered: options.prerendered,
+    };
+
     // `options` is passed through whole, so an `env` / `envPrefix` the caller
     // omitted stays omitted; the neutral core ignores the file-system keys.
     return yield* makeHandlerWith<SvelteKitHttpAppServices>({
@@ -330,11 +352,11 @@ export const makeHandler = (
       // `read` backs the `read()` helper from `$app/server`, streaming server
       // assets from the build output.
       read: (file) => Stream.toReadableStreamWith(fs.stream(path.join(serverDir, file)), context),
-      assets: AssetSource.fileSystem({
-        dir: options.dir,
-        appPath: options.appPath,
-        prerendered: options.prerendered,
-      }),
+      assets: AssetSource.fileSystem(
+        options.clientFiles === undefined
+          ? assetConfig
+          : { ...assetConfig, files: options.clientFiles },
+      ),
     });
   });
 
@@ -458,7 +480,12 @@ export const makeHandlerWith = <RAssets = never>(
         }
         return payloadTooLarge;
       }
-      return HttpServerResponse.fromWeb(yield* Effect.orDie(response));
+      const web = yield* Effect.orDie(response);
+      // On the web-handler path, pass the original `Response` through as a raw
+      // body: `toWeb` returns it unchanged, skipping the stream round trip.
+      return options.webResponses === "passthrough"
+        ? HttpServerResponse.raw(web)
+        : HttpServerResponse.fromWeb(web);
     });
   });
 

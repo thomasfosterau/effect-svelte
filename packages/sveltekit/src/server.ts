@@ -232,7 +232,11 @@ export {
  * Export the SvelteKit runtime utilities for advanced use cases.
  */
 export { SvelteKitRuntime, runWithSvelteKitRuntime, SvelteKitRequestEvent } from "./runtime.js";
-export { RemoteFunction, RemoteFunctionUsageError } from "./remote-functions.js";
+export {
+  RemoteFunction,
+  RemoteFunctionUsageError,
+  type RemoteFunctionOptions,
+} from "./remote-functions.js";
 
 /**
  * A general, Effect-idiomatic seam for *how the per-request execution context is

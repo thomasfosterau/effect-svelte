@@ -332,15 +332,17 @@ describe("requestServicesLayer", () => {
 // ─── requestServicesFrom ──────────────────────────────────────────────────────
 
 describe("requestServicesFrom", () => {
-  it("builds all three service interfaces from a RequestEvent", () => {
-    const store = MutableHashMap.make(["s", "v"]);
-    const event = makeMockEvent({ cookies: store });
-    const services = requestServicesFrom(event);
+  it.effect("builds all three service interfaces from a RequestEvent", () =>
+    Effect.gen(function* () {
+      const store = MutableHashMap.make(["s", "v"]);
+      const event = makeMockEvent({ cookies: store });
+      const services = requestServicesFrom(event);
 
-    expect(services.cookies).toBeDefined();
-    expect(services.responseHeaders).toBeDefined();
-    expect(services.locals).toBe(event.locals);
-  });
+      expect(yield* services.cookies.get("s")).toBe("v");
+      expect(services.responseHeaders).toBeDefined();
+      expect(services.locals).toBe(event.locals);
+    }),
+  );
 
   it.effect("cookies.get reads from event cookies synchronously via Effect", () =>
     Effect.gen(function* () {

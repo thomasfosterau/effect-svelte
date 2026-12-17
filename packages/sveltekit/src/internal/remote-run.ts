@@ -9,8 +9,10 @@ import type { RemoteFormInvalidField as InvalidField } from "$app/server";
 import * as Cause from "effect/Cause";
 import type * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import type { ErrorTranslator } from "../request-runtime.js";
 import { SvelteKit } from "../kit.js";
+import { attachRemoteError, encodeRemoteError, type RemoteErrorSchema } from "./remote-error.js";
 
 /** The default translator: Kit control-flow errors through, anything else a 500. */
 export const defaultTranslate: ErrorTranslator = SvelteKit.translate;
@@ -30,9 +32,15 @@ export type FormErrorMapper = (
 
 /**
  * Runs a remote handler's effect, which may require the services `Env` of the
- * request runtime, and settles it (value or thrown via translator).
+ * request runtime, and settles it (value or thrown via translator). `options.error`
+ * is the remote function's error-schema carrier: when the failure is typed and
+ * the translator throws a SvelteKit `HttpError`, the (encoded) error is attached
+ * to its body under the reserved key, for the client to decode.
  */
-export type Runner<Env = never> = <A>(effect: Effect.Effect<A, unknown, Env>) => Promise<A>;
+export type Runner<Env = never> = <A>(
+  effect: Effect.Effect<A, unknown, Env>,
+  options?: { readonly error?: RemoteErrorSchema },
+) => Promise<A>;
 
 /** Like {@link Runner}, but with the form's `issue` / `data` for error interop. */
 export type FormRunner<Env = never> = <A>(
@@ -72,10 +80,20 @@ export const makeRunHelpers = <Env>(
   translate: ErrorTranslator,
   formError?: FormErrorMapper,
 ): RunHelpers<Env> => {
-  const run: Runner<Env> = (effect) => {
+  const run: Runner<Env> = (effect, options) => {
     const { runExit, dispose } = resolve();
     return runExit(effect).then((exit) =>
-      settleThenDispose(() => (Exit.isSuccess(exit) ? exit.value : translate(exit.cause)), dispose),
+      settleThenDispose(() => {
+        if (Exit.isSuccess(exit)) return exit.value;
+        // oxlint-disable-next-line effect/avoid-try-catch -- the ErrorTranslator contract is throw-only; augmenting the thrown HttpError requires catching it
+        try {
+          return translate(exit.cause);
+        } catch (thrown) {
+          const encoded = encodeRemoteError(exit.cause, Option.fromNullishOr(options?.error));
+          if (Option.isSome(encoded)) attachRemoteError(thrown, encoded.value);
+          throw thrown;
+        }
+      }, dispose),
     );
   };
   const runForm: FormRunner<Env> = (effect, ctx) => {

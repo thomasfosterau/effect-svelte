@@ -118,7 +118,7 @@ export function useEffect<A, E, R>(
     // Run the effect and capture the fiber reference
     const runningFiber = runFork(runtime)(effect);
     // Settle the result when the fiber completes, unless a newer run replaced it.
-    trackFiber(runtime)(slot, runningFiber, (exit) => state.settle(exit));
+    trackFiber(slot, runningFiber, (exit) => state.settle(exit));
   };
 
   const interrupt = () => {

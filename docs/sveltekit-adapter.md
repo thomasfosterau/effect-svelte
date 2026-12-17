@@ -135,6 +135,8 @@ export default {
 
 Asset serving is a pluggable `AssetSource`: `AssetSource.fileSystem` for Node, `AssetSource.cloudflareAssets(env.ASSETS)` for Workers (any object with a `fetch` works — R2, KV, a CDN passthrough), or a custom source. A source's `serveAsset` returns the response for an asset request, or `Option.none()` when the request is not an asset, in which case the app goes on to server-side rendering.
 
+On the `fetch` target, pass `webResponses: "passthrough"` to both `makeHandlerWith` and `AssetSource.cloudflareAssets` (the generated entry does): the web handler then returns SvelteKit's and the binding's `Response` objects unchanged (`HttpServerResponse.raw`) instead of re-pumping their bodies through an Effect `Stream` — on workerd a JS-pumped body keeps the isolate running, while a native stream is passed through by the runtime. The option is web-only: the Node server cannot write a raw `Response` body, so `makeHandler` never sets it.
+
 The app's error channel is `never`. Two tagged errors reach the platform as defects (a 500): `SvelteKitServerError`, when the SvelteKit server's `init` or `respond` rejects, and `AssetFetchError`, when a `cloudflareAssets` binding's `fetch` rejects.
 
 ## Entry points

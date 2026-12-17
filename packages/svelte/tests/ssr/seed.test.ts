@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { render } from "svelte/server";
-import { SvelteRuntime } from "../../src/runtime.js";
+import { defaultSvelteRuntime } from "../../src/runtime.js";
 import Seed from "./Seed.svelte";
 
 describe("useLiveStream SSR seed", () => {
@@ -8,7 +8,7 @@ describe("useLiveStream SSR seed", () => {
     // `render` returns a thenable under experimental async; awaiting settles any
     // resolved awaits in the tree.
     const out = await render(Seed, {
-      props: { initial: "from-server", runtime: SvelteRuntime.defaultRuntime },
+      props: { initial: "from-server", runtime: defaultSvelteRuntime },
     });
 
     // The seed value is present in the SSR HTML — no client `$effect`, no

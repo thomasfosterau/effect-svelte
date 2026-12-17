@@ -80,7 +80,9 @@ describe("makeServerRuntime", () => {
     const actions = runtime.actions({
       create: () => Effect.map(Greeter, (g) => ({ created: g.greet("create") })),
     });
-    expect(await actions.create(mockEvent())).toEqual({ created: "hello create" });
+    const create = actions.create;
+    assert(create !== undefined, "expected `create` to be wrapped");
+    expect(await create(mockEvent())).toEqual({ created: "hello create" });
 
     const get = runtime.endpoint(() =>
       Effect.map(Greeter, (g) => new Response(g.greet("endpoint"))),

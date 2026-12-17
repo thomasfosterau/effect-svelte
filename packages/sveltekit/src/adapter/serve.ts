@@ -34,6 +34,18 @@ export interface ServeOptions {
    * Disable the default request logger middleware.
    */
   readonly disableLogger?: boolean;
+  /**
+   * Compress SSR responses (HTML, JSON, remote-function payloads) with
+   * effect's `HttpMiddleware.compression`: `br`/`gzip` negotiation,
+   * `Vary: Accept-Encoding`, skipping 206/304 and `no-transform` responses.
+   * Pass `true` for the defaults or an options object to tune them.
+   *
+   * Off by default: the middleware's own JSDoc warns about BREACH for
+   * responses that mix secrets with attacker-controlled input, and double
+   * compression behind a CDN wastes CPU. Precompressed static files carry
+   * `Content-Encoding` already and are skipped.
+   */
+  readonly compression?: true | Parameters<typeof HttpMiddleware.compression>[0];
 }
 
 /**
@@ -50,9 +62,17 @@ export const layer = (
   const prefix = options.envPrefix ?? "";
 
   const serveLayer = Layer.unwrap(
-    Effect.map(handler, (app) =>
-      options.disableLogger ? HttpServer.serve(app) : HttpServer.serve(app, HttpMiddleware.logger),
-    ),
+    Effect.map(handler, (app) => {
+      const compressed =
+        options.compression === undefined
+          ? app
+          : HttpMiddleware.compression(
+              options.compression === true ? undefined : options.compression,
+            )(app);
+      return options.disableLogger
+        ? HttpServer.serve(compressed)
+        : HttpServer.serve(compressed, HttpMiddleware.logger);
+    }),
   );
 
   const listenLayer = NodeHttpServer.layerConfig(createServer, {

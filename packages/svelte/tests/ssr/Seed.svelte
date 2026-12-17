@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import * as Stream from "effect/Stream";
   import type { RuntimeLike } from "../../src/internal/run.js";
   import { useLiveStream } from "../../src/live-stream.svelte.js";
@@ -7,7 +8,11 @@
 
   // The stream thunk is only invoked inside `$effect`, which never runs during
   // SSR — so `promise` is driven purely by the `initial` seed here.
-  const live = useLiveStream<string, never, never>(() => Stream.never, { initial, runtime });
+  // SSR fixture: the props are read for their initial value only.
+  const live = useLiveStream<string, never, never>(() => Stream.never, {
+    initial: untrack(() => initial),
+    runtime: untrack(() => runtime),
+  });
 </script>
 
 <!--

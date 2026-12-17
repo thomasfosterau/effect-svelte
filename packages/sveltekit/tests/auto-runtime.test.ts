@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 import { error, isHttpError, isRedirect, redirect, type RequestEvent } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import * as Context from "effect/Context";
@@ -126,9 +126,12 @@ describe("wrapActions", () => {
       remove: async () => ({ removed: true }),
     });
     expect(actions).not.toBeUndefined();
-    const createResult = await actions.create(mockEvent());
+    const create = actions.create;
+    const remove = actions.remove;
+    assert(create !== undefined && remove !== undefined, "expected both actions to be wrapped");
+    const createResult = await create(mockEvent());
     expect(createResult).toEqual({ created: true });
-    const removeResult = await actions.remove(mockEvent());
+    const removeResult = await remove(mockEvent());
     expect(removeResult).toEqual({ removed: true });
   });
 
@@ -142,7 +145,9 @@ describe("wrapActions", () => {
       remove: undefined,
     });
     expect(R.keys(actions)).toEqual(["create"]);
-    expect(await actions.create(mockEvent())).toEqual({ created: true });
+    const create = actions.create;
+    assert(create !== undefined, "expected `create` to be wrapped");
+    expect(await create(mockEvent())).toEqual({ created: true });
   });
 });
 
@@ -265,7 +270,9 @@ describe("runtime module support", () => {
       { create: () => Effect.map(Greeter, (g) => ({ created: g.greet("action") })) },
       runtimeMod,
     );
-    const result = await actions.create(mockEvent());
+    const create = actions.create;
+    assert(create !== undefined, "expected `create` to be wrapped");
+    const result = await create(mockEvent());
     expect(result).toEqual({ created: "hello action" });
   });
 

@@ -15,7 +15,7 @@
   }
 
   interface Props {
-    runtime: RuntimeLike<never>;
+    runtime?: RuntimeLike<never>;
     debounceMs?: number;
     onSearch: (query: string) => Effect.Effect<ReadonlyArray<Option>, unknown>;
     expose: (controller: { emit: (q: string) => void }) => void;
@@ -23,9 +23,14 @@
 
   let { runtime, debounceMs = 150, onSearch, expose }: Props = $props();
 
-  // Props seed the fixture once at construction.
+  // Props seed the fixture once at construction. Without a `runtime` prop the
+  // hook reads the ambient context (what `renderWithRuntime` provides).
   const search = useDebouncedSearch<Option, unknown>(
-    untrack(() => ({ search: (q: string) => onSearch(q), debounce: debounceMs, runtime })),
+    untrack(() =>
+      runtime === undefined
+        ? { search: (q: string) => onSearch(q), debounce: debounceMs }
+        : { search: (q: string) => onSearch(q), debounce: debounceMs, runtime },
+    ),
   );
   untrack(() => expose({ emit: (q) => search.emit(q) }));
 </script>

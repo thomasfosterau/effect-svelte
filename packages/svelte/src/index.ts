@@ -11,7 +11,7 @@ export {
   RuntimeNotFoundError,
 } from "./context.svelte.js";
 export type { RuntimeLike, RuntimeContext } from "./context.svelte.js";
-export { SvelteRuntime, defaultSvelteRuntime } from "./runtime.js";
+export { defaultSvelteRuntime } from "./runtime.js";
 
 // Layer 1: Scope Primitive
 export { useScope, useScopeCallback, type ScopeRef } from "./scope.svelte.js";
@@ -26,13 +26,16 @@ export {
 } from "./live-stream.svelte.js";
 
 // Layer 3: Convenience Hooks
+export { useDerived, type UseDerivedOptions, type UseDerivedReturn } from "./derived.svelte.js";
 export {
-  useDerived,
-  type UseDerivedOptions,
-  type UseDerivedReturn,
-  type DerivedReturn,
-} from "./derived.svelte.js";
-export { useQuery, type UseQueryOptions, type UseQueryReturn } from "./query.svelte.js";
+  invalidateQuery,
+  useInfiniteQuery,
+  useQuery,
+  type UseInfiniteQueryOptions,
+  type UseInfiniteQueryReturn,
+  type UseQueryOptions,
+  type UseQueryReturn,
+} from "./query.svelte.js";
 export {
   useMutation,
   type UseMutationOptions,
@@ -66,33 +69,42 @@ export {
   useReactiveStream,
   useReactiveMutation,
   useInvalidateKeys,
-  reactiveQuery,
-  reactiveStream,
-  reactiveMutation,
   type UseReactiveOptions,
   type UseReactiveQueryReturn,
   type UseReactiveStreamReturn,
   type UseReactiveMutationReturn,
-  type ReactiveOptions,
-  type ReactiveQueryReturn,
-  type ReactiveStreamReturn,
-  type ReactiveMutationReturn,
 } from "./reactivity.svelte.js";
 
 // Layer 5: Atom binding (effect/reactivity atoms) and search
 export {
   useAtom,
   useAtomResult,
+  useAtomSet,
+  useAtomRefresh,
+  useAtomMount,
+  useAtomSubscribe,
+  useAtomInitialValues,
+  useAtomRef,
+  useAtomRefProp,
+  useAtomRefPropValue,
+  useAtomPromise,
   invalidateAtomKeys,
   makeAtomRegistry,
   provideAtomRegistry,
   getAtomRegistry,
   AtomRegistryUnavailable,
+  ScopedAtom,
+  ScopedAtomUnavailable,
   type AtomRegistry,
   type MakeAtomRegistryOptions,
   type UseAtomOptions,
   type UseAtomReturn,
   type UseWritableAtomReturn,
+  type UseAtomSetOptions,
+  type UseAtomSubscribeOptions,
+  type UseAtomRefReturn,
+  type UseWritableAtomRefReturn,
+  type UseAtomPromiseReturn,
 } from "./atom.svelte.js";
 export {
   useDebouncedSearch,

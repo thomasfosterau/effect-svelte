@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { provideRuntime } from "../../src/context.svelte.js";
   import type { RuntimeLike } from "../../src/internal/run.js";
   import { effectUi } from "../../src/ui.svelte.js";
@@ -22,7 +23,7 @@
   } = $props();
 
   // The attachment reads the ambient runtime: nothing is passed to it.
-  provideRuntime(runtime);
+  provideRuntime(untrack(() => runtime));
 </script>
 
 {#if show}
