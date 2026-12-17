@@ -27,7 +27,15 @@ export {
 
 // Layer 3: Convenience Hooks
 export { useDerived, type UseDerivedOptions, type UseDerivedReturn } from "./derived.svelte.js";
-export { useQuery, type UseQueryOptions, type UseQueryReturn } from "./query.svelte.js";
+export {
+  invalidateQuery,
+  useInfiniteQuery,
+  useQuery,
+  type UseInfiniteQueryOptions,
+  type UseInfiniteQueryReturn,
+  type UseQueryOptions,
+  type UseQueryReturn,
+} from "./query.svelte.js";
 export {
   useMutation,
   type UseMutationOptions,
