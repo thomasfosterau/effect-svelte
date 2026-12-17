@@ -29,12 +29,12 @@ export class QueryCacheEntry<A, E> {
   /** Wall-clock millis of the last successful fetch (`0` = never / stale). Plain field: read untracked (staleness is not reactive). */
   updatedAt = 0;
   subscribers = 0;
-  inflight = Option.none<Fiber.Fiber<unknown, never>>();
-  gcTimer = Option.none<ReturnType<typeof setTimeout>>();
+  inflight: Option.Option<Fiber.Fiber<unknown, never>> = Option.none();
+  gcTimer: Option.Option<ReturnType<typeof setTimeout>> = Option.none();
   /** The runtime of the last fetch, reused by key-level invalidation. */
-  runtime = Option.none<RuntimeLike<unknown>>();
+  runtime: Option.Option<RuntimeLike<unknown>> = Option.none();
   /** Set by a subscriber: refetches the entry when it is invalidated by key. */
-  onInvalidate = Option.none<() => void>();
+  onInvalidate: Option.Option<() => void> = Option.none();
 
   get isStale(): boolean {
     return this.updatedAt === 0;
@@ -42,7 +42,7 @@ export class QueryCacheEntry<A, E> {
 }
 
 /** The live cache entries, by key. Exported for `invalidateQuery`. */
-// oxlint-disable-next-line effect/avoid-native-object-helpers, effect/avoid-any, effect/prefer-svelte-reactivity -- plain Map: only the entries' own $state fields are reactive (module-level $state would break non-DOM imports); the map is keyed per query type
+// oxlint-disable-next-line effect/avoid-native-object-helpers, effect/avoid-any, svelte/prefer-svelte-reactivity -- plain Map: only the entries' own $state fields are reactive (module-level $state would break non-DOM imports); the map is keyed per query type
 export const entries = new Map<string, QueryCacheEntry<any, any>>();
 
 /** The entry for `key`, creating it on first use. */
@@ -51,7 +51,7 @@ export const getOrCreateEntry = <A, E>(key: string): QueryCacheEntry<A, E> => {
   // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: a key is used with one query type; the entry was created by the first caller with its A/E
   if (existing !== undefined) return existing as QueryCacheEntry<A, E>;
   const entry = new QueryCacheEntry<A, E>();
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: see above; the map is heterogeneous by design
+  // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, effect/avoid-any -- SAFETY: see above; the map is heterogeneous by design
   entries.set(key, entry as QueryCacheEntry<any, any>);
   return entry;
 };

@@ -35,6 +35,7 @@ const makeCounterLayer = () =>
   });
 
 /** The query effect under test: fetches the counter after a real macrotask (so de-dup has a window). */
+// oxlint-disable-next-line effect/prefer-effect-fn -- a shared Effect value, not a callable helper
 const counterQuery = Effect.gen(function* () {
   const counter = yield* Counter;
   yield* Effect.tryPromise({
@@ -59,7 +60,8 @@ const makeRuntime = Effect.fn(function* () {
 });
 
 const mountQuery = <A, E, R>(
-  key: string | undefined,
+  key: string | undefined, // oxlint-disable-line effect/prefer-option-over-null -- optional positional param
+
   effect: Effect.Effect<A, E, R>,
   options: Omit<UseQueryOptions<R>, "key">,
 ) => {
