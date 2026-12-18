@@ -18,8 +18,8 @@ const svelteRecommended = Object.assign(
 export default defineConfig({
   // oxfmt cannot format `.svelte`, so Svelte files go through lint alone.
   staged: {
-    "*.{js,ts,css,json,md}": "vp check --fix",
-    "*.svelte": "vp lint --fix",
+    "*.{js,ts,css,json,md}": "effect-tsgo vp check --fix",
+    "*.svelte": "effect-tsgo vp lint --fix",
   },
 
   run: {
@@ -47,7 +47,7 @@ export default defineConfig({
       },
       ci: {
         command:
-          "vp check && vp run check && vp run -r test:unit && vp run -r build && pnpm audit --audit-level high",
+          "effect-tsgo vp check && vp run check && vp run -r test:unit && vp run -r build && pnpm audit --audit-level high",
         cache: false,
       },
       // The `latest` CI leg: only what runs on Node, so the Node-independent
