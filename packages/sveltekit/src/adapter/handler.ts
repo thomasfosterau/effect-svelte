@@ -452,9 +452,10 @@ export const makeHandlerWith = <RAssets = never>(
       }).pipe(Effect.interruptible, Effect.exit);
       if (webRequest.exceeded()) {
         if (Exit.isSuccess(response)) {
-          yield* Effect.tryPromise(() => response.value.body?.cancel() ?? Promise.resolve()).pipe(
-            Effect.ignore,
-          );
+          yield* Effect.tryPromise({
+            try: () => response.value.body?.cancel() ?? Promise.resolve(),
+            catch: () => {},
+          }).pipe(Effect.ignore);
         }
         return payloadTooLarge;
       }

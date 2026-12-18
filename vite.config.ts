@@ -149,6 +149,40 @@ export default defineConfig({
       // permits them. Switching to `Schema.Finite` would change runtime
       // behaviour for existing consumers.
       "effecttsgo/schema-number": "off",
+      // Exported zero-argument functions returning Effects or Streams
+      // (`invalidateAll()`, `page()`, `beforeNavigate()`, ...) are a
+      // deliberate API shape: each call creates a fresh Effect/Stream,
+      // which matters for Streams that register callbacks and Effects that
+      // capture context. Converting them to direct values would be a
+      // breaking API change for every consumer.
+      "effecttsgo/lazy-effect": "off",
+      // The adapter's handler factory returns an inner Effect.gen from an
+      // outer one (Effect<Effect<...>>), applies Effect.orDie at each
+      // level where a failure is truly fatal, bridges fiber cancellation
+      // to a web Request via a manual AbortController, and fire-and-forget
+      // cleanup with Effect.tryPromise + Effect.ignore. Each pattern is
+      // deliberate; the rules' suggested rewrites would change behaviour.
+      "effecttsgo/return-effect-in-gen": "off",
+      "effecttsgo/redundant-or-die": "off",
+      "effecttsgo/abort-controller-in-effect": "off",
+      // Boundary layers (deserialize, translateError, request runtime)
+      // intentionally surface `unknown` errors from external sources —
+      // SvelteKit's deserialize, thrown values from translateError. The
+      // catch callbacks pass the raw value through; narrowing it would
+      // lose information the caller needs.
+      "effecttsgo/unknown-in-effect-catch": "off",
+      // The request runtime uses Effect.catch with a conditional fail
+      // passthrough because the condition and the fallback both need the
+      // caught value; Effect.catchIf would split the logic across two
+      // callbacks and obscure the flow.
+      "effecttsgo/catch-conditional-refail-to-catch-if": "off",
+      // api-client.ts, config.ts and runtime.ts are application entry
+      // points that compose and provide layers — exactly the pattern
+      // strict-effect-provide exists to allow.
+      "effecttsgo/strict-effect-provide": "off",
+      // Effect.flatMap with a zero-parameter callback is used where the
+      // sequencing reads more naturally than Effect.andThen.
+      "effecttsgo/flat-map-ignored-param-to-and-then": "off",
       "vite-plus/prefer-vite-plus-imports": "error",
       ...svelteRecommended,
       // The suites assert through their own helpers (`expectFailsWith`,
@@ -168,8 +202,10 @@ export default defineConfig({
     overrides: [
       // Test files intentionally provide layers, use `Effect.tryPromise`
       // without a catch (the error type is irrelevant to what the test
-      // asserts), leave Effects unyielded in assertion setup, and place
-      // Promises in the success channel when testing boundary behaviour.
+      // asserts), leave Effects unyielded in assertion setup, place
+      // Promises in the success channel when testing boundary behaviour,
+      // and use compact Effect.gen / decoder / sync patterns that favour
+      // test readability over the style rules' preferences.
       {
         files: ["packages/*/tests/**", "packages/*/tests/**/*.ts"],
         rules: {
@@ -177,6 +213,12 @@ export default defineConfig({
           "effecttsgo/effect-try-without-catch": "off",
           "effecttsgo/floating-effect": "off",
           "effecttsgo/promise-in-effect-success": "off",
+          "effecttsgo/missing-return-yield-star": "off",
+          "effecttsgo/unnecessary-effect-gen": "off",
+          "effecttsgo/prefer-typed-schema-decoder": "off",
+          "effecttsgo/sync-to-succeed": "off",
+          "effecttsgo/schema-sync-in-effect": "off",
+          "effecttsgo/effect-succeed-with-undefined": "off",
         },
       },
       // The fallback signatures of the `Forms` type-level tests: each exists
