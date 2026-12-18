@@ -1,5 +1,62 @@
 # @thomasfosterau/effect-sveltekit
 
+## 0.16.0
+
+### Minor Changes
+
+- a2965c8: Typed error channel across remote functions (#323). `RemoteFunction`'s factories (`query`, `query.batch`, `query.live`, `form`, `command`, `prerender`) now carry the handler's error type `E` as a phantom on the returned remote function, so `Remote.callQuery` / `callCommand` / `callCommandWithUpdates` / `callPrerender` / `submitForm` / `submitFormWithUpdates` / `liveQueryStream` return `Effect<Output, E | RemoteTransportError>` and `useRemoteQuery` gives `AsyncResult<T, E | RemoteTransportError>` — no second import needed. On the server, a typed failure the translator maps to `error(status, body)` is attached to the body under the reserved key `"effect-sveltekit/error"` (a custom `handleError` must pass the key through); on the client the key is decoded back into `E`, and anything undecodable becomes the new `RemoteTransportError` (exported from the package root and `/client`), never a defect. An optional `error` schema per function encodes/decodes structurally and narrows the channel to the schema's type; `error: false` opts out. Remote functions not created by these factories are unchanged (raw `unknown` rejection).
+- f998bb3: Add an opt-in `compression` option to the adapter's `serve` / `layer` (#339): `compression: true` (or an options object) wraps the app with effect 4.2's `HttpMiddleware.compression`, giving br/gzip negotiation with `Vary: Accept-Encoding` on SSR responses. Off by default (BREACH caution, double compression behind a CDN); precompressed static files carry `Content-Encoding` and are skipped.
+
+### Patch Changes
+
+- 0a961c5: Small cleanups from the architecture audit (#350).
+  
+  effect-svelte:
+  
+  - Remove the deprecated aliases `reactiveQuery` / `reactiveStream` / `reactiveMutation` and the type aliases `ReactiveOptions` / `ReactiveQueryReturn` / `ReactiveStreamReturn` / `ReactiveMutationReturn` / `DerivedReturn`, whose removal date (the next minor after 0.5.0) has long passed: use the `useReactive*` hooks and `Use*` types. The alias test is removed with them.
+  - Remove the static-only `SvelteRuntime` class: `extend(layer)` was `ManagedRuntime.make(Layer.merge(Layer.empty, layer))`, i.e. plain `ManagedRuntime.make(layer)`. `defaultSvelteRuntime` stays; build custom runtimes with `ManagedRuntime.make(layer)` and pass them to `provideRuntime()`.
+  - `trackFiber` now uses `fiber.addObserver` instead of forking a second fiber to `Fiber.await` the first, saving a fiber and a scheduler hop per hook run.
+  - `useDebouncedSearch` shuts its query `Queue` down on unmount, so the stream's consumer is ended and nothing is left offering into a dead queue.
+  
+  effect-sveltekit:
+  
+  - Remove the unused public `SvelteKitRuntime.baseLayer` (`Layer.empty`).
+- aa72c56: Answer 304 for revalidating static files and prerendered pages in the SvelteKit adapter (#335): `AssetSource.fileSystem` now evaluates `If-None-Match` (weak comparison, RFC 9110 §13.1.2) and falls back to `If-Modified-Since`, returning a body-less 304 carrying `cache-control`, `etag`, `last-modified` and `vary`. The ETag is the served file's own, so once precompressed siblings are served (#331) each encoding is a distinct representation.
+- 0f07a07: Drop the effect 4.0.x compatibility shims now that the peer floor is `^4.2.0`: the internal `failQueueOnSetupError` helper (and its `Stream.callback` call sites in `Store.toStream`, `realtime` and `app-state`) is removed because `Stream.callback` has forwarded a failed setup's cause itself since effect 4.0.2, and the comments citing the old `^4.0.0` floor are reworded. No public API change.
+- c2464ce: Gate CI on svelte-check warnings (#353): `packages/svelte`'s `check` is now `svelte-check --fail-on-warnings` — the 18 `state_referenced_locally` warnings in the mount-once test fixtures (`tests/dom/*.svelte`, `tests/ssr/Seed.svelte`) are resolved by reading the props through `untrack`, which states the deliberate initial-value capture. `packages/sveltekit` has no `.svelte` files, so svelte-check's `--fail-on-warnings` trips on its own "no svelte files" notice; its `check` is `tsc6 --noEmit -p tsconfig.json` instead (same type gate for the `.ts` sources, no spurious warning).
+- 63e963c: Lint and test nits (#355):
+  
+  - `vitest/expect-expect` now also recognises `it.effect` / `it.effect.each` / `it.live` / `it.live.each` via `additionalTestBlockFunctions`, so an Effect test with no assertion fails lint like any other test.
+  - Stronger assertions: `request-services` reads `cookies.get("s")` instead of checking `toBeDefined`; `streamed-load` asserts the deferred promise rejects with `"boom"`; `config` builds and reads a value through the merged layer; `response-headers` pins the encoded marker to `1`.
+  - `noUncheckedIndexedAccess` is on in all three tsconfigs; the index-signature call sites it flagged in the sveltekit tests now narrow with `assert`.
+- 31fccd6: Skip asset lookups the build can rule out (#336, #337):
+  
+  - `writeBuild` captures `builder.writeClient`'s file list and emits it into `manifest.js` as `clientFiles` (URL paths, `paths.base` included); the generated `handler.js` passes it to `makeHandler`, and the Workers entry passes `{ files: clientFiles, prerendered }` to `cloudflareAssets`.
+  - `AssetSource.fileSystem` takes an optional `files` set: an unlisted pathname returns `None` without a `stat`, so every SSR request on Node no longer pays a failed `stat` before rendering. Omit it to keep the stat-based lookup.
+  - `cloudflareAssets` takes optional `{ files, prerendered }`: with both given, the ASSETS binding is only asked for listed paths, so SSR pages on Workers no longer pay a binding round trip that can only 404.
+- 55eaa14: Remove wall-clock synchronization from tests (#354), the pattern behind the #110/#196/#199 flakes:
+  
+  - `mutation.test.ts`: the supersede test gates each run on a `Deferred` the test completes in its chosen order instead of racing 40 ms vs 5 ms delays and waiting a fixed 80 ms.
+  - `live-stream.test.ts` / `dom/live-stream.test.ts`: `flush`/`settle` yield a macrotask (`setTimeout 0`) instead of sleeping 5 ms per round; the `waitFor` poll iterates on a macrotask yield (the timeout stays only as the failure bound).
+  - `dom/debounced-search.test.ts`: the async search yields via a resolved promise instead of `Effect.sleep(5 ms)`.
+  - `streamed-load.test.ts`: the in-flight and concurrency tests gate deferred tasks on `Deferred`s the test completes in order.
+  - `realtime.test.ts`: `FakeSocket` exposes a `Deferred` completed by its constructor; `awaitSocket` awaits it plus one macrotask (listener registration), replacing the 5 ms polling loop.
+- 86e0ebd: Fix static-asset serving in the SvelteKit adapter (#331):
+  
+  - `AssetSource.fileSystem` now negotiates `Accept-Encoding` and serves the precompressed `.br` / `.gz` sibling that `precompress` writes (brotli preferred, `Content-Encoding` + `Vary: Accept-Encoding` on the response), instead of always serving the uncompressed file.
+  - The immutable cache prefix is built from `paths.base` too (`${base}/${appPath}/immutable/`), so hashed assets keep `cache-control: immutable` under a configured base. `fileSystem` takes an optional `base` (default `""`); `makeHandler` passes its `base` through.
+- 6cb8325: Workers `fetch` target: pass web `Response`s through instead of converting them to Effect streams and back (~75–80 µs per response, and a JS-pumped body keeps the workerd isolate running instead of being passed through natively). `makeHandlerWith` and `AssetSource.cloudflareAssets` gain a `webResponses: "passthrough"` option that returns the original `Response` via `HttpServerResponse.raw` (which `toWeb` hands back unchanged); the generated Workers fetch entry sets it. Node output is unchanged — the option is web-only because the Node server cannot write a raw `Response` body.
+- Updated dependencies [0a961c5]
+- Updated dependencies [d86241c]
+- Updated dependencies [3648259]
+- Updated dependencies [0f07a07]
+- Updated dependencies [c2464ce]
+- Updated dependencies [55eaa14]
+- Updated dependencies [03cff82]
+- Updated dependencies [e2f14e1]
+- Updated dependencies [f30ac64]
+  - @thomasfosterau/effect-svelte@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes
