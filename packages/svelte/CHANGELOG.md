@@ -1,5 +1,45 @@
 # @thomasfosterau/effect-svelte
 
+## 0.16.0
+
+### Minor Changes
+
+- 0a961c5: Small cleanups from the architecture audit (#350).
+  
+  effect-svelte:
+  
+  - Remove the deprecated aliases `reactiveQuery` / `reactiveStream` / `reactiveMutation` and the type aliases `ReactiveOptions` / `ReactiveQueryReturn` / `ReactiveStreamReturn` / `ReactiveMutationReturn` / `DerivedReturn`, whose removal date (the next minor after 0.5.0) has long passed: use the `useReactive*` hooks and `Use*` types. The alias test is removed with them.
+  - Remove the static-only `SvelteRuntime` class: `extend(layer)` was `ManagedRuntime.make(Layer.merge(Layer.empty, layer))`, i.e. plain `ManagedRuntime.make(layer)`. `defaultSvelteRuntime` stays; build custom runtimes with `ManagedRuntime.make(layer)` and pass them to `provideRuntime()`.
+  - `trackFiber` now uses `fiber.addObserver` instead of forking a second fiber to `Fiber.await` the first, saving a fiber and a scheduler hop per hook run.
+  - `useDebouncedSearch` shuts its query `Queue` down on unmount, so the stream's consumer is ended and nothing is left offering into a dead queue.
+  
+  effect-sveltekit:
+  
+  - Remove the unused public `SvelteKitRuntime.baseLayer` (`Layer.empty`).
+- d86241c: Atom-binding parity with `@effect/atom-react`. New hooks on the existing registry plumbing: `useAtomSet` (value/updater writes, plus `"promise"` / `"promiseExit"` modes for `AsyncResult` atoms like `Atom.fn`), `useAtomRefresh`, `useAtomMount`, `useAtomSubscribe` (with `immediate`), `useAtomInitialValues`, the `AtomRef` hooks `useAtomRef` / `useAtomRefProp` / `useAtomRefPropValue` (getter-based handles; `current` is `bind:value`-able on writable refs), `useAtomPromise` (a `{#await}` / `<svelte:boundary>` promise of an `AsyncResult` atom), and `ScopedAtom.make` (one atom instance per component subtree via Svelte context, `provide` / `use`). Same names and semantics as the React package, with getters instead of return values.
+- 3648259: Keep the `Cause` across the `{#await}` / `<svelte:boundary>` bridge (#325): `useQueryPromise` and `useLiveStream` take `reject: "error" | "cause"` (default `"error"`, unchanged behaviour). With `"cause"` the promise rejects with a new exported `EffectCauseRejection<E>` — a tagged error carrying the whole `Cause`, with `message` = `Cause.pretty(cause)`, matching effect-sveltekit's server-side `EffectCauseError` shape. A new exported `matchRejection(error, cases)` helper routes a bridge rejection to `onFailure` / `onDefect` / `onInterrupt` / `onOther`.
+- 03cff82: Shared query cache for `useQuery` (#322). Passing a `key` joins a module-level, keyed cache: components with the same key share one fetch (in-flight requests de-duplicate), one result, and invalidation. New options on `UseQueryOptions`: `key`, `staleTime`, `idleTimeToLive` (GC of unsubscribed entries), `refetchInterval` (on the runtime clock), `refetchOnWindowFocus`, `refetchOnReconnect`; the handle gains `invalidate()`, and `invalidateQuery(key)` invalidates by key. New `useInfiniteQuery(fetchPage, { key })` accumulates pages with `fetchNextPage()` / `hasNextPage`. Unkeyed `useQuery` call sites are unchanged.
+- e2f14e1: SSR rendering and hydration of atoms. `useAtomResult` / `useAtom` gain an `ssr` option (`"never" | "serializable" | "always"`, default `"serializable"`): with a per-request registry in scope (`provideAtomRegistry(makeAtomRegistry())` in a root component), `Atom.serializable` atoms are evaluated on the server — honouring `Atom.withServerValue` — and render their values into the SSR HTML. The new `AtomHydration.boundary(registry, { encodeInitialAs })` dehydrates the registry after the render pass into Svelte's `hydratable("effect-svelte/atoms", …)` head entry; in the browser `Hydration.hydrate` preloads the values before the first atom read, so `skipInitialRun` atoms keep their server value instead of re-running their effect, and `encodeInitialAs: "promise"` streams still-pending atoms without a refetch. Non-serializable atoms keep `initial(true)` on the server, and concurrent SSR requests never share a registry.
+- f30ac64: Add a `./testing` entry for hook and component tests (#326):
+  
+  - `renderWithRuntime(component, { props, layer?, runtime?, atomRegistry? })` mounts into a fresh element under `document.body` and provides the runtime through Svelte context (`mount`'s `context` map) — `runtime` when given, else the test's ambient Effect context merged with `layer`, so under `it.effect` the ambient `TestClock` drives hook sleeps. The mount is scoped and unmounts on scope close.
+  - `flushEffects` drains the Effect scheduler + Svelte `tick()` in bounded macrotask rounds (no wall-clock waits); `text` / `query` are `data-testid` helpers.
+  - The context keys are now explicit symbols (`runtimeContextKey`, `atomRegistryContextKey`, internal) so tests can provide them without a wrapper component.
+  - `DebouncedSearch` test fixture's `runtime` prop is now optional (falls back to the ambient context); new `tests/dom/testing-entry.test.ts` drives `useDebouncedSearch` on the `TestClock` with no real sleeps. Migrating the remaining DOM suites onto the entry is a follow-up.
+  - Docs: "Testing hooks and components" section in `docs/effect-svelte.md`.
+
+### Patch Changes
+
+- 0f07a07: Drop the effect 4.0.x compatibility shims now that the peer floor is `^4.2.0`: the internal `failQueueOnSetupError` helper (and its `Stream.callback` call sites in `Store.toStream`, `realtime` and `app-state`) is removed because `Stream.callback` has forwarded a failed setup's cause itself since effect 4.0.2, and the comments citing the old `^4.0.0` floor are reworded. No public API change.
+- c2464ce: Gate CI on svelte-check warnings (#353): `packages/svelte`'s `check` is now `svelte-check --fail-on-warnings` — the 18 `state_referenced_locally` warnings in the mount-once test fixtures (`tests/dom/*.svelte`, `tests/ssr/Seed.svelte`) are resolved by reading the props through `untrack`, which states the deliberate initial-value capture. `packages/sveltekit` has no `.svelte` files, so svelte-check's `--fail-on-warnings` trips on its own "no svelte files" notice; its `check` is `tsc6 --noEmit -p tsconfig.json` instead (same type gate for the `.ts` sources, no spurious warning).
+- 55eaa14: Remove wall-clock synchronization from tests (#354), the pattern behind the #110/#196/#199 flakes:
+  
+  - `mutation.test.ts`: the supersede test gates each run on a `Deferred` the test completes in its chosen order instead of racing 40 ms vs 5 ms delays and waiting a fixed 80 ms.
+  - `live-stream.test.ts` / `dom/live-stream.test.ts`: `flush`/`settle` yield a macrotask (`setTimeout 0`) instead of sleeping 5 ms per round; the `waitFor` poll iterates on a macrotask yield (the timeout stays only as the failure bound).
+  - `dom/debounced-search.test.ts`: the async search yields via a resolved promise instead of `Effect.sleep(5 ms)`.
+  - `streamed-load.test.ts`: the in-flight and concurrency tests gate deferred tasks on `Deferred`s the test completes in order.
+  - `realtime.test.ts`: `FakeSocket` exposes a `Deferred` completed by its constructor; `awaitSocket` awaits it plus one macrotask (listener registration), replacing the 5 ms polling loop.
+
 ## 0.15.0
 
 ### Minor Changes
