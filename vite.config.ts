@@ -133,6 +133,22 @@ export default defineConfig({
       "effect/avoid-react-hooks": "off",
       // `@effect/vitest` and `effect/unstable/*` are used deliberately here.
       "effecttsgo/unstable-api-usage": "off",
+      // This library sits at dynamic boundaries (SvelteKit request/response,
+      // browser APIs, network, devalue serialisation) where `unknown` in the
+      // error and requirements channels is the correct type, not a mistake.
+      // The runtime explicitly narrows at each edge; a blanket rule produces
+      // 136 findings, nearly all intentional.
+      "effecttsgo/any-unknown-in-error-context": "off",
+      // The `Schema.TaggedError<T>()` pattern without a brand is used
+      // throughout; adding `{ readonly brand: unique symbol }` as a second
+      // type argument changes the public API of every error class. The
+      // structural typing is acceptable within this codebase.
+      "effecttsgo/schema-class-missing-brand": "off",
+      // `Schema.Number` is used deliberately where non-finite values are
+      // acceptable or where the schema mirrors an external format that
+      // permits them. Switching to `Schema.Finite` would change runtime
+      // behaviour for existing consumers.
+      "effecttsgo/schema-number": "off",
       "vite-plus/prefer-vite-plus-imports": "error",
       ...svelteRecommended,
       // The suites assert through their own helpers (`expectFailsWith`,
@@ -150,6 +166,19 @@ export default defineConfig({
       ],
     },
     overrides: [
+      // Test files intentionally provide layers, use `Effect.tryPromise`
+      // without a catch (the error type is irrelevant to what the test
+      // asserts), leave Effects unyielded in assertion setup, and place
+      // Promises in the success channel when testing boundary behaviour.
+      {
+        files: ["packages/*/tests/**", "packages/*/tests/**/*.ts"],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+          "effecttsgo/effect-try-without-catch": "off",
+          "effecttsgo/floating-effect": "off",
+          "effecttsgo/promise-in-effect-success": "off",
+        },
+      },
       // The fallback signatures of the `Forms` type-level tests: each exists
       // to accept what the real signature rejects — explicit type arguments
       // (`deserialize<string, undefined>()`), or a handlers object of any type,
@@ -291,6 +320,7 @@ export default defineConfig({
         rules: {
           "effect/casting-awareness": "off",
           "typescript/no-unsafe-type-assertion": "off",
+          "effecttsgo/unsafe-effect-type-assertion": "off",
         },
       },
       // Cannot apply: the rule bans the `node:http` import outright, taking it
