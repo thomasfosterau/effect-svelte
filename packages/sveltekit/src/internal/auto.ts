@@ -30,15 +30,13 @@ import type {
   Reroute,
 } from "@sveltejs/kit/hooks";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import { type ServerRuntime, type UniversalRuntime } from "../app-runtime.js";
-import * as AppRuntime from "../app-runtime.js";
-import { causeToThrowable } from "./error.js";
-import { lazy } from "./lazy.js";
+import { defaultServerRuntime, defaultUniversalRuntime } from "./default-runtime.js";
 import { runPromiseExit } from "./run.js";
+import { settle } from "./settle.js";
 import { assumeProvided } from "./unchecked.js";
 
 /**
@@ -80,11 +78,6 @@ export interface RuntimeModule {
   readonly default?: AnyRuntime;
 }
 
-// Default runtimes (no application layer), created lazily and shared across
-// all requests in the process.
-const defaultServerRuntime = lazy(() => AppRuntime.makeServerRuntime());
-const defaultUniversalRuntime = lazy(() => AppRuntime.makeUniversalRuntime());
-
 /** The runtime a runtime module exports; `None` without a module or an export. */
 const runtimeOfModule = (mod?: RuntimeModule): Option.Option<AnyRuntime> =>
   Option.fromUndefinedOr(mod?.runtime ?? mod?.default);
@@ -121,12 +114,7 @@ async function runBare<A>(
     onSome: (present) => present.runtime.runPromiseExit(effect),
   });
 
-  return Exit.match(exit, {
-    onFailure: (cause) => {
-      throw causeToThrowable(cause);
-    },
-    onSuccess: (value) => value,
-  });
+  return settle(exit);
 }
 
 /**
@@ -168,27 +156,11 @@ export function wrapLoad(value?: LoadLikeInput<ReturnType<Load>>, runtimeMod?: R
       // through unchanged.
       if (!isUserEffect(result)) return result;
 
-      // Reuse the universal runtime's load wrapper so client/server detection
-      // and per-request services stay in one place.
       return universalRuntimeOf(runtimeMod).load(() => assumeProvided(result))(event);
     }),
     Option.getOrUndefined,
   );
 }
-
-/**
- * Shared implementation for server-side, event-based wrappers: an async
- * function of the request event that runs the export's Effect on the server
- * runtime, or passes the user's plain return value through.
- */
-const serverEventHandler =
-  <Plain>(value: LoadLikeInput<Plain>, runtimeMod?: RuntimeModule) =>
-  async (event: RequestEvent): Promise<Awaited<Plain>> => {
-    const result = resolveExport(value, event);
-    if (!isUserEffect(result)) return await result;
-
-    return serverRuntimeOf(runtimeMod).runPromise(event, assumeProvided(result));
-  };
 
 /**
  * Wraps a value intended to be a SvelteKit server `load` export.
@@ -205,15 +177,20 @@ export function wrapServerLoad(
   runtimeMod?: RuntimeModule,
 ) {
   return Option.fromUndefinedOr(value).pipe(
-    Option.map((present): ServerLoad => serverEventHandler(present, runtimeMod)),
+    Option.map((present): ServerLoad => async (event) => {
+      const result = resolveExport(present, event);
+      if (!isUserEffect(result)) return await result;
+
+      return serverRuntimeOf(runtimeMod).serverLoad(() => assumeProvided(result))(event);
+    }),
     Option.getOrUndefined,
   );
 }
 
 /**
- * Shared implementation for form actions: as {@link serverEventHandler}, but
- * the export's Effect runs through the server runtime's `action` wrapper, so
- * a `SvelteKit.fail()` failure, or a `fail()` the runtime's action translator
+ * Shared implementation for form actions: the export's Effect runs through
+ * the server runtime's `action` wrapper, so a `SvelteKit.fail()` failure, or a
+ * `fail()` the runtime's action translator
  * returns, is the action's result.
  */
 const actionHandler =
@@ -321,7 +298,7 @@ export function wrapHandleFetch(
       // `Response` or a promise of one), passed through unchanged.
       if (!isUserEffect(result)) return result;
 
-      return serverRuntimeOf(runtimeMod).runPromise(args.event, assumeProvided(result));
+      return serverRuntimeOf(runtimeMod).handleFetch(() => assumeProvided(result))(args);
     }),
     Option.getOrUndefined,
   );
@@ -371,11 +348,10 @@ type EndpointOutput = Response | Promise<Response>;
 type Endpoint = (event: RequestEvent) => EndpointOutput;
 
 /**
- * Wraps a SvelteKit HTTP endpoint export (`GET`, `POST`, etc.).
- * Errors thrown by the underlying Effect propagate to SvelteKit's normal
- * error-handling pipeline (i.e. they are not silently swallowed). Use the
- * explicit `endpoint()` helper if you need the `exposeErrors` toggle. An
- * export that holds `undefined` stays `undefined`.
+ * Wraps a SvelteKit HTTP endpoint export (`GET`, `POST`, etc.). Failures settle
+ * as they do for the explicit `endpoint()` helper; use that helper directly if
+ * you need the `exposeErrors` toggle. An export that holds `undefined` stays
+ * `undefined`.
  */
 export function wrapEndpoint(
   value: UserExport<RequestEvent, EndpointOutput>,
@@ -387,7 +363,12 @@ export function wrapEndpoint(
   runtimeMod?: RuntimeModule,
 ) {
   return Option.fromUndefinedOr(value).pipe(
-    Option.map((present): Endpoint => serverEventHandler(present, runtimeMod)),
+    Option.map((present): Endpoint => async (event) => {
+      const result = resolveExport(present, event);
+      if (!isUserEffect(result)) return await result;
+
+      return serverRuntimeOf(runtimeMod).endpoint(() => assumeProvided(result))(event);
+    }),
     Option.getOrUndefined,
   );
 }
@@ -441,7 +422,12 @@ export function wrapInit(value?: UserEffect<void> | UserThunk, runtimeMod?: Runt
         await result;
         return;
       }
-      await runBare(assumeProvided(result), runtimeOfModule(runtimeMod));
+      const runtime = runtimeOfModule(runtimeMod);
+      if (Option.isSome(runtime) && isServerRuntime(runtime.value)) {
+        await runtime.value.init(assumeProvided(result))();
+        return;
+      }
+      await runBare(assumeProvided(result), runtime);
     }),
     Option.getOrUndefined,
   );

@@ -30,7 +30,7 @@ import { Effect } from "effect";
 export const load = (event) => Effect.succeed({ id: event.params.id });
 ```
 
-The plugin rewrites the export so it goes through the same runtime as the explicit wrappers; plain promise/value-returning functions pass through unchanged, so the plugin is safe to enable on an existing project. SvelteKit's generated `$types` cannot see through the rewrite, so type a plugin-wrapped route's `data` prop yourself; explicit wrappers return real SvelteKit functions, so route `$types` work as usual.
+The plugin rewrites the export so it goes through the same runtime and wrapper as the explicit API, including boundary error translation and endpoint 500 responses; plain promise/value-returning functions pass through unchanged, so the plugin is safe to enable on an existing project. SvelteKit's generated `$types` cannot see through the rewrite, so type a plugin-wrapped route's `data` prop yourself; explicit wrappers return real SvelteKit functions, so route `$types` work as usual.
 
 The generated code imports `@thomasfosterau/effect-sveltekit/internal/auto`. That entry exists for the plugin; it is not a public API.
 

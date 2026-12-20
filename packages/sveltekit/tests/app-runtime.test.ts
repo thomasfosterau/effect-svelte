@@ -167,6 +167,20 @@ describe("makeServerRuntime", () => {
     await expect(load(mockEvent())).rejects.toThrow(EffectCauseError);
   });
 
+  it("settles endpoint failures through the shared endpoint boundary", async () => {
+    const runtime = makeServerRuntime(greeterLayer);
+    const quiet = runtime.endpoint(() => Effect.fail("boom"));
+    const quietResponse = await quiet(mockEvent());
+    expect(quietResponse.status).toBe(500);
+    expect(await quietResponse.json()).toEqual({ error: "Internal server error" });
+
+    const loud = runtime.endpoint(() => Effect.fail("boom"), { exposeErrors: true });
+    const loudResponse = await loud(mockEvent());
+    expect(loudResponse.status).toBe(500);
+    expect((await loudResponse.json()).error).toContain("boom");
+    await runtime.dispose();
+  });
+
   it("translateError maps a domain failure to SvelteKit control flow", async () => {
     class NotFound {
       readonly _tag = "NotFound";

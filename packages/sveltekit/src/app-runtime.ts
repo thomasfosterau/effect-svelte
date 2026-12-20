@@ -12,8 +12,7 @@
  * deduplication, relative URLs) keep working as expected.
  */
 
-import type { Action, ActionFailure, Actions, Load, RequestEvent, ServerLoad } from "@sveltejs/kit";
-import type { CheckTransportable } from "./transportable.js";
+import type { ActionFailure, Load, RequestEvent } from "@sveltejs/kit";
 import type { Handle, HandleFetch, HandleServerError, ServerInit } from "@sveltejs/kit/hooks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -23,7 +22,6 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
-import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -35,13 +33,9 @@ import type {
   SvelteRouteId,
   SvelteRouteParams,
 } from "./internal/route-params.js";
-import type { ErrorTranslator } from "./request-runtime.js";
-import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.js";
-import {
-  abortedAsKitError,
-  openRequestLifetime,
-  requestRunOptions,
-} from "./internal/request-lifetime.js";
+import * as Settle from "./internal/settle.js";
+import type { KitErrorTranslator } from "./kit.js";
+import * as RequestRuntimeModule from "./request-runtime.js";
 import {
   SvelteKitCookies,
   SvelteKitLocals,
@@ -117,21 +111,6 @@ const fetchLayer = (fetchFn: typeof globalThis.fetch): Layer.Layer<HttpClient.Ht
   FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn)));
 
 /**
- * Build a settle that returns a success value or throws via the translator
- * (or returns what a form action's translator returns, `Returned`).
- */
-const makeSettle =
-  <Returned = never>(translate: KitErrorTranslator<Returned>) =>
-  <A>(exit: Exit.Exit<A, unknown>): A | Returned =>
-    Exit.match(exit, {
-      onFailure: (cause) => translate(cause),
-      onSuccess: (value) => value,
-    });
-
-/** The default settle: Kit control-flow errors through, anything else a 500. */
-const settle = makeSettle(SvelteKit.translate);
-
-/**
  * Options for {@link makeServerRuntime}. `Returned` is the `ActionFailure` its
  * `translateActionError` may return (none by default).
  */
@@ -145,7 +124,7 @@ export interface ServerRuntimeOptions<Returned extends ActionFailure<unknown> = 
    * passthrough: SvelteKit's own `redirect()` / `error()` are rethrown,
    * anything else becomes an `EffectCauseError` (a 500).
    */
-  readonly translateError?: ErrorTranslator;
+  readonly translateError?: Settle.ErrorTranslator;
   /**
    * Translate a failed `Cause` at the boundary of `action` / `actions`, in
    * place of `translateError`. Unlike it, this translator may return
@@ -171,62 +150,9 @@ export interface ServerRuntime<
   R = never,
   E = never,
   Returned extends ActionFailure<unknown> = never,
-> {
+> extends RequestRuntimeModule.RuntimeAdapter<R | SvelteKitServices, Returned> {
   /** The underlying managed runtime for the application layer. */
   readonly runtime: ManagedRuntime.ManagedRuntime<R, E>;
-
-  /**
-   * Wraps an Effect-based function as a SvelteKit server `load`.
-   */
-  readonly serverLoad: <
-    Params extends SvelteRouteParams = SvelteRouteParams,
-    ParentData extends Record<string, any> = any,
-    OutputData extends Record<string, any> | void = any,
-    RouteId extends SvelteRouteId = any,
-  >(
-    fn: (
-      event: RequestEvent<Params, RouteId>,
-    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, unknown, R | SvelteKitServices>,
-  ) => ServerLoad<Params, ParentData, OutputData, RouteId>;
-
-  /**
-   * Wraps an Effect-based function as a SvelteKit form action. A
-   * `SvelteKit.fail(status, data)` failure in the Effect's error type
-   * `Failure`, or a `fail()` the runtime's `translateActionError` returns, is
-   * the action's result (an `ActionFailure`); any other failure goes to the
-   * translator, which throws.
-   */
-  readonly action: <
-    Params extends SvelteRouteParams = SvelteRouteParams,
-    OutputData extends Record<string, any> | void = any,
-    RouteId extends SvelteRouteId = any,
-    Failure = unknown,
-  >(
-    fn: (
-      event: RequestEvent<Params, RouteId>,
-    ) => Effect.Effect<OutputData & CheckTransportable<OutputData>, Failure, R | SvelteKitServices>,
-  ) => Action<Params, OutputData | ActionFailureOf<Failure> | Returned, RouteId>;
-
-  /**
-   * Wraps an object of Effect-based form actions, each as `action` does.
-   */
-  readonly actions: <
-    Params extends SvelteRouteParams = SvelteRouteParams,
-    OutputData extends Record<string, any> | void = any,
-    RouteId extends SvelteRouteId = any,
-    Failure = unknown,
-  >(
-    actionsMap: Record<
-      string,
-      (
-        event: RequestEvent<Params, RouteId>,
-      ) => Effect.Effect<
-        OutputData & CheckTransportable<OutputData>,
-        Failure,
-        R | SvelteKitServices
-      >
-    >,
-  ) => Actions<Params, OutputData | ActionFailureOf<Failure> | Returned, RouteId>;
 
   /**
    * Wraps an Effect-based function as a SvelteKit `handle` hook.
@@ -298,19 +224,6 @@ export interface ServerRuntime<
    * ```
    */
   readonly requestRuntime: (event: RequestEvent) => Option.Option<ScopedRequestRuntime<R>>;
-
-  /**
-   * Wraps an Effect-based function as a SvelteKit `+server.ts` endpoint
-   * handler (`GET`, `POST`, ...).
-   */
-  readonly endpoint: <
-    Params extends SvelteRouteParams = SvelteRouteParams,
-    RouteId extends SvelteRouteId = any,
-  >(
-    fn: (
-      event: RequestEvent<Params, RouteId>,
-    ) => Effect.Effect<Response, unknown, R | SvelteKitServices>,
-  ) => (event: RequestEvent<Params, RouteId>) => Promise<Response>;
 
   /**
    * Runs an effect for a specific request, providing both the application
@@ -401,14 +314,10 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
   options?: ServerRuntimeOptions<Returned>,
 ): ServerRuntime<R, E, Returned> => {
   const runtime = ManagedRuntime.make(layer);
-
-  // The boundary translator for this runtime's wrappers (defaults to the
-  // package passthrough: SvelteKit control flow through, anything else a 500).
-  const settleRequest = options?.translateError ? makeSettle(options.translateError) : settle;
-  // The actions' own translator, which may return an `ActionFailure`
-  // (defaults to the one above).
-  const settleAction: <A>(exit: Exit.Exit<A, unknown>) => A | Returned =
-    options?.translateActionError ? makeSettle(options.translateActionError) : settleRequest;
+  const application = RequestRuntimeModule.RequestRuntime.fromManagedRuntime(runtime);
+  const settleRequest = options?.translateError
+    ? Settle.makeSettle(options.translateError)
+    : Settle.settle;
 
   /**
    * The `event.locals` entry: a per-request runtime this runtime's `handle`
@@ -428,21 +337,18 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
 
   /** A {@link ScopedRequestRuntime} that provides the prebuilt request services. */
   const makeRequestRuntime = (
+    event: RequestEvent,
     requestServices: Context.Context<SvelteKitServices>,
   ): ScopedRequestRuntime<R> => {
+    const runners = application.run(event);
     const provide = <A>(
       effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
     ): Effect.Effect<A, unknown, R> =>
       provideContext<A, unknown, R, SvelteKitServices>(effect, requestServices);
     return {
-      runPromiseExit: (effect, runOptions) =>
-        runtime.runPromiseExit(
-          openRequestLifetime(runOptions).provide(provide(effect)),
-          runOptions,
-        ),
-      runPromise: (effect) => runtime.runPromiseExit(provide(effect)).then(settleRequest),
-      runFork: (effect, runOptions) =>
-        runtime.runFork(openRequestLifetime(runOptions).provide(provide(effect)), runOptions),
+      runPromiseExit: (effect, runOptions) => runners.runPromiseExit(provide(effect), runOptions),
+      runPromise: (effect) => runners.runPromiseExit(provide(effect)).then(settleRequest),
+      runFork: (effect, runOptions) => runners.runFork(provide(effect), runOptions),
     };
   };
 
@@ -459,51 +365,41 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
         )
       : Option.none();
 
+  const withRequestLayer = <A>(
+    event: RequestEvent,
+    effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
+  ): Effect.Effect<A, unknown, R> =>
+    provideLayer<A, unknown, R, SvelteKitServices, never>(effect, requestLayer(event));
+
+  const provider: RequestRuntimeModule.RequestRuntimeProvider<R | SvelteKitServices, E> = {
+    run: (event) => {
+      const requestRuntime = requestRuntimeOf(event);
+      if (Option.isSome(requestRuntime)) return requestRuntime.value;
+
+      const runners = application.run(event);
+      return {
+        runPromiseExit: (effect, runOptions) =>
+          runners.runPromiseExit(withRequestLayer(event, effect), runOptions),
+        runFork: (effect, runOptions) =>
+          runners.runFork(withRequestLayer(event, effect), runOptions),
+      };
+    },
+  };
+
   const runExit = <A>(
     event: RequestEvent,
     effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
-  ): Promise<Exit.Exit<A, unknown>> => {
-    // Reuse the per-request runtime `handle` installed, if any; otherwise build
-    // the per-request services for this single call. Either way the request's
-    // `AbortSignal` interrupts the run.
-    const runOptions = requestRunOptions(event);
-    const requestRuntime = requestRuntimeOf(event);
-    const exit = Option.isSome(requestRuntime)
-      ? requestRuntime.value.runPromiseExit(effect, runOptions)
-      : runtime.runPromiseExit(
-          openRequestLifetime(runOptions).provide(
-            provideLayer<A, unknown, R, SvelteKitServices, never>(effect, requestLayer(event)),
-          ),
-          runOptions,
-        );
-    return exit.then((settled) => abortedAsKitError(runOptions.signal, settled));
-  };
+  ): Promise<Exit.Exit<A, unknown>> => RequestRuntimeModule.runForRequest(provider, event, effect);
 
   const run = <A>(
     event: RequestEvent,
     effect: Effect.Effect<A, unknown, R | SvelteKitServices>,
   ): Promise<A> => runExit(event, effect).then(settleRequest);
 
-  // Unchecked: the `ServerRuntime` member type checks the output is transportable.
-  const action =
-    <
-      Params extends SvelteRouteParams,
-      A extends Record<string, any> | void,
-      RouteId extends SvelteRouteId,
-      Failure,
-    >(
-      fn: (
-        event: RequestEvent<Params, RouteId>,
-      ) => Effect.Effect<A, Failure, R | SvelteKitServices>,
-    ): Action<Params, A | ActionFailureOf<Failure> | Returned, RouteId> =>
-    (event) =>
-      runExit(
-        event,
-        fn(event).pipe(
-          Effect.withSpan(`action ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
-          SvelteKit.failuresReturned,
-        ),
-      ).then(settleAction);
+  const adapter = RequestRuntimeModule.makeRuntimeAdapter<R | SvelteKitServices, Returned>(
+    provider,
+    options,
+  );
 
   /**
    * The `handle` hook: build a per-request runtime, store it on `event.locals`
@@ -517,7 +413,7 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
       Layer.buildWithScope(requestLayer(event), scope),
     );
 
-    const requestRuntime = makeRequestRuntime(requestServices);
+    const requestRuntime = makeRequestRuntime(event, requestServices);
     // `locals` is the request's plain, writable object, and the namespaced
     // symbol key cannot clash with the app's own `App.Locals` fields (which is
     // also why `App.Locals` has no such key to assign to).
@@ -527,7 +423,8 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
     // building it throws, then surface its outcome (or the close's failure).
     const closeScope = () => runtime.runPromise(Scope.close(scope, Exit.void));
     const running = Result.try(() =>
-      requestRuntime.runPromise(
+      run(
+        event,
         fn(input).pipe(
           Effect.withSpan(`handle ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
         ),
@@ -543,16 +440,8 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
   };
 
   return {
+    ...adapter,
     runtime,
-    serverLoad: (fn) => (event) =>
-      run(
-        event,
-        fn(event).pipe(
-          Effect.withSpan(`serverLoad ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
-        ),
-      ),
-    action,
-    actions: (actionsMap) => R.map(actionsMap, (fn) => action(fn)),
     handle,
     handleFetch: (fn) => (args) =>
       run(
@@ -568,15 +457,6 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
       settleRequest(await runtime.runPromiseExit(effect));
     },
     requestRuntime: requestRuntimeOf,
-    endpoint: (fn) => (event) =>
-      run(
-        event,
-        fn(event).pipe(
-          Effect.withSpan(`${event.request.method} ${event.route.id ?? "(unknown)"}`, {
-            kind: "server",
-          }),
-        ),
-      ),
     runPromise: run,
     runPromiseExit: runExit,
     dispose: () => runtime.dispose(),
@@ -679,7 +559,7 @@ const universalRuntimeOver = <R, E>(layer: Layer.Layer<R, E>): UniversalRuntime<
     const provided = event
       ? provideLayer<A, unknown, R, SvelteKitServices, never>(effect, requestLayer(event))
       : provideLayer<A, unknown, R, HttpClient.HttpClient, never>(effect, fetchLayer(fetchFn));
-    return runtime.runPromiseExit(provided).then(settle);
+    return runtime.runPromiseExit(provided).then(Settle.settle);
   };
 
   return {

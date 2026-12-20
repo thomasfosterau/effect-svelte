@@ -32,6 +32,8 @@ const requestEventLayer = (
  * - FetchHttpClient using the platform's fetch implementation
  * - SvelteKitRequestEvent for accessing SvelteKit-specific request data
  *
+ * @deprecated Use `RequestRuntime` with `makeRuntimeAdapter`, or `makeServerRuntime`.
+ *
  * @example
  * ```ts
  * import { SvelteKitRuntime } from '@thomasfosterau/effect-sveltekit/server';
@@ -47,7 +49,7 @@ const requestEventLayer = (
  *       const response = yield* client.get("https://api.example.com/data");
  *       return { data: response };
  *     })
- *   );
+ *   ).finally(() => runtime.dispose());
  * };
  * ```
  */
@@ -157,6 +159,8 @@ export class SvelteKitRuntime {
 /**
  * Helper to run an effect with the SvelteKit runtime for a specific request.
  * This automatically sets up and tears down the runtime.
+ *
+ * @deprecated Use `RequestRuntime.fromLayerPerRequest` with `makeRuntimeAdapter`, or the standalone server wrappers.
  *
  * @param event - The SvelteKit RequestEvent
  * @param effect - The effect to run

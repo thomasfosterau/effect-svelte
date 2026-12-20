@@ -1,10 +1,6 @@
-import type { Action, Actions, HttpError, Redirect, RequestEvent, ServerLoad } from "@sveltejs/kit";
+import type { Action, Actions, RequestEvent, ServerLoad } from "@sveltejs/kit";
 import type { CheckTransportable } from "./transportable.js";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Cause from "effect/Cause";
-import * as Console from "effect/Console";
-import { isHttpError, isRedirect } from "@sveltejs/kit";
 import type { SvelteKitServices } from "./app-runtime.js";
 import type { ActionFailureOf } from "./kit.js";
 import type { SvelteRouteId, SvelteRouteParams } from "./internal/route-params.js";
@@ -125,10 +121,6 @@ export function actions<
   return runtime().actions<Params, OutputData, RouteId, E>(actionsMap);
 }
 
-/** Whether a squashed failure is SvelteKit's own `redirect()` / `error()`. */
-const isKitControlFlow = (squashed: unknown): squashed is Redirect | HttpError =>
-  isRedirect(squashed) || isHttpError(squashed);
-
 /**
  * Wraps an Effect-based function to work as a SvelteKit API endpoint handler.
  * The effect has access to platform services (HttpClient, the RequestEvent, etc.)
@@ -162,40 +154,7 @@ export function endpoint<
   fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<Response, unknown, SvelteKitServices>,
   options?: { exposeErrors?: boolean },
 ): (event: RequestEvent<Params, RouteId>) => Promise<Response> {
-  const { exposeErrors = false } = options ?? {};
-
-  return async (event) => {
-    const exit = await runtime().runPromiseExit(
-      event,
-      // Always log the full error server-side for debugging, as part of the
-      // request's own Effect: through the runtime's `Console` (the global
-      // console by default). SvelteKit's control flow objects are not errors.
-      fn(event).pipe(
-        Effect.tapCause((cause) =>
-          isKitControlFlow(Cause.squash(cause))
-            ? Effect.void
-            : Console.error("Endpoint error:", Cause.pretty(cause)),
-        ),
-      ),
-    );
-
-    return Exit.match(exit, {
-      onFailure: (cause) => {
-        // Let SvelteKit handle its own control flow objects.
-        const squashed = Cause.squash(cause);
-        if (isKitControlFlow(squashed)) {
-          throw squashed;
-        }
-
-        // Return generic error message to client unless explicitly enabled
-        const clientMessage = exposeErrors ? Cause.pretty(cause) : "Internal server error";
-
-        // `Response.json` serialises the body and sets `Content-Type: application/json`.
-        return Response.json({ error: clientMessage }, { status: 500 });
-      },
-      onSuccess: (value) => value,
-    });
-  };
+  return runtime().endpoint(fn, options);
 }
 
 /**
@@ -344,11 +303,12 @@ export { ResponseHeaders } from "./response-headers.js";
  * Effect-native services for the three per-request surfaces of a SvelteKit
  * `RequestEvent`: cookies, response headers, and locals.
  *
- * Each is a tagged `Context.Service` that is provided automatically in every
- * server handler effect (part of {@link SvelteKitServices}). Use
+ * Each is a tagged `Context.Service` provided automatically to standalone and
+ * `makeServerRuntime` handler effects (part of {@link SvelteKitServices}). Use
  * `yield* SvelteKitCookies` / `yield* SvelteKitResponseHeaders` /
  * `yield* SvelteKitLocals` to access them; stub them with `Layer.succeed` in
- * tests without a real `RequestEvent`.
+ * tests without a real `RequestEvent`. Custom `makeRuntimeAdapter` providers
+ * include only the services they provide.
  */
 export {
   SvelteKitCookies,

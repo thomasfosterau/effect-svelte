@@ -38,7 +38,6 @@
           "packages/sveltekit/src/errors.ts",
           "packages/sveltekit/src/remote-functions.ts",
           "packages/sveltekit/src/request-parse.ts",
-          "packages/sveltekit/src/request-runtime.ts",
           "packages/sveltekit/src/streamed-load.ts",
           "packages/sveltekit/src/internal/remote-run.ts",
           "packages/sveltekit/src/internal/remote-validators.ts",
