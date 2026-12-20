@@ -7,7 +7,7 @@ import { mockEvent } from "./fixtures/request-event.js";
 
 vi.mock("effect/ManagedRuntime", async (importOriginal) => {
   const actual = await importOriginal<typeof import("effect/ManagedRuntime")>();
-  return { ...actual, make: vi.fn(actual.make) };
+  return { ...actual, make: vi.fn<typeof actual.make>(actual.make) };
 });
 
 describe("runWithSvelteKitRuntime", () => {

@@ -12,10 +12,10 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import { SvelteKit } from "../kit.js";
 import { attachRemoteError, encodeRemoteError, type RemoteErrorSchema } from "./remote-error.js";
-import { makeSettle, type ErrorTranslator } from "./settle.js";
+import * as Settle from "./settle.js";
 
 /** The default translator: Kit control-flow errors through, anything else a 500. */
-export const defaultTranslate: ErrorTranslator = SvelteKit.translate;
+export const defaultTranslate: Settle.ErrorTranslator = SvelteKit.translate;
 
 /**
  * Maps a remote *form* handler's failure into SvelteKit's field issues, given
@@ -77,10 +77,10 @@ const settleThenDispose = <A>(settle: () => A, dispose?: () => void): Promise<A>
 /** Build the `run` / `runForm` helpers from an exit resolver and a translator. */
 export const makeRunHelpers = <Env>(
   resolve: ExitResolver<Env>,
-  translate: ErrorTranslator,
+  translate: Settle.ErrorTranslator,
   formError?: FormErrorMapper,
 ): RunHelpers<Env> => {
-  const settle = makeSettle(translate);
+  const settle = Settle.makeSettle(translate);
   const run: Runner<Env> = (effect, options) => {
     const { runExit, dispose } = resolve();
     return runExit(effect).then((exit) =>

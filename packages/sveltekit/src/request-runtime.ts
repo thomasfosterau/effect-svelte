@@ -62,12 +62,7 @@ import {
   type RequestLifetimeHandle,
 } from "./internal/request-lifetime.js";
 import { runPromise, runPromiseExit } from "./internal/run.js";
-import {
-  makeSettle,
-  settleEndpoint,
-  type AdapterEndpointOptions,
-  type ErrorTranslator,
-} from "./internal/settle.js";
+import * as Settle from "./internal/settle.js";
 import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.js";
 
 export type { AdapterEndpointOptions, ErrorTranslator } from "./internal/settle.js";
@@ -281,7 +276,7 @@ export interface RuntimeAdapterOptions<Returned extends ActionFailure<unknown> =
    * `redirect()` / `error()` are rethrown, anything else becomes an
    * `EffectCauseError` (a 500).
    */
-  readonly translateError?: ErrorTranslator;
+  readonly translateError?: Settle.ErrorTranslator;
   /**
    * Translate a failed `Cause` at the boundary of `action` / `actions`, in
    * place of `translateError`. Unlike it, this translator may return
@@ -347,7 +342,7 @@ export interface RuntimeAdapter<R, Returned extends ActionFailure<unknown> = nev
     RouteId extends SvelteRouteId = any,
   >(
     fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<Response, unknown, R>,
-    options?: AdapterEndpointOptions,
+    options?: Settle.AdapterEndpointOptions,
   ) => (event: RequestEvent<Params, RouteId>) => Promise<Response>;
 }
 
@@ -375,7 +370,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
   provider: RequestRuntimeProvider<R, any>,
   opts?: RuntimeAdapterOptions<Returned>,
 ): RuntimeAdapter<R, Returned> => {
-  const translateError: ErrorTranslator = opts?.translateError ?? SvelteKit.translate;
+  const translateError: Settle.ErrorTranslator = opts?.translateError ?? SvelteKit.translate;
   const translateActionError: KitErrorTranslator<Returned> =
     opts?.translateActionError ?? translateError;
 
@@ -388,7 +383,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
     // Settle (the translator throws for a failure, or for an action may
     // return its `ActionFailure`), then dispose, then surface the settled
     // value or rethrow what the translator threw.
-    const settled = Result.try(() => makeSettle(translate)(exit));
+    const settled = Result.try(() => Settle.makeSettle(translate)(exit));
     provider.disposeAfterResponse?.(event);
     return Result.getOrElse(settled, (thrown) => {
       throw thrown;
@@ -438,7 +433,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
       // The exit's cause may come from the provider (a layer that failed to
       // build), not from `effect`, so the failure is settled after the run, as
       // a second Effect with no services (`settleEndpoint`).
-      const settled = await runPromiseExit(settleEndpoint(exit, translateError, options));
+      const settled = await runPromiseExit(Settle.settleEndpoint(exit, translateError, options));
       provider.disposeAfterResponse?.(event);
       return Exit.match(settled, {
         onFailure: (cause) => {
