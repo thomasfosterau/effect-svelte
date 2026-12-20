@@ -4,9 +4,11 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as HttpClient from "effect/http/HttpClient";
 import { makeServerRuntime, makeUniversalRuntime } from "../src/app-runtime.js";
+import { defaultServerRuntime } from "../src/internal/default-runtime.js";
 import { EffectCauseError } from "../src/internal/error.js";
 import {
   wrapAction,
@@ -211,6 +213,19 @@ describe("wrapHandle", () => {
     });
     expect(result).toBe(resolved);
   });
+
+  it("shares the standalone default request runtime", async () => {
+    const handle = wrapHandle(({ event, resolve }: Parameters<Handle>[0]) =>
+      Effect.tryPromise(() => resolve(event)),
+    );
+    await handle({
+      event: mockEvent(),
+      resolve: async (event) => {
+        expect(Option.isSome(defaultServerRuntime().requestRuntime(event))).toBe(true);
+        return new Response("ok");
+      },
+    });
+  });
 });
 
 describe("wrapEndpoint", () => {
@@ -224,6 +239,13 @@ describe("wrapEndpoint", () => {
     const get = wrapEndpoint(() => new Response("plain"));
     const result = await get(mockEvent());
     expect(await result.text()).toBe("plain");
+  });
+
+  it("settles Effect failures like the explicit endpoint wrapper", async () => {
+    const get = wrapEndpoint(() => Effect.fail("boom"));
+    const response = await get(mockEvent());
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "Internal server error" });
   });
 });
 
@@ -288,5 +310,16 @@ describe("runtime module support", () => {
     );
     await init();
     expect(initialised).toBe("hello init");
+  });
+
+  it("wrapInit uses the server runtime's error translator", async () => {
+    const runtime = makeServerRuntime(Layer.empty, {
+      translateError: () => error(409, "init failed"),
+    });
+    const init = wrapInit(() => Effect.fail("boom"), { runtime });
+    await expect(init()).rejects.toSatisfy(
+      (thrown) => isHttpError(thrown) && thrown.status === 409,
+    );
+    await runtime.dispose();
   });
 });

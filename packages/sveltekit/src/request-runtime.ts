@@ -39,17 +39,13 @@
 
 import type { CheckTransportable } from "./transportable.js";
 import {
-  isHttpError,
-  isRedirect,
   type Action,
   type ActionFailure,
   type Actions,
   type RequestEvent,
-  type RequestHandler,
   type ServerLoad,
 } from "@sveltejs/kit";
 import * as Cause from "effect/Cause";
-import * as Console from "effect/Console";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -66,7 +62,15 @@ import {
   type RequestLifetimeHandle,
 } from "./internal/request-lifetime.js";
 import { runPromise, runPromiseExit } from "./internal/run.js";
+import {
+  makeSettle,
+  settleEndpoint,
+  type AdapterEndpointOptions,
+  type ErrorTranslator,
+} from "./internal/settle.js";
 import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.js";
+
+export type { AdapterEndpointOptions, ErrorTranslator } from "./internal/settle.js";
 
 /**
  * The runners a {@link RequestRuntimeProvider} resolves for a single request:
@@ -264,14 +268,6 @@ export const runForRequest = <A, R>(
     .then((exit) => abortedAsKitError(event.request.signal, exit));
 
 /**
- * A boundary translator: turn a failed `Cause` into a thrown value. It never
- * returns (the throw-only `KitErrorTranslator`), so it cannot produce
- * `fail()`'s `ActionFailure`; a form action's translator can
- * (`KitActionErrorTranslator`).
- */
-export type ErrorTranslator = (cause: Cause.Cause<unknown>) => never;
-
-/**
  * Options shared by {@link makeRuntimeAdapter}. `Returned` is the
  * `ActionFailure` its `translateActionError` may return (none by default).
  */
@@ -295,15 +291,6 @@ export interface RuntimeAdapterOptions<Returned extends ActionFailure<unknown> =
    * Defaults to `translateError`.
    */
   readonly translateActionError?: KitErrorTranslator<Returned>;
-}
-
-/** Options for the adapter's `endpoint` wrapper. */
-export interface AdapterEndpointOptions {
-  /**
-   * Include full error details (`Cause.pretty`) in the default 500 JSON body.
-   * Ignored when a `translateError` is configured. Defaults to `false`.
-   */
-  readonly exposeErrors?: boolean;
 }
 
 /**
@@ -361,7 +348,7 @@ export interface RuntimeAdapter<R, Returned extends ActionFailure<unknown> = nev
   >(
     fn: (event: RequestEvent<Params, RouteId>) => Effect.Effect<Response, unknown, R>,
     options?: AdapterEndpointOptions,
-  ) => RequestHandler<Params, RouteId>;
+  ) => (event: RequestEvent<Params, RouteId>) => Promise<Response>;
 }
 
 /**
@@ -392,42 +379,6 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
   const translateActionError: KitErrorTranslator<Returned> =
     opts?.translateActionError ?? translateError;
 
-  /**
-   * Settle an endpoint's `Exit`: its `Response`, or the translator's verdict
-   * on the failure (default: `SvelteKit.translate`). SvelteKit control-flow
-   * objects (redirect, error, KitRedirect, KitError) fail the Effect with the
-   * thrown value, for the wrapper to rethrow so SvelteKit can handle them.
-   * Anything unrecognised is logged through Effect's default `Console` (the
-   * global console) and becomes a 500 `Response`.
-   */
-  const settleEndpoint = (
-    exit: Exit.Exit<Response, unknown>,
-    options?: AdapterEndpointOptions,
-  ): Effect.Effect<Response, unknown> =>
-    Exit.match(exit, {
-      onSuccess: (response) => Effect.succeed(response),
-      onFailure: (cause) =>
-        Effect.try({
-          try: () => translateError(cause),
-          catch: (thrown) => thrown,
-        }).pipe(
-          Effect.catch((thrown) =>
-            isRedirect(thrown) || isHttpError(thrown)
-              ? Effect.fail(thrown)
-              : Effect.as(
-                  Console.error("Endpoint error:", Cause.pretty(cause)),
-                  // `Response.json` serialises the body and sets `Content-Type: application/json`.
-                  Response.json(
-                    {
-                      error: options?.exposeErrors ? Cause.pretty(cause) : "Internal server error",
-                    },
-                    { status: 500 },
-                  ),
-                ),
-          ),
-        ),
-    });
-
   const runSettle = async <A, Failure>(
     event: RequestEvent,
     effect: Effect.Effect<A, unknown, R>,
@@ -437,7 +388,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
     // Settle (the translator throws for a failure, or for an action may
     // return its `ActionFailure`), then dispose, then surface the settled
     // value or rethrow what the translator threw.
-    const settled = Result.try(() => (Exit.isSuccess(exit) ? exit.value : translate(exit.cause)));
+    const settled = Result.try(() => makeSettle(translate)(exit));
     provider.disposeAfterResponse?.(event);
     return Result.getOrElse(settled, (thrown) => {
       throw thrown;
@@ -487,7 +438,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
       // The exit's cause may come from the provider (a layer that failed to
       // build), not from `effect`, so the failure is settled after the run, as
       // a second Effect with no services (`settleEndpoint`).
-      const settled = await runPromiseExit(settleEndpoint(exit, options));
+      const settled = await runPromiseExit(settleEndpoint(exit, translateError, options));
       provider.disposeAfterResponse?.(event);
       return Exit.match(settled, {
         onFailure: (cause) => {

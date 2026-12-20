@@ -6,8 +6,9 @@
  *
  * All three services are provided automatically as part of the
  * {@link SvelteKitServices} per-request context when using
- * {@link makeServerRuntime}, the standalone `serverLoad`/`action`/`endpoint`
- * wrappers, or {@link makeRuntimeAdapter}. No extra layer setup is required.
+ * {@link makeServerRuntime} or the standalone `serverLoad`/`action`/`endpoint`
+ * wrappers. A custom {@link makeRuntimeAdapter} provider must include the
+ * request services it wants its handlers to receive.
  *
  * @example
  * ```ts
@@ -218,9 +219,8 @@ export class SvelteKitLocals extends Context.Service<SvelteKitLocals, App.Locals
  * {@link SvelteKitLocals}) from the current {@link SvelteKitRequestEvent}.
  *
  * This layer is merged into the per-request context automatically by
- * {@link makeServerRuntime}, the standalone wrappers, and
- * {@link makeRuntimeAdapter}. Expose it here for use in custom setups that
- * already have `SvelteKitRequestEvent` in scope.
+ * {@link makeServerRuntime} and the standalone wrappers. Expose it here for
+ * custom setups that already have `SvelteKitRequestEvent` in scope.
  */
 export const requestServicesLayer: Layer.Layer<
   SvelteKitCookies | SvelteKitResponseHeaders | SvelteKitLocals,
@@ -238,7 +238,7 @@ interface RequestServices {
 /**
  * Build all three request services directly from a {@link RequestEvent},
  * without going through {@link SvelteKitRequestEvent}. Used internally by
- * `requestLayer` in `app-runtime.ts` to avoid an extra indirection.
+ * the app runtime's request layer to avoid an extra indirection.
  */
 export const requestServicesFrom = (event: RequestEvent): RequestServices => {
   const { cookies } = event;

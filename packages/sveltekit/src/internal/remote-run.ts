@@ -10,9 +10,9 @@ import * as Cause from "effect/Cause";
 import type * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import type { ErrorTranslator } from "../request-runtime.js";
 import { SvelteKit } from "../kit.js";
 import { attachRemoteError, encodeRemoteError, type RemoteErrorSchema } from "./remote-error.js";
+import { makeSettle, type ErrorTranslator } from "./settle.js";
 
 /** The default translator: Kit control-flow errors through, anything else a 500. */
 export const defaultTranslate: ErrorTranslator = SvelteKit.translate;
@@ -80,6 +80,7 @@ export const makeRunHelpers = <Env>(
   translate: ErrorTranslator,
   formError?: FormErrorMapper,
 ): RunHelpers<Env> => {
+  const settle = makeSettle(translate);
   const run: Runner<Env> = (effect, options) => {
     const { runExit, dispose } = resolve();
     return runExit(effect).then((exit) =>
@@ -87,7 +88,7 @@ export const makeRunHelpers = <Env>(
         if (Exit.isSuccess(exit)) return exit.value;
         // oxlint-disable-next-line effect/avoid-try-catch -- the ErrorTranslator contract is throw-only; augmenting the thrown HttpError requires catching it
         try {
-          return translate(exit.cause);
+          return settle(exit);
         } catch (thrown) {
           const encoded = encodeRemoteError(exit.cause, Option.fromNullishOr(options?.error));
           if (Option.isSome(encoded)) attachRemoteError(thrown, encoded.value);
@@ -101,7 +102,7 @@ export const makeRunHelpers = <Env>(
     return runExit(effect).then((exit) =>
       settleThenDispose(() => {
         if (Exit.isSuccess(exit)) return exit.value;
-        return formError ? formError(Cause.squash(exit.cause), ctx) : translate(exit.cause);
+        return formError ? formError(Cause.squash(exit.cause), ctx) : settle(exit);
       }, dispose),
     );
   };
