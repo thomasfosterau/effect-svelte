@@ -1,6 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": ["packages/*/tests/**/*.test.ts", "**/vite.config.ts", "**/svelte.config.js"],
+  "entry": [
+    "alchemy.run.ts",
+    "packages/*/tests/**/*.test.ts",
+    "**/vite.config.ts",
+    "**/svelte.config.js"
+  ],
   // Entry-point exports and public class members are published API.
   "publicPackages": ["@thomasfosterau/*"],
   "ignoreDependencies": [

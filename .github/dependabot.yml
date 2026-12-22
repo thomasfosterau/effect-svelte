@@ -43,6 +43,10 @@ updates:
           - "svelte"
           - "@sveltejs/*"
           - "svelte-check"
+      alchemy:
+        patterns:
+          - "alchemy"
+          - "@alchemy.run/*"
       toolchain:
         dependency-type: "development"
         patterns:

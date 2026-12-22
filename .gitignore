@@ -158,3 +158,6 @@ fallow.sarif
 # docgen output (`vp run docgen`), published by the Pages workflow.
 packages/svelte/docs/api/
 packages/sveltekit/docs/api/
+
+# Alchemy's local cache (alchemy.run.ts).
+.alchemy/

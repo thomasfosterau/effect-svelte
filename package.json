@@ -14,14 +14,18 @@
     "prepare": "vp config"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@alchemy.run/github": "catalog:",
     "@changesets/cli": "catalog:",
     "@effect/language-service": "catalog:",
     "@effect/tsgo": "catalog:",
     "@enfect/oxlint": "catalog:",
     "@sveltejs/kit": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@thomasfosterau/alchemy-github": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
+    "alchemy": "catalog:",
     "effect": "catalog:",
     "eslint-plugin-svelte": "catalog:",
     "fallow": "catalog:",
