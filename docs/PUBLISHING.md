@@ -19,7 +19,16 @@ The release jobs install with `--ignore-scripts` and set `pnpm_config_verify_dep
 
 1. Settings → Actions → General: allow GitHub Actions to create and approve pull requests.
 2. On npmjs.com, for each package: Settings → Trusted Publisher → GitHub Actions, repository `thomasfosterau/effect-svelte`, workflow `release.yml`, environment `release`. For a package not yet on npm, follow **First publish / new package** below.
-3. Environments → `release`: deployments from `trunk` only; the owner as a required reviewer.
+3. Deploy [`alchemy.run.ts`](../alchemy.run.ts) for the rest (below).
+
+`alchemy.run.ts` declares the `release` environment (deployments from `trunk` only, the owner as a required reviewer), the `trunk` and release-tag rulesets, immutable releases, Dependabot alerts, private vulnerability reporting and secret scanning with push protection. The owner runs it, never CI or an agent:
+
+```sh
+vp run github:plan     # what differs from the live settings
+vp run github:deploy   # applies it
+```
+
+Both need a `GITHUB_TOKEN` with admin access to this repository, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the state store, from the environment or an untracked `.env`. A later plan shows any setting changed by hand.
 
 ## First publish / new package
 
