@@ -62,7 +62,7 @@ export interface RenderUiOptions {
  * ```ts
  * // src/routes/notes/[id]/+page.server.ts
  * import { renderUi, serverLoad } from "@thomasfosterau/effect-sveltekit/server";
- *  * import { Effect } from "effect";
+ * import { Effect } from "effect";
  * import { NoteView } from "$lib/NoteView.js";
  *
  * export const load = serverLoad((event) =>

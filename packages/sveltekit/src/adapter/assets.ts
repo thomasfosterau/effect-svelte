@@ -105,135 +105,132 @@ export const fileSystem = (config: {
   const prerendered = HashSet.fromIterable(config.prerendered);
   const files = config.files === undefined ? undefined : HashSet.fromIterable(config.files);
   return {
-    serveAsset: (request, pathname) =>
-      Effect.gen(function* () {
-        // Only GET/HEAD reach static assets.
-        if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
+    serveAsset: Effect.fnUntraced(function* (request: Request, pathname: string) {
+      // Only GET/HEAD reach static assets.
+      if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
 
-        const path = yield* Path.Path;
-        const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const fs = yield* FileSystem.FileSystem;
 
-        const clientDir = path.join(config.dir, "client");
-        const prerenderedDir = path.join(config.dir, "prerendered");
-        const base = config.base ?? "";
-        const immutablePrefix = `${base}/${config.appPath}/immutable/`;
+      const clientDir = path.join(config.dir, "client");
+      const prerenderedDir = path.join(config.dir, "prerendered");
+      const base = config.base ?? "";
+      const immutablePrefix = `${base}/${config.appPath}/immutable/`;
 
-        /**
-         * Serve a file from `root` if `pathname` resolves to an existing file
-         * inside it (rejecting path traversal). `Option.none()` otherwise.
-         *
-         * When the build precompressed the file (`builder.compress` writes
-         * `.br` / `.gz` siblings) and the request accepts that encoding,
-         * the sibling is served with its `Content-Encoding` and
-         * `Vary: Accept-Encoding`; brotli wins over gzip.
-         */
-        const serveFile = (
-          root: string,
-          candidate: string,
-          baseHeaders?: Record<string, string>,
-        ): Effect.Effect<
-          Option.Option<HttpServerResponse.HttpServerResponse>,
-          never,
-          FileSystemAssetServices
-        > =>
-          Effect.gen(function* () {
-            const filePath = path.join(root, candidate);
-            const relative = path.relative(root, filePath);
-            if (relative.startsWith("..") || path.isAbsolute(relative)) return Option.none();
+      /**
+       * Serve a file from `root` if `pathname` resolves to an existing file
+       * inside it (rejecting path traversal). `Option.none()` otherwise.
+       *
+       * When the build precompressed the file (`builder.compress` writes
+       * `.br` / `.gz` siblings) and the request accepts that encoding,
+       * the sibling is served with its `Content-Encoding` and
+       * `Vary: Accept-Encoding`; brotli wins over gzip.
+       */
+      const serveFile = (
+        root: string,
+        candidate: string,
+        baseHeaders?: Record<string, string>,
+      ): Effect.Effect<
+        Option.Option<HttpServerResponse.HttpServerResponse>,
+        never,
+        FileSystemAssetServices
+      > =>
+        Effect.gen(function* () {
+          const filePath = path.join(root, candidate);
+          const relative = path.relative(root, filePath);
+          if (relative.startsWith("..") || path.isAbsolute(relative)) return Option.none();
 
-            const stat = yield* fs.stat(filePath).pipe(Effect.option);
-            if (Option.isNone(stat) || stat.value.type !== "File") return Option.none();
+          const stat = yield* fs.stat(filePath).pipe(Effect.option);
+          if (Option.isNone(stat) || stat.value.type !== "File") return Option.none();
 
-            const accepted = parseAcceptEncoding(
-              Option.fromNullOr(request.headers.get("accept-encoding")),
+          const accepted = parseAcceptEncoding(
+            Option.fromNullOr(request.headers.get("accept-encoding")),
+          );
+          const accepts = (encoding: string): boolean =>
+            HashSet.has(accepted, encoding) || HashSet.has(accepted, "*");
+          const sibling = accepts("br") ? ".br" : accepts("gzip") ? ".gz" : undefined;
+          let servedPath = filePath;
+          let responseHeaders = baseHeaders;
+          if (sibling !== undefined) {
+            const compressedPath = filePath + sibling;
+            const compressedStat = yield* fs.stat(compressedPath).pipe(Effect.option);
+            if (Option.isSome(compressedStat) && compressedStat.value.type === "File") {
+              servedPath = compressedPath;
+              responseHeaders = {
+                ...baseHeaders,
+                "content-encoding": sibling === ".br" ? "br" : "gzip",
+                vary: "accept-encoding",
+              };
+            }
+          }
+
+          const response = yield* HttpServerResponse.file(servedPath, {
+            headers: responseHeaders,
+          }).pipe(Effect.orDie);
+
+          // Conditional request (RFC 9110 §13): when the client already
+          // holds this exact representation, answer 304 with no body. The
+          // ETag is the served file's own, so a precompressed sibling (see
+          // `precompress`) is a distinct representation with its own ETag.
+          const responseEtag = response.headers["etag"];
+          const responseLastModified = response.headers["last-modified"];
+          const ifNoneMatch = request.headers.get("if-none-match");
+          const ifModifiedSince = request.headers.get("if-modified-since");
+          const notModified =
+            (ifNoneMatch !== null &&
+              responseEtag !== undefined &&
+              etagMatches(ifNoneMatch, responseEtag)) ||
+            (ifNoneMatch === null &&
+              ifModifiedSince !== null &&
+              responseLastModified !== undefined &&
+              // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
+              Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
+          if (notModified) {
+            const notModifiedHeaders = Arr.reduce<string, Record<string, string>>(
+              ["cache-control", "etag", "last-modified", "vary"],
+              {},
+              (acc, key) => {
+                const value = response.headers[key];
+                return value !== undefined ? { ...acc, [key]: value } : acc;
+              },
             );
-            const accepts = (encoding: string): boolean =>
-              HashSet.has(accepted, encoding) || HashSet.has(accepted, "*");
-            const sibling = accepts("br") ? ".br" : accepts("gzip") ? ".gz" : undefined;
-            let servedPath = filePath;
-            let responseHeaders = baseHeaders;
-            if (sibling !== undefined) {
-              const compressedPath = filePath + sibling;
-              const compressedStat = yield* fs.stat(compressedPath).pipe(Effect.option);
-              if (Option.isSome(compressedStat) && compressedStat.value.type === "File") {
-                servedPath = compressedPath;
-                responseHeaders = {
-                  ...baseHeaders,
-                  "content-encoding": sibling === ".br" ? "br" : "gzip",
-                  vary: "accept-encoding",
-                };
-              }
-            }
+            return Option.some(
+              HttpServerResponse.empty({ status: 304, headers: notModifiedHeaders }),
+            );
+          }
 
-            const response = yield* HttpServerResponse.file(servedPath, {
-              headers: responseHeaders,
-            }).pipe(Effect.orDie);
+          return Option.some(response);
+        });
 
-            // Conditional request (RFC 9110 §13): when the client already
-            // holds this exact representation, answer 304 with no body. The
-            // ETag is the served file's own, so a precompressed sibling (see
-            // `precompress`) is a distinct representation with its own ETag.
-            const responseEtag = response.headers["etag"];
-            const responseLastModified = response.headers["last-modified"];
-            const ifNoneMatch = request.headers.get("if-none-match");
-            const ifModifiedSince = request.headers.get("if-modified-since");
-            const notModified =
-              (ifNoneMatch !== null &&
-                responseEtag !== undefined &&
-                etagMatches(ifNoneMatch, responseEtag)) ||
-              (ifNoneMatch === null &&
-                ifModifiedSince !== null &&
-                responseLastModified !== undefined &&
-                // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
-                Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
-            if (notModified) {
-              const notModifiedHeaders = Arr.reduce<string, Record<string, string>>(
-                ["cache-control", "etag", "last-modified", "vary"],
-                {},
-                (acc, key) => {
-                  const value = response.headers[key];
-                  return value !== undefined ? { ...acc, [key]: value } : acc;
-                },
-              );
-              return Option.some(
-                HttpServerResponse.empty({ status: 304, headers: notModifiedHeaders }),
-              );
-            }
+      // 1. Static client assets (hashed build assets get immutable caching).
+      //    With a build file list, unlisted paths skip the disk entirely —
+      //    for an SSR route that is one failed `stat` saved per request.
+      if (files === undefined || HashSet.has(files, pathname)) {
+        const isImmutable = pathname.startsWith(immutablePrefix);
+        const asset = yield* serveFile(
+          clientDir,
+          pathname,
+          isImmutable ? IMMUTABLE_HEADERS : undefined,
+        );
+        if (Option.isSome(asset)) return asset;
+      }
 
-            return Option.some(response);
-          });
+      // 2. Prerendered pages.
+      if (HashSet.has(prerendered, pathname) || HashSet.has(prerendered, pathname + "/")) {
+        const candidates =
+          pathname === "/"
+            ? ["/index.html"]
+            : pathname.endsWith("/")
+              ? [`${pathname}index.html`, `${pathname.slice(0, -1)}.html`]
+              : [pathname, `${pathname}.html`, `${pathname}/index.html`];
+        // The first candidate that exists, tried in order.
+        return yield* Effect.findFirstFilter(candidates, (candidate) =>
+          serveFile(prerenderedDir, candidate).pipe(Effect.map(Result.fromOption(() => candidate))),
+        );
+      }
 
-        // 1. Static client assets (hashed build assets get immutable caching).
-        //    With a build file list, unlisted paths skip the disk entirely —
-        //    for an SSR route that is one failed `stat` saved per request.
-        if (files === undefined || HashSet.has(files, pathname)) {
-          const isImmutable = pathname.startsWith(immutablePrefix);
-          const asset = yield* serveFile(
-            clientDir,
-            pathname,
-            isImmutable ? IMMUTABLE_HEADERS : undefined,
-          );
-          if (Option.isSome(asset)) return asset;
-        }
-
-        // 2. Prerendered pages.
-        if (HashSet.has(prerendered, pathname) || HashSet.has(prerendered, pathname + "/")) {
-          const candidates =
-            pathname === "/"
-              ? ["/index.html"]
-              : pathname.endsWith("/")
-                ? [`${pathname}index.html`, `${pathname.slice(0, -1)}.html`]
-                : [pathname, `${pathname}.html`, `${pathname}/index.html`];
-          // The first candidate that exists, tried in order.
-          return yield* Effect.findFirstFilter(candidates, (candidate) =>
-            serveFile(prerenderedDir, candidate).pipe(
-              Effect.map(Result.fromOption(() => candidate)),
-            ),
-          );
-        }
-
-        return Option.none();
-      }),
+      return Option.none();
+    }),
   };
 };
 
@@ -288,29 +285,28 @@ export const cloudflareAssets = (
   const prerendered =
     options?.prerendered === undefined ? undefined : HashSet.fromIterable(options.prerendered);
   return {
-    serveAsset: (request, pathname) =>
-      Effect.gen(function* () {
-        if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
-        if (
-          files !== undefined &&
-          prerendered !== undefined &&
-          !HashSet.has(files, pathname) &&
-          !HashSet.has(prerendered, pathname) &&
-          !HashSet.has(prerendered, `${pathname}/`)
-        ) {
-          return Option.none();
-        }
-        const response = yield* Effect.tryPromise({
-          try: async () => assets.fetch(request),
-          catch: (cause) => new AssetFetchError({ url: request.url, cause }),
-        }).pipe(Effect.orDie);
-        if (response.status === 404) return Option.none();
-        return Option.some(
-          options?.webResponses === "passthrough"
-            ? HttpServerResponse.raw(response)
-            : HttpServerResponse.fromWeb(response),
-        );
-      }),
+    serveAsset: Effect.fnUntraced(function* (request: Request, pathname: string) {
+      if (request.method !== "GET" && request.method !== "HEAD") return Option.none();
+      if (
+        files !== undefined &&
+        prerendered !== undefined &&
+        !HashSet.has(files, pathname) &&
+        !HashSet.has(prerendered, pathname) &&
+        !HashSet.has(prerendered, `${pathname}/`)
+      ) {
+        return Option.none();
+      }
+      const response = yield* Effect.tryPromise({
+        try: async () => assets.fetch(request),
+        catch: (cause) => new AssetFetchError({ url: request.url, cause }),
+      }).pipe(Effect.orDie);
+      if (response.status === 404) return Option.none();
+      return Option.some(
+        options?.webResponses === "passthrough"
+          ? HttpServerResponse.raw(response)
+          : HttpServerResponse.fromWeb(response),
+      );
+    }),
   };
 };
 

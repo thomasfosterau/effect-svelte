@@ -8,7 +8,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
-import { runPromise } from "./run.js";
+import { runPromise, runPromiseWith } from "./run.js";
 import { assumeProvided, onErrorOf } from "./unchecked.js";
 
 /** The input SvelteKit passes to a `SubmitFunction` before the request is sent. */
@@ -181,16 +181,14 @@ export interface OnErrorMustAccept<R, Errors> {
  * That is a conditional type on the signature's type parameters, which
  * TypeScript does not resolve inside the function, hence `assumeProvided`.
  */
-const runPromiseWith =
+const runOn =
   (runtime: Option.Option<EnhanceRuntime<never>>) =>
   <A, E>(effect: Effect.Effect<A, E, unknown>): Promise<A> => {
     const provided = assumeProvided(effect);
     return Option.match(runtime, {
       onNone: () => runPromise(provided),
       onSome: (given) =>
-        Context.isContext(given)
-          ? Effect.runPromiseWith(given)(provided)
-          : given.runPromise(provided),
+        Context.isContext(given) ? runPromiseWith(given)(provided) : given.runPromise(provided),
     });
   };
 
@@ -251,7 +249,7 @@ export const makeSubmitFunction = <
   >
 ): SubmitFunction => {
   // `None` when the options, or their runtime, were left out.
-  const run = runPromiseWith(Option.fromUndefinedOr(rest[0]?.runtime));
+  const run = runOn(Option.fromUndefinedOr(rest[0]?.runtime));
   // Each handler is called as a method of the handlers object (`this` is
   // `handlers`), as 0.5.0 called `onSubmit`. `onError` is read once, here. It
   // accepts whatever either handler fails with: `E` is the union of the errors

@@ -49,6 +49,8 @@ import { load, makeUniversalRuntime } from "@thomasfosterau/effect-sveltekit";
 
 The standalone wrappers run on the default per-request runtime, whose services are `SvelteKitServices` (an `HttpClient` backed by the event's `fetch`, the `SvelteKitRequestEvent`, and the cookies / response-headers / locals services). The default remote-function helpers and the optional [`effectKit()` Vite plugin](sveltekit-vite-plugin.md) use that same runtime. To run on your own services, use an [app-wide runtime](#app-wide-runtime) or [bring your own per-request runtime](#bring-your-own-per-request-runtime). The explicit wrappers return real SvelteKit functions, so route `$types` work as usual.
 
+Each wrapper runs its Effect in a span named after the call and the route (`serverLoad /items/[id]`, `action /items/[id]`, `GET /api/items`; `load /items/[id]` for a universal load, `remote query` and the like for a remote function), so a `Tracer` in your runtime's layer traces requests without further code.
+
 ## App-wide runtime
 
 Define your application's Effect services once as a `Layer`; the layer is built lazily on the first request and shared for the lifetime of the server process:
@@ -174,6 +176,8 @@ The squashed cause is matched, so a tagged error that surfaced as a defect is tr
 ### Failing with SvelteKit control flow (`SvelteKit`)
 
 The `SvelteKit` namespace has Effect-native versions of SvelteKit's control-flow calls: `SvelteKit.redirect`, `SvelteKit.error` and `SvelteKit.fail` fail the Effect with a tagged `KitRedirect`, `KitError` or `KitActionFailure` instead of throwing. `SvelteKit.translate`, the default translator, throws the first two as SvelteKit's `redirect()` / `error()` at the request boundary. `SvelteKit.makeTranslator(cases)` composes `translate` with your own cases, which run first; a case handles an error by throwing, and what it returns is ignored.
+
+The three are `Schema.TaggedError` classes, so an instance can also be yielded directly: `yield* new KitError({ status: 404, body: "Not found" })`.
 
 ### Action failures (`fail()` and `translateActionError`)
 

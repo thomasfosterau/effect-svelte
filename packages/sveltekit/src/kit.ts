@@ -58,58 +58,64 @@ import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import { causeToThrowable, throwKitError, type KitErrorBody } from "./internal/error.js";
 
 // ─── Tagged error classes ────────────────────────────────────────────────────
 
-/**
- * An Effect-native redirect. Yield via {@link SvelteKit.redirect}; translated
- * at the request boundary by {@link SvelteKit.translate}.
- */
-export class KitRedirect extends Error {
-  readonly _tag = "KitRedirect" as const;
+/** The statuses SvelteKit's `redirect()` accepts. */
+const RedirectStatus = Schema.Literals([300, 301, 302, 303, 304, 305, 306, 307, 308]);
 
-  constructor(
-    readonly status: 300 | 301 | 302 | 303 | 304 | 305 | 306 | 307 | 308,
-    readonly location: string | URL,
-  ) {
-    super(`Redirect to ${String(location)}`);
-    this.name = "KitRedirect";
+/** A {@link KitErrorBody}: checked as far as being a string or an object. */
+const ErrorBody = Schema.declare(
+  (body): body is KitErrorBody => P.isString(body) || P.isObject(body),
+);
+
+/**
+ * An Effect-native redirect. Yield it (or {@link SvelteKit.redirect}) to fail
+ * with it; translated at the request boundary by {@link SvelteKit.translate}.
+ */
+export class KitRedirect extends Schema.TaggedError<KitRedirect>()("KitRedirect", {
+  status: RedirectStatus,
+  location: Schema.Union([Schema.String, Schema.URL]),
+}) {
+  override get message(): string {
+    return `Redirect to ${String(this.location)}`;
   }
 }
 
 /**
- * An Effect-native HTTP error. Yield via {@link SvelteKit.error}; translated
- * at the request boundary by {@link SvelteKit.translate}.
+ * An Effect-native HTTP error. Yield it (or {@link SvelteKit.error}) to fail
+ * with it; translated at the request boundary by {@link SvelteKit.translate}.
  */
-export class KitError extends Error {
-  readonly _tag = "KitError" as const;
-
-  constructor(
-    readonly status: number,
-    readonly body?: KitErrorBody,
-  ) {
-    super(`HTTP ${status}`);
-    this.name = "KitError";
+export class KitError extends Schema.TaggedError<KitError>()("KitError", {
+  status: Schema.Number,
+  body: Schema.optional(ErrorBody),
+}) {
+  override get message(): string {
+    return `HTTP ${this.status}`;
   }
 }
 
 /**
- * An Effect-native form-action failure. Yield via {@link SvelteKit.fail}; the
- * action wrappers return it to SvelteKit as `fail(status, data)`
- * ({@link SvelteKit.failuresReturned}). Outside a form action nothing can
- * return it, so {@link SvelteKit.translate} throws it as an `EffectCauseError`
- * (a 500).
+ * An Effect-native form-action failure. Yield it (or {@link SvelteKit.fail})
+ * to fail with it; the action wrappers return it to SvelteKit as
+ * `fail(status, data)` ({@link SvelteKit.failuresReturned}). Outside a form
+ * action nothing can return it, so {@link SvelteKit.translate} throws it as an
+ * `EffectCauseError` (a 500).
+ *
+ * `T` types `data` and is not inferred by the constructor: give it as the type
+ * argument, or use {@link SvelteKit.fail}, which infers it.
  */
-export class KitActionFailure<T = undefined> extends Error {
-  readonly _tag = "KitActionFailure" as const;
+export class KitActionFailure<T = unknown> extends Schema.TaggedError<KitActionFailure>()(
+  "KitActionFailure",
+  { status: Schema.Number, data: Schema.Unknown },
+) {
+  declare readonly data: T;
 
-  constructor(
-    readonly status: number,
-    readonly data: T,
-  ) {
-    super(`Action failure ${status}`);
-    this.name = "KitActionFailure";
+  override get message(): string {
+    return `Action failure ${this.status}`;
   }
 
   /**
@@ -186,7 +192,7 @@ export type KitTranslatorCase<Returned = never> = (
 export type ActionFailureOf<E> = DeclaredActionFailure<E>["actionFailure"];
 
 /** The members of an error type that are {@link KitActionFailure}s. */
-type DeclaredActionFailure<E> = Extract<E, KitActionFailure<unknown>>;
+type DeclaredActionFailure<E> = Extract<E, KitActionFailure>;
 
 /** Whether a typed failure is one of its error type's {@link KitActionFailure}s. */
 const isDeclaredActionFailure = <E>(error: E): error is DeclaredActionFailure<E> =>
@@ -247,7 +253,7 @@ export const SvelteKit = {
   redirect: (
     status: 300 | 301 | 302 | 303 | 304 | 305 | 306 | 307 | 308,
     location: string | URL,
-  ): Effect.Effect<never, KitRedirect> => Effect.fail(new KitRedirect(status, location)),
+  ): Effect.Effect<never, KitRedirect> => Effect.fail(new KitRedirect({ status, location })),
 
   /**
    * Fail with an HTTP error. Equivalent to SvelteKit's `error()` but as an
@@ -260,7 +266,7 @@ export const SvelteKit = {
    * ```
    */
   error: (status: number, body?: KitErrorBody): Effect.Effect<never, KitError> =>
-    Effect.fail(new KitError(status, body)),
+    Effect.fail(new KitError({ status, body })),
 
   /**
    * Fail with a form-action failure. Equivalent to SvelteKit's `fail()` but as
@@ -274,7 +280,8 @@ export const SvelteKit = {
   fail: <T extends Record<string, unknown>>(
     status: number,
     data: T,
-  ): Effect.Effect<never, KitActionFailure<T>> => Effect.fail(new KitActionFailure(status, data)),
+  ): Effect.Effect<never, KitActionFailure<T>> =>
+    Effect.fail(new KitActionFailure<T>({ status, data })),
 
   /**
    * The turnkey boundary translator. Throws {@link KitRedirect} as

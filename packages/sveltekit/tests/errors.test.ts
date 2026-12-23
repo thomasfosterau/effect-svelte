@@ -179,7 +179,7 @@ describe("Errors.toSvelteKit", () => {
   });
 
   it("still passes the Kit control-flow errors through by default", () => {
-    const thrown = httpErrorFor(Cause.fail(new KitError(418, "teapot")));
+    const thrown = httpErrorFor(Cause.fail(new KitError({ status: 418, body: "teapot" })));
     expect(thrown.status).toBe(418);
   });
 

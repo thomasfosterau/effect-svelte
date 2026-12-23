@@ -199,7 +199,6 @@ const originOf = (request: HttpServerRequest.HttpServerRequest, config: HandlerC
   return port ? `${protocol}://${host.split(":")[0]}:${port}` : `${protocol}://${host}`;
 };
 
-/** Resolve the client address, honouring ADDRESS_HEADER / XFF_DEPTH if configured. */
 /**
  * The client address in an `X-Forwarded-For` value: the entry `xffDepth` hops
  * from the right, or the leftmost one when `xffDepth` is out of range.
@@ -210,6 +209,7 @@ const forwardedForAddress = (value: string, xffDepth: number): string => {
   return addresses[inRange ? addresses.length - xffDepth : 0] ?? "";
 };
 
+/** Resolve the client address, honouring ADDRESS_HEADER / XFF_DEPTH if configured. */
 const clientAddressOf = (
   request: HttpServerRequest.HttpServerRequest,
   config: HandlerConfig,
@@ -329,36 +329,37 @@ const payloadTooLarge = HttpServerResponse.text("Payload Too Large", { status: 4
  * NodeRuntime.runMain(Layer.launch(serverLayer));
  * ```
  */
-export const makeHandler = (
+export const makeHandler: (
   options: SvelteKitHandlerOptions,
-): Effect.Effect<SvelteKitHttpApp, never, SvelteKitHttpAppServices> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const context = yield* Effect.context();
+) => Effect.Effect<SvelteKitHttpApp, never, SvelteKitHttpAppServices> = Effect.fn(
+  "effect-sveltekit/makeHandler",
+)(function* (options: SvelteKitHandlerOptions) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const context = yield* Effect.context();
 
-    const serverDir = path.join(options.dir, "server");
+  const serverDir = path.join(options.dir, "server");
 
-    const assetConfig = {
-      dir: options.dir,
-      appPath: options.appPath,
-      prerendered: options.prerendered,
-    };
+  const assetConfig = {
+    dir: options.dir,
+    appPath: options.appPath,
+    prerendered: options.prerendered,
+  };
 
-    // `options` is passed through whole, so an `env` / `envPrefix` the caller
-    // omitted stays omitted; the neutral core ignores the file-system keys.
-    return yield* makeHandlerWith<SvelteKitHttpAppServices>({
-      ...options,
-      // `read` backs the `read()` helper from `$app/server`, streaming server
-      // assets from the build output.
-      read: (file) => Stream.toReadableStreamWith(fs.stream(path.join(serverDir, file)), context),
-      assets: AssetSource.fileSystem(
-        options.clientFiles === undefined
-          ? assetConfig
-          : { ...assetConfig, files: options.clientFiles },
-      ),
-    });
+  // `options` is passed through whole, so an `env` / `envPrefix` the caller
+  // omitted stays omitted; the neutral core ignores the file-system keys.
+  return yield* makeHandlerWith<SvelteKitHttpAppServices>({
+    ...options,
+    // `read` backs the `read()` helper from `$app/server`, streaming server
+    // assets from the build output.
+    read: (file) => Stream.toReadableStreamWith(fs.stream(path.join(serverDir, file)), context),
+    assets: AssetSource.fileSystem(
+      options.clientFiles === undefined
+        ? assetConfig
+        : { ...assetConfig, files: options.clientFiles },
+    ),
   });
+});
 
 /**
  * The SvelteKit server's `init` or `respond` rejected. SvelteKit turns a
@@ -407,10 +408,12 @@ export class SvelteKitServerError extends Schema.TaggedError<SvelteKitServerErro
  * };
  * ```
  */
-export const makeHandlerWith = <RAssets = never>(
+export const makeHandlerWith: <RAssets = never>(
   options: SvelteKitNeutralHandlerOptions<RAssets>,
-): Effect.Effect<SvelteKitHttpApp<RAssets>> =>
-  Effect.gen(function* () {
+) => Effect.Effect<SvelteKitHttpApp<RAssets>> = Effect.fn("effect-sveltekit/makeHandlerWith")(
+  function* <RAssets>(
+    options: SvelteKitNeutralHandlerOptions<RAssets>,
+  ): Effect.fn.Return<SvelteKitHttpApp<RAssets>> {
     const config = yield* handlerConfig(options.envPrefix ?? "").pipe(Effect.orDie);
     const bodySizeLimit = options.bodySizeLimit ?? config.bodySizeLimit;
 
@@ -488,7 +491,8 @@ export const makeHandlerWith = <RAssets = never>(
         ? HttpServerResponse.raw(web)
         : HttpServerResponse.fromWeb(web);
     });
-  });
+  },
+);
 
 /**
  * Convert a SvelteKit `HttpApp` to a Web `fetch` handler, providing the asset
