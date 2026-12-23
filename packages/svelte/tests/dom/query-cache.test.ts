@@ -143,6 +143,25 @@ describe("keyed useQuery cache", () => {
     }),
   );
 
+  it.effect("a failed fetch is not fresh: the next mount retries it", () =>
+    Effect.gen(function* () {
+      const runtime = yield* makeRuntime();
+      const key = nextKey();
+      // Fails the first time only.
+      const flaky = counterQuery.pipe(
+        Effect.filterOrFail(
+          (count) => count > 1,
+          () => new ForeignError("first fetch"),
+        ),
+      );
+      const a = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
+      yield* runAsync(() => expect.poll(() => tagText(a.target)).toBe("Failure"));
+
+      const b = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(b.target))).toBe("2");
+    }),
+  );
+
   it.effect("an entry with no subscribers is garbage-collected after idleTimeToLive", () =>
     Effect.gen(function* () {
       const runtime = yield* makeRuntime();

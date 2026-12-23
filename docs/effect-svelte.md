@@ -87,7 +87,7 @@ An option a caller has no value for is omitted, not passed as `undefined` (`{ ru
 
 Pass a `key` to join the shared query cache: components using the same key share one fetch (in-flight requests are de-duplicated), one result, and invalidation. Option names and semantics follow `effect/ui`'s `Query` where they translate:
 
-- `staleTime` — how long an entry is fresh; mounting a component whose key is still fresh does not refetch (default `0`: always stale).
+- `staleTime` — how long an entry is fresh; mounting a component whose key is still fresh does not refetch (default `0`: always stale). Only a successful fetch makes an entry fresh; a failed one is retried by the next mount, focus or reconnect.
 - `idleTimeToLive` — an entry with no subscribers is garbage-collected after this idle period (default 5 minutes).
 - `refetchInterval` — refetch on this interval while mounted, on the runtime's clock (`TestClock` in tests).
 - `refetchOnWindowFocus` / `refetchOnReconnect` — refetch a stale entry on `visibilitychange`/`online` (default `true`).
