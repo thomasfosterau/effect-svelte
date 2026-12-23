@@ -15,7 +15,7 @@ import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { effectTransport, effectTransporters } from "../src/effect-transport.js";
+import { effectTransport, effectTransporters } from "../src/internal/effect-transport.js";
 
 /** A value sent the way SvelteKit sends `load` data: devalue with the hook's reducers and revivers. */
 const roundTrip = <A>(hooks: Transport, value: A): A =>

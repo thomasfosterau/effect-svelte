@@ -10,10 +10,10 @@ import {
   SvelteKitCookies,
   SvelteKitLocals,
   SvelteKitResponseHeaders,
-  requestServicesFrom,
   requestServicesLayer,
-} from "../src/request-services.js";
-import { SvelteKitRequestEvent } from "../src/runtime.js";
+} from "../src/RequestServices.js";
+import { requestServicesFrom } from "../src/internal/request-layer.js";
+import { SvelteKitRequestEvent } from "../src/SvelteKitRuntime.js";
 import { mockEvent } from "./fixtures/request-event.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 

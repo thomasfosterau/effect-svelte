@@ -2,7 +2,7 @@
  * Run/settle helpers for the remote-function wrappers, factored out so they can
  * be unit-tested without importing `$app/server` (a SvelteKit virtual module
  * unavailable outside an app build). The `$app/server`-dependent resolvers live
- * in `remote-functions.ts`; this module only deals in `Exit`s.
+ * in `server/RemoteFunction.ts`; this module only deals in `Exit`s.
  */
 
 import type { RemoteFormInvalidField as InvalidField } from "$app/server";
@@ -10,7 +10,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { SvelteKit } from "../kit.js";
+import * as SvelteKit from "../SvelteKit.js";
 import { attachRemoteError, encodeRemoteError, type RemoteErrorSchema } from "./remote-error.js";
 import * as Settle from "./settle.js";
 

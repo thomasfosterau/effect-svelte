@@ -33,11 +33,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
-import { type ServerRuntime, type UniversalRuntime } from "../app-runtime.js";
-import { defaultServerRuntime, defaultUniversalRuntime } from "./default-runtime.js";
+import type { ServerRuntime } from "../server/ServerRuntime.js";
+import { defaultServerRuntime } from "./default-runtime.js";
 import { runPromiseExit } from "./run.js";
 import { settle } from "./settle.js";
 import { assumeProvided } from "./unchecked.js";
+import { defaultUniversalRuntime, type UniversalRuntime } from "./universal-runtime.js";
 
 /**
  * The Effect form of a user export. It succeeds with `A`, what SvelteKit's own

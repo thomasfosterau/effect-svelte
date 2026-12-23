@@ -3,8 +3,8 @@
   import type * as Stream from "effect/Stream";
   import type * as SubscriptionRef from "effect/SubscriptionRef";
   import type { RuntimeLike } from "../../src/internal/run.js";
-  import { useLiveStream } from "../../src/live-stream.svelte.js";
-  import { useSubscriptionRef } from "../../src/subscription.svelte.js";
+  import { useLiveStream } from "../../src/LiveStream.svelte.js";
+  import { useSubscriptionRef } from "../../src/Subscription.svelte.js";
 
   let {
     runtime,

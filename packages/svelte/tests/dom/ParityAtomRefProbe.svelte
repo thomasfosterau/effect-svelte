@@ -1,6 +1,6 @@
 <script lang="ts">
   import { AtomRef } from "effect/reactivity";
-  import { useAtomRef, useAtomRefProp, useAtomRefPropValue } from "../../src/atom.svelte.js";
+  import { useAtomRef, useAtomRefProp, useAtomRefPropValue } from "../../src/AtomHooks.svelte.js";
 
   interface Doc {
     title: string;

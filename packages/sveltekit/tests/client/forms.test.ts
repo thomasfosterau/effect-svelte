@@ -22,14 +22,14 @@ import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect, expectTypeOf } from "vite-plus/test";
-import * as Forms from "../../src/forms.js";
+import * as Forms from "../../src/client/Forms.js";
 import type {
   EnhanceHandlers,
   EnhanceOptions,
   EnhanceOptionsArgs,
   EnhanceRuntime,
   SubmitInput,
-} from "../../src/forms.js";
+} from "../../src/client/Forms.js";
 import { formsStubs, resetFormsStubs } from "./fixtures/app-forms.js";
 import { rejectedDeserialize, rejectedEnhance } from "./fixtures/rejected-calls.js";
 import type { Rejected, RejectedSubmit } from "./fixtures/rejected-calls.js";

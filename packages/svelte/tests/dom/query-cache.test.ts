@@ -17,7 +17,7 @@ import {
   useInfiniteQuery,
   useQuery,
   type UseQueryOptions,
-} from "../../src/index.js";
+} from "../../src/Query.svelte.js";
 import { entries } from "../../src/internal/query-cache.svelte.js";
 import { flush, makeMounter, text } from "./helpers.js";
 import { ForeignError } from "../fixtures/foreign-error.js";

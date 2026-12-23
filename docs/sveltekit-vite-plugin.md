@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-sveltekit`: the `effectKit()` Vite plugin
 
-The [explicit wrappers](sveltekit-server.md#the-wrappers) are the primary API. The `effectKit()` Vite plugin (from `@thomasfosterau/effect-sveltekit/vite`) is an optional convenience on top of them: route files export bare Effects and the plugin wraps them. It needs `vite`, an optional peer of the package.
+The [explicit wrappers](sveltekit-server.md#the-wrappers) are the primary API. The `effectKit()` Vite plugin (from `@thomasfosterau/effect-sveltekit/Vite`) is an optional convenience on top of them: route files export bare Effects and the plugin wraps them. It needs `vite`, an optional peer of the package.
 
 - [Set-up](#set-up)
 - [What it does](#what-it-does)
@@ -12,7 +12,7 @@ The [explicit wrappers](sveltekit-server.md#the-wrappers) are the primary API. T
 ```ts
 // vite.config.ts
 import { sveltekit } from "@sveltejs/kit/vite";
-import { effectKit } from "@thomasfosterau/effect-sveltekit/vite";
+import { effectKit } from "@thomasfosterau/effect-sveltekit/Vite";
 
 export default {
   plugins: [effectKit(), sveltekit()],

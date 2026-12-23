@@ -5,7 +5,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import { optionTransporter, transport } from "../src/transport.js";
+import { optionTransporter, transport } from "../src/internal/transport.js";
 
 /**
  * A value sent the way SvelteKit sends `load` and remote-function data: through

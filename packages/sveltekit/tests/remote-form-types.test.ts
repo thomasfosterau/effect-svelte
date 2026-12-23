@@ -9,10 +9,10 @@ import type {
 } from "$app/server";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type { CommandFn, FormFn, PrerenderFn, QueryFn } from "../src/remote-functions.js";
+import type { CommandFn, FormFn, PrerenderFn, QueryFn } from "../src/server/RemoteFunction.js";
 import type { RemoteErrorChannel } from "../src/internal/remote-error.js";
 
-// The helpers are `declare`d (never constructed) so importing `remote-functions.ts`
+// The helpers are `declare`d (never constructed) so importing `RemoteFunction.ts`
 // — and its `$app/server` dependency — costs nothing at runtime. The assertions
 // below live inside `typeChecks`, which is exported (so it isn't flagged unused)
 // but never invoked: the helper calls are type-checked, never executed.

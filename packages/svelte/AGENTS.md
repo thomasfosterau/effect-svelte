@@ -1,6 +1,6 @@
 # packages/svelte — `@thomasfosterau/effect-svelte`
 
-Effect integration for Svelte 5 runes: an ambient runtime (`provideRuntime` / `getRuntime`), rune hooks that run Effects for a component (`useEffect`, `useDerived`, `useQuery`, `useMutation`, `useLiveStream`, …), bridges to `effect/reactivity` atoms and `Reactivity`, and `Store` / `emitter` adapters, and the `effect/ui` mounts (`effectUi`, `useEffectUi`, `useEffectUiHydrate`). One entry: `.` (`src/index.ts`).
+Effect integration for Svelte 5 runes: an ambient runtime (`provideRuntime` / `getRuntime`), rune hooks that run Effects for a component (`useEffect`, `useDerived`, `useQuery`, `useMutation`, `useLiveStream`, …), bridges to `effect/reactivity` atoms and `Reactivity`, and `Store` / `SignalEmitter` adapters, and the `effect/ui` mounts (`effectUi`, `useEffectUi`, `useEffectUiHydrate`). The root (`src/index.ts`) exports every module as a namespace, and each is a subpath too.
 
 ## Boundary
 
@@ -9,6 +9,7 @@ Effect integration for Svelte 5 runes: an ambient runtime (`provideRuntime` / `g
 
 ## Invariants
 
+- **One PascalCase file per public module**, directly under `src/`, exported from `index.ts` as a namespace and listed in `exports`; `tests/exports.test.ts` guards both. A name one of Effect's modules has gets a `Hooks` suffix (`StreamHooks`, not `Stream`). Everything a public module exports is API: shared helpers go in `src/internal/`.
 - **Runes live in `*.svelte.ts`.** Any module that uses `$state` / `$derived` / `$effect` is named `*.svelte.ts`, and `pack.unbundle` keeps that name (`*.svelte.js`) in `dist/` so the consumer's Svelte compiler processes it.
 - **Hooks expose `.current`**, typed as `AsyncResult` from `effect/reactivity/AsyncResult` for result-producing hooks — the Svelte 5 `MediaQuery` / `fromStore` convention.
 - **A hook's fiber is scoped to its component.** Every hook interrupts its work when the component is destroyed (or its dependencies change); tests in `tests/dom/` pin this with `mount` / `unmount`.

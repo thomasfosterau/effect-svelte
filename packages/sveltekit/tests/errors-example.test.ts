@@ -8,9 +8,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 // ---- example start ----
 import type { ServerLoadEvent } from "@sveltejs/kit";
-import * as Errors from "../src/errors.js";
-import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
-import { TestRequestEvent } from "../src/testing.js";
+import * as Errors from "../src/server/Errors.js";
+import * as RequestRuntime from "../src/server/RequestRuntime.js";
+import { makeRuntimeAdapter } from "../src/server/RequestRuntime.js";
+import { TestRequestEvent } from "../src/Testing.js";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 

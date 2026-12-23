@@ -1,6 +1,6 @@
 <script lang="ts">
   import { AsyncResult, type Atom } from "effect/reactivity";
-  import { useAtomPromise } from "../../src/atom.svelte.js";
+  import { useAtomPromise } from "../../src/AtomHooks.svelte.js";
 
   let { atom }: { atom: Atom.Atom<AsyncResult.AsyncResult<string>> } = $props();
 

@@ -7,7 +7,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as HttpClient from "effect/http/HttpClient";
-import { makeServerRuntime, makeUniversalRuntime } from "../src/app-runtime.js";
+import { makeServerRuntime } from "../src/server/ServerRuntime.js";
+import { makeUniversalRuntime } from "../src/UniversalRuntime.js";
 import { defaultServerRuntime } from "../src/internal/default-runtime.js";
 import { EffectCauseError } from "../src/internal/error.js";
 import {

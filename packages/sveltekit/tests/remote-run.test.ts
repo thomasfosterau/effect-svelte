@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import { type FormErrorMapper, makeRunHelpers, traced } from "../src/internal/remote-run.js";
-import { SvelteKit } from "../src/kit.js";
+import * as SvelteKit from "../src/SvelteKit.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 /** The `issue` helper a remote form handler receives. */

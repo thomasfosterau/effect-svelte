@@ -25,7 +25,7 @@
 import type { Reroute } from "@sveltejs/kit/hooks";
 import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
-import { defaultUniversalRuntime } from "./internal/default-runtime.js";
+import { defaultUniversalRuntime } from "./internal/universal-runtime.js";
 
 /**
  * Wraps an Effect-based function as the SvelteKit universal
@@ -69,7 +69,7 @@ export {
   type MarkerTransporterOptions,
   type TransportEntry,
   type TransportOf,
-} from "./transport.js";
+} from "./internal/transport.js";
 
 /**
  * The transporters for Effect's data types (`Option`, `Result`, `Exit`,
@@ -90,10 +90,10 @@ export {
   hashMapTransporter,
   hashSetTransporter,
   redactedTransporter,
-} from "./effect-transport.js";
+} from "./internal/effect-transport.js";
 
 /**
  * The `transport` entry for the {@link ResponseHeaders} response-headers buffer
  * (`Hooks.transport({ ResponseHeaders: Hooks.responseHeadersTransporter })`).
  */
-export { responseHeadersTransporter } from "./response-headers.js";
+export { responseHeadersTransporter } from "./ResponseHeaders.js";

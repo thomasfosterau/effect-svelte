@@ -234,47 +234,55 @@ describe('"sideEffects": false', () => {
     "a single named import from the root entry keeps only what it reaches",
     async () => {
       const code =
-        'import { ResponseHeaders } from "$pkg"; export const headers = new ResponseHeaders();';
-      expect(await bundledModules(code)).toEqual(["src/response-headers.ts", "src/transport.ts"]);
+        'import { ResponseHeaders } from "$pkg"; export const headers = new ResponseHeaders.ResponseHeaders();';
+      expect(await bundledModules(code)).toEqual([
+        "src/ResponseHeaders.ts",
+        "src/internal/transport.ts",
+      ]);
       // Control: without the flag the same import keeps the runtime and request services.
       expect(await bundledModules(code, { moduleSideEffects: true })).toEqual(
-        expect.arrayContaining(["src/runtime.ts", "src/request-services.ts", "src/kit.ts"]),
+        expect.arrayContaining([
+          "src/SvelteKitRuntime.ts",
+          "src/RequestServices.ts",
+          "src/SvelteKit.ts",
+        ]),
       );
     },
     bundleTimeout,
   );
 
   it.effect(
-    "the README's ResponseHeaders recipe, packed, keeps only what it reaches",
+    "the docs' ResponseHeaders recipe, packed, keeps only what it reaches",
     () =>
       Effect.gen(function* () {
-        // packages/sveltekit/README.md, the universal `src/hooks.ts` recipe.
+        // docs/sveltekit-hooks.md, the universal `src/hooks.ts` recipe.
         const recipe = `import { transport, responseHeadersTransporter } from "$pkg";
       export const hooks = transport({ ResponseHeaders: responseHeadersTransporter });`;
-        // Control: the same recipe through the `Hooks` namespace. The packed build
-        // turns `export * as Hooks` into one object, which keeps `Hooks.reroute`
-        // and the default universal runtime behind it; that is why the root entry
-        // also exports the members by name.
+        const kept = yield* packedModules([recipe], "Hooks.js");
+        expect(kept).toEqual([["ResponseHeaders.js", "internal/transport.js"]]);
+        // Control: the same recipe through the root entry's `Hooks` namespace. The
+        // packed build turns `export * as Hooks` into one object, which keeps
+        // `Hooks.reroute` and the default universal runtime behind it; that is why
+        // the docs import the members from the `./Hooks` subpath.
         const viaNamespace = `import { Hooks } from "$pkg";
       export const hooks = Hooks.transport({ ResponseHeaders: Hooks.responseHeadersTransporter });`;
-        const [flat, namespaced] = yield* packedModules([recipe, viaNamespace]);
-        expect(flat).toEqual(["response-headers.js", "transport.js"]);
-        expect(namespaced).toContain("internal/default-runtime.js");
+        const [namespaced] = yield* packedModules([viaNamespace]);
+        expect(namespaced).toContain("internal/universal-runtime.js");
       }),
     bundleTimeout,
   );
 
   it.effect(
-    "a named import from ./client, packed, keeps only what it reaches",
+    "a named import from ./client/Navigation, packed, keeps only what it reaches",
     () =>
       Effect.gen(function* () {
-        // A browser bundle's `goto`: the flat export keeps only
-        // `Navigation.js`, while the namespace's `__exportAll` object also
-        // keeps the lifecycle members and the event registry behind them.
-        const flat = `import { goto } from "$pkg"; export const go = goto;`;
+        const code = `import { goto } from "$pkg"; export const go = goto;`;
+        const kept = yield* packedModules([code], "client/Navigation.js");
+        expect(kept).toEqual([["client/Navigation.js"]]);
+        // Control: the namespace also keeps the lifecycle members and the event
+        // registry behind them.
         const viaNamespace = `import { Navigation } from "$pkg"; export const go = Navigation.goto;`;
-        const [named, namespaced] = yield* packedModules([flat, viaNamespace], "client.js");
-        expect(named).toEqual(["Navigation.js"]);
+        const [namespaced] = yield* packedModules([viaNamespace], "client/index.js");
         expect(namespaced).toContain("internal/navigation-events.js");
       }),
     bundleTimeout,

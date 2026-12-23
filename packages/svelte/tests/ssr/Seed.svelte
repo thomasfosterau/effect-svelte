@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import * as Stream from "effect/Stream";
   import type { RuntimeLike } from "../../src/internal/run.js";
-  import { useLiveStream } from "../../src/live-stream.svelte.js";
+  import { useLiveStream } from "../../src/LiveStream.svelte.js";
 
   let { initial, runtime }: { initial: string; runtime: RuntimeLike<never> } = $props();
 

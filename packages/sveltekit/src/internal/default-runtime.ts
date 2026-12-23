@@ -1,21 +1,12 @@
 /**
- * Lazily-created default runtimes (no application layer) backing the package's
- * standalone helpers — the `serverLoad` / `action` / `load` wrappers and the
- * `Hooks` namespaces.
- *
- * They live in their own module so the entry points (`server.ts`,
- * `universal.ts`) and the `Hooks` modules they re-export can all share a single
- * instance without importing one another (which would be circular).
+ * The shared default server runtime (no application layer) behind the standalone
+ * route wrappers, the server `Hooks` and `RemoteFunction`. It has a module of
+ * its own so that they share one instance without importing one another.
  */
 
-import { type ServerRuntime, type UniversalRuntime } from "../app-runtime.js";
-import * as AppRuntime from "../app-runtime.js";
+import type { ServerRuntime } from "../server/ServerRuntime.js";
+import * as AppRuntime from "../server/ServerRuntime.js";
 import { lazy } from "./lazy.js";
 
 /** The shared default server runtime, created on first use. */
 export const defaultServerRuntime: () => ServerRuntime = lazy(() => AppRuntime.makeServerRuntime());
-
-/** The shared default universal runtime, created on first use. */
-export const defaultUniversalRuntime: () => UniversalRuntime = lazy(() =>
-  AppRuntime.makeUniversalRuntime(),
-);

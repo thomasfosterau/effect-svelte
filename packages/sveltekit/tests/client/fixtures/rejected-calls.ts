@@ -15,7 +15,7 @@
 import type { SubmitFunction } from "$app/forms";
 import type * as Effect from "effect/Effect";
 import { assert } from "vite-plus/test";
-import type { EnhanceHandlers, ResultOptions, SubmitInput } from "../../../src/forms.js";
+import type { EnhanceHandlers, ResultOptions, SubmitInput } from "../../../src/client/Forms.js";
 
 /** The type of a call that the function's own signature does not accept. */
 export interface Rejected {

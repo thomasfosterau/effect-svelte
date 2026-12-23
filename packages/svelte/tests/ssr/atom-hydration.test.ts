@@ -3,7 +3,7 @@ import { render } from "svelte/server";
 import { AsyncResult, Atom, Hydration } from "effect/reactivity";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { makeAtomRegistry } from "../../src/atom.svelte.js";
+import { makeAtomRegistry } from "../../src/AtomHooks.svelte.js";
 import AtomHydrationSsr from "./AtomHydrationSsr.svelte";
 
 describe("atom SSR hydration", () => {

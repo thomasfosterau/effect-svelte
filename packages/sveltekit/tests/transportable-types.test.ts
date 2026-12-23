@@ -8,9 +8,9 @@ import type * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
-import type { effectTransport } from "../src/effect-transport.js";
-import type { Transportable, TransportedBy } from "../src/transportable.js";
-import type { transport } from "../src/transport.js";
+import type { effectTransport } from "../src/internal/effect-transport.js";
+import type { Transportable, TransportedBy } from "../src/Transportable.js";
+import type { transport } from "../src/internal/transport.js";
 
 class User extends Schema.Class<User>("User")({ id: Schema.String }) {
   greet(): string {

@@ -9,7 +9,7 @@ SvelteKit's hook files (`src/hooks.ts`, `src/hooks.server.ts`, `src/hooks.client
 
 ## Hooks as Effects (`Hooks`)
 
-Every SvelteKit hook has an explicit Effect wrapper, grouped into a `Hooks` namespace per hook file (mirroring the [Vite plugin's auto-wrap table](sveltekit-vite-plugin.md#supported-exports)). The universal members are also exported by name from the root entry; prefer those in `src/hooks.ts` (see [Import the universal helpers by name](#import-the-universal-helpers-by-name) for why):
+Every SvelteKit hook has an explicit Effect wrapper, grouped into a `Hooks` namespace per hook file (mirroring the [Vite plugin's auto-wrap table](sveltekit-vite-plugin.md#supported-exports)). In `src/hooks.ts`, import the universal members by name from `@thomasfosterau/effect-sveltekit/Hooks` (see [Import the universal helpers by name](#import-the-universal-helpers-by-name) for why):
 
 | Import path                               | `Hooks` members                                                                                                                                                    | Runs on                                          |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
@@ -19,7 +19,7 @@ Every SvelteKit hook has an explicit Effect wrapper, grouped into a `Hooks` name
 
 ```ts
 // src/hooks.ts
-import { reroute as effectReroute } from "@thomasfosterau/effect-sveltekit";
+import { reroute as effectReroute } from "@thomasfosterau/effect-sveltekit/Hooks";
 import { Effect } from "effect";
 
 export const reroute = effectReroute((event) =>
@@ -72,7 +72,7 @@ SvelteKit's universal `transport` hook moves non-POJO values from server `load`s
 
 ```ts
 // src/hooks.ts
-import { effectTransport } from "@thomasfosterau/effect-sveltekit";
+import { effectTransport } from "@thomasfosterau/effect-sveltekit/Hooks";
 import { User } from "$lib/user"; // a Schema.Class
 
 export const transport = effectTransport({ User });
@@ -100,7 +100,7 @@ Register the hook, and `serverLoad`, `action` and `actions` (the defaults from `
 
 ```ts
 // src/hooks.ts, after the hook
-declare module "@thomasfosterau/effect-sveltekit" {
+declare module "@thomasfosterau/effect-sveltekit/Transportable" {
   interface Register {
     transport: typeof transport;
   }
@@ -126,7 +126,10 @@ Register `optionTransporter` once and any `Option` crosses the boundary, whateve
 
 ```ts
 // src/hooks.ts
-import { optionTransporter, transport as buildTransport } from "@thomasfosterau/effect-sveltekit";
+import {
+  optionTransporter,
+  transport as buildTransport,
+} from "@thomasfosterau/effect-sveltekit/Hooks";
 
 export const transport = buildTransport({ Option: optionTransporter });
 ```
@@ -165,11 +168,14 @@ declare global {
 }
 
 // src/hooks.ts
-import { effectTransport, responseHeadersTransporter } from "@thomasfosterau/effect-sveltekit";
+import {
+  effectTransport,
+  responseHeadersTransporter,
+} from "@thomasfosterau/effect-sveltekit/Hooks";
 export const transport = effectTransport({ ResponseHeaders: responseHeadersTransporter });
 
 // src/hooks.server.ts
-import { ResponseHeaders } from "@thomasfosterau/effect-sveltekit";
+import { ResponseHeaders } from "@thomasfosterau/effect-sveltekit/ResponseHeaders";
 import type { Handle } from "@sveltejs/kit/hooks";
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -187,4 +193,4 @@ export const load = ({ locals }) => ({ headers: locals.headers });
 
 ## Import the universal helpers by name
 
-Import the universal hook helpers by name, as above, rather than through the `Hooks` namespace. `src/hooks.ts` runs on every page, and the published build turns `Hooks` into a single object: `Hooks.transport` keeps `Hooks.reroute` and the default universal runtime (with Effect's `HttpClient`, `Stream` and `ManagedRuntime`) in the client bundle, while the named imports keep only the transport helpers. The same holds for `Remote`, whose members are also root exports (`callQuery`, `callCommand`, …).
+Import the universal hook helpers by name, as above, rather than through the `Hooks` namespace. `src/hooks.ts` runs on every page, and the published build turns `Hooks` into a single object: `Hooks.transport` keeps `Hooks.reroute` and the default universal runtime (with Effect's `HttpClient`, `Stream` and `ManagedRuntime`) in the client bundle, while the named imports from `…/Hooks` keep only the transport helpers. The same holds for `Remote`, whose members are named exports of `@thomasfosterau/effect-sveltekit/Remote` (`callQuery`, `callCommand`, …).

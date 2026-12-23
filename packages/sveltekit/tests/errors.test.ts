@@ -10,11 +10,12 @@ import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { afterEach, assert, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
-import * as Errors from "../src/errors.js";
+import * as Errors from "../src/server/Errors.js";
 import { EffectCauseError } from "../src/internal/error.js";
-import { KitError } from "../src/kit.js";
-import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
-import { TestRequestEvent } from "../src/testing.js";
+import { KitError } from "../src/SvelteKit.js";
+import * as RequestRuntime from "../src/server/RequestRuntime.js";
+import { makeRuntimeAdapter } from "../src/server/RequestRuntime.js";
+import { TestRequestEvent } from "../src/Testing.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 class NotFound extends Schema.TaggedError<NotFound>()("NotFound", {

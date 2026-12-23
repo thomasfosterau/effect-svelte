@@ -20,7 +20,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { tick } from "svelte";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import { getAtomRegistry, invalidateAtomKeys, makeAtomRegistry } from "../../src/atom.svelte.js";
+import {
+  getAtomRegistry,
+  invalidateAtomKeys,
+  makeAtomRegistry,
+} from "../../src/AtomHooks.svelte.js";
 import AtomProbe from "./AtomProbe.svelte";
 import WritableAtomProbe from "./WritableAtomProbe.svelte";
 import { flush, makeMounter, text } from "./helpers.js";

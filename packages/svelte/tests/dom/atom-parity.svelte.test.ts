@@ -12,7 +12,7 @@ import { Atom } from "effect/reactivity";
 import * as AtomRef from "effect/reactivity/AtomRef";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import { makeAtomRegistry } from "../../src/atom.svelte.js";
+import { makeAtomRegistry } from "../../src/AtomHooks.svelte.js";
 import ParityAtomRefProbe from "./ParityAtomRefProbe.svelte";
 import ParityInitialValuesProbe from "./ParityInitialValuesProbe.svelte";
 import ParityMountProbe from "./ParityMountProbe.svelte";
@@ -213,7 +213,7 @@ describe("ScopedAtom", () => {
 
   it("use() outside provide() throws ScopedAtomUnavailable", async () => {
     const { Atom: A } = await import("effect/reactivity");
-    const { ScopedAtom } = await import("../../src/atom.svelte.js");
+    const ScopedAtom = await import("../../src/ScopedAtom.js");
     const Counter = ScopedAtom.make((start: number) => A.make(start));
 
     expect(() => mounter.mount(ParityScopedChild, { counter: Counter })).toThrow(

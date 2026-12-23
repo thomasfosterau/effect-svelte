@@ -10,7 +10,7 @@ import {
   getAtomRegistry,
   invalidateAtomKeys,
   makeAtomRegistry,
-} from "../src/atom.svelte.js";
+} from "../src/AtomHooks.svelte.js";
 
 describe("atom registry on the server", () => {
   it("throws when the implicit registry is reached outside the browser", () => {

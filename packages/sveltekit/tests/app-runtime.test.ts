@@ -7,9 +7,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as HttpClient from "effect/http/HttpClient";
-import { makeServerRuntime, makeUniversalRuntime } from "../src/app-runtime.js";
+import { makeServerRuntime } from "../src/server/ServerRuntime.js";
+import { makeUniversalRuntime } from "../src/UniversalRuntime.js";
 import { EffectCauseError } from "../src/internal/error.js";
-import { SvelteKitRequestEvent } from "../src/runtime.js";
+import { SvelteKitRequestEvent } from "../src/SvelteKitRuntime.js";
 import { mockEvent, mockLoadEvent, toServerLoadEvent } from "./fixtures/request-event.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 

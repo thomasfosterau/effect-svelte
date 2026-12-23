@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import * as Navigation from "../../src/Navigation.js";
+import * as Navigation from "../../src/client/Navigation.js";
 import { navigationStubs, resetNavigationStubs } from "./fixtures/app-navigation.js";
 import { ForeignError } from "../fixtures/foreign-error.js";
 

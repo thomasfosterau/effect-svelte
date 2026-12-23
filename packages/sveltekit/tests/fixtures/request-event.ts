@@ -6,7 +6,7 @@
  */
 
 import type { Cookies, LoadEvent, RequestEvent, ServerLoadEvent } from "@sveltejs/kit";
-import { TestRequestEvent } from "../../src/testing.js";
+import { TestRequestEvent } from "../../src/Testing.js";
 
 /** Options for {@link mockEvent}. */
 export interface MockEventOptions {

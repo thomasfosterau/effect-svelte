@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import { markerTransporter, transport, transporter } from "../src/transport.js";
+import { markerTransporter, transport, transporter } from "../src/internal/transport.js";
 
 /** Narrow away the `false` branch of an `encode` result (asserting it matched). */
 const encoded = <U>(value: false | U): U => {

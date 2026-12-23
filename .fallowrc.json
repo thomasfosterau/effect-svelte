@@ -38,12 +38,9 @@
       {
         "name": "kit-server",
         "patterns": [
-          "packages/sveltekit/src/server.ts",
           "packages/sveltekit/src/server/**",
-          "packages/sveltekit/src/errors.ts",
-          "packages/sveltekit/src/remote-functions.ts",
-          "packages/sveltekit/src/request-parse.ts",
-          "packages/sveltekit/src/streamed-load.ts",
+          "packages/sveltekit/src/internal/default-runtime.ts",
+          "packages/sveltekit/src/internal/run-for-request.ts",
           "packages/sveltekit/src/internal/remote-run.ts",
           "packages/sveltekit/src/internal/remote-validators.ts",
           "packages/sveltekit/src/internal/sse.ts"
@@ -52,25 +49,22 @@
       {
         "name": "kit-client",
         "patterns": [
-          "packages/sveltekit/src/client.ts",
           "packages/sveltekit/src/client/**",
-          "packages/sveltekit/src/Navigation.ts",
-          "packages/sveltekit/src/State.ts",
-          "packages/sveltekit/src/forms.ts",
-          "packages/sveltekit/src/realtime.ts",
-          "packages/sveltekit/src/remote-reactive.svelte.ts",
           "packages/sveltekit/src/internal/app-state.ts",
           "packages/sveltekit/src/internal/enhance.ts",
           "packages/sveltekit/src/internal/navigation-events.ts",
           "packages/sveltekit/src/internal/watch.svelte.ts"
         ]
       },
-      { "name": "kit-adapter", "patterns": ["packages/sveltekit/src/adapter/**"] },
+      {
+        "name": "kit-adapter",
+        "patterns": ["packages/sveltekit/src/Adapter.ts", "packages/sveltekit/src/adapter/**"]
+      },
       {
         "name": "kit-build",
-        "patterns": ["packages/sveltekit/src/vite.ts", "packages/sveltekit/src/internal/auto.ts"]
+        "patterns": ["packages/sveltekit/src/Vite.ts", "packages/sveltekit/src/internal/auto.ts"]
       },
-      { "name": "kit-testing", "patterns": ["packages/sveltekit/src/testing.ts"] },
+      { "name": "kit-testing", "patterns": ["packages/sveltekit/src/Testing.ts"] },
       { "name": "kit-universal", "patterns": ["packages/sveltekit/src/**"] }
     ],
     "rules": [
@@ -81,7 +75,7 @@
       { "from": "kit-server", "allow": ["kit-universal"] },
       { "from": "kit-client", "allow": ["kit-universal"] },
       { "from": "kit-adapter", "allow": [] },
-      { "from": "kit-build", "allow": ["kit-universal"] },
+      { "from": "kit-build", "allow": ["kit-universal", "kit-server"] },
       { "from": "kit-testing", "allow": ["kit-universal", "kit-server"] }
     ]
   },

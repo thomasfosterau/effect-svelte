@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Server, ServerInitOptions } from "@sveltejs/kit";
 import * as Layer from "effect/Layer";
-import { AssetSource, makeHandlerWith, toWebHandler } from "../src/adapter/handler.js";
+import { AssetSource, makeHandlerWith, toWebHandler } from "../src/adapter/Handler.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 /** Fake SvelteKit Server: echoes SSR request details, marks them with x-ssr. */

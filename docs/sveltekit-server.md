@@ -9,7 +9,7 @@ How to return Effects from a route's `load`, `actions` and `+server.ts` handlers
 - [Boundary error translation](#boundary-error-translation)
 - [Endpoints backed by Effect](#endpoints-backed-by-effect)
 - [`$env` as an Effect `Config` source](#env-as-an-effect-config-source)
-- [Other server exports](#other-server-exports)
+- [Other server modules](#other-server-modules)
 
 To render an `effect/ui` component tree in a `load` and hydrate it in the page, see [Effect UI in Svelte and SvelteKit](effect-ui.md).
 
@@ -19,32 +19,22 @@ Wrap a route's `load` so it returns an Effect:
 
 ```ts
 // src/routes/items/[id]/+page.server.ts
-import { serverLoad } from "@thomasfosterau/effect-sveltekit/server";
+import { serverLoad } from "@thomasfosterau/effect-sveltekit/server/Route";
 import { Effect } from "effect";
 
 export const load = serverLoad((event) => Effect.succeed({ id: event.params.id }));
 ```
 
-The server wrappers come from `@thomasfosterau/effect-sveltekit/server`:
+The server wrappers come from `@thomasfosterau/effect-sveltekit/server`, whose modules are namespaces there and subpaths of their own (`Route.serverLoad`, or `serverLoad` from `…/server/Route`):
 
 ```ts
-import {
-  serverLoad,
-  action,
-  actions,
-  endpoint,
-  // hooks.server.ts hooks as Effects: Hooks.handle / handleFetch / handleError / init
-  Hooks,
-  // create a +server.ts endpoint from an Effect HttpApi / HttpRouter / route
-  Endpoint,
-  makeServerRuntime,
-} from "@thomasfosterau/effect-sveltekit/server";
+import { // what a route exports: Route.serverLoad / action / actions / endpoint Route, // hooks.server.ts hooks as Effects: Hooks.handle / handleFetch / handleError / init Hooks, // create a +server.ts endpoint from an Effect HttpApi / HttpRouter / route Endpoint, // the app-wide runtime: ServerRuntime.makeServerRuntime(layer) ServerRuntime } from "@thomasfosterau/effect-sveltekit/server";
 ```
 
-Universal `load` functions (`+page.ts`, `+layout.ts`) use the root entry, which runs on both server and client:
+Universal `load` functions (`+page.ts`, `+layout.ts`) use the `UniversalRuntime` module of the root entry, which runs on both server and client:
 
 ```ts
-import { load, makeUniversalRuntime } from "@thomasfosterau/effect-sveltekit";
+import { load, makeUniversalRuntime } from "@thomasfosterau/effect-sveltekit/UniversalRuntime";
 ```
 
 The standalone wrappers run on the default per-request runtime, whose services are `SvelteKitServices` (an `HttpClient` backed by the event's `fetch`, the `SvelteKitRequestEvent`, and the cookies / response-headers / locals services). The default remote-function helpers and the optional [`effectKit()` Vite plugin](sveltekit-vite-plugin.md) use that same runtime. To run on your own services, use an [app-wide runtime](#app-wide-runtime) or [bring your own per-request runtime](#bring-your-own-per-request-runtime). The explicit wrappers return real SvelteKit functions, so route `$types` work as usual.
@@ -57,7 +47,7 @@ Define your application's Effect services once as a `Layer`; the layer is built 
 
 ```ts
 // src/lib/server/runtime.ts
-import { makeServerRuntime } from "@thomasfosterau/effect-sveltekit/server";
+import { makeServerRuntime } from "@thomasfosterau/effect-sveltekit/server/ServerRuntime";
 import { Layer } from "effect";
 import { Database } from "./database";
 
@@ -125,9 +115,9 @@ Wrappers from a _different_ runtime, or requests without `handle` wired, fall ba
 
 ```ts
 // src/lib/server/effect/kit.ts
-import { makeRuntimeAdapter, RequestRuntime } from "@thomasfosterau/effect-sveltekit/server";
+import { RequestRuntime } from "@thomasfosterau/effect-sveltekit/server";
 
-export const { serverLoad, action, actions, endpoint } = makeRuntimeAdapter(
+export const { serverLoad, action, actions, endpoint } = RequestRuntime.makeRuntimeAdapter(
   RequestRuntime.fromLocals((event) => event.locals.runtime),
 );
 ```
@@ -148,15 +138,11 @@ Rather than hand-writing that switch, pass your tagged error catalogue as data �
 
 ```ts
 // src/lib/server/effect/kit.ts
-import {
-  Errors,
-  makeRuntimeAdapter,
-  RequestRuntime,
-} from "@thomasfosterau/effect-sveltekit/server";
+import { Errors, RequestRuntime } from "@thomasfosterau/effect-sveltekit/server";
 import { error } from "@sveltejs/kit";
 import type { AppError } from "#lib/errors.ts"; // NotFound | Unauthorized | Forbidden | Redirect | HttpError | JsonapiError
 
-export const { serverLoad, endpoint } = makeRuntimeAdapter(
+export const { serverLoad, endpoint } = RequestRuntime.makeRuntimeAdapter(
   RequestRuntime.fromLocals((event) => event.locals.runtime),
   {
     translateError: Errors.toSvelteKit<AppError>({
@@ -185,7 +171,8 @@ An action reports a failure by returning `fail(status, data)`, which SvelteKit h
 
 ```ts
 // src/routes/signup/+page.server.ts
-import { actions as kitActions, SvelteKit } from "@thomasfosterau/effect-sveltekit/server";
+import { SvelteKit } from "@thomasfosterau/effect-sveltekit/server";
+import { actions as kitActions } from "@thomasfosterau/effect-sveltekit/server/Route";
 import { Effect } from "effect";
 
 export const actions = kitActions({
@@ -205,11 +192,7 @@ To map _domain_ errors to `fail()`, give the actions their own translator, `tran
 
 ```ts
 // src/lib/server/effect/kit.ts
-import {
-  Errors,
-  makeRuntimeAdapter,
-  RequestRuntime,
-} from "@thomasfosterau/effect-sveltekit/server";
+import { Errors, RequestRuntime } from "@thomasfosterau/effect-sveltekit/server";
 import { fail, type ActionFailure } from "@sveltejs/kit";
 import type { AppError } from "#lib/errors.ts";
 
@@ -222,7 +205,7 @@ const translateActionError = Errors.toSvelteKit<AppError, ActionFailure<{ messag
   { fallback: translateError },
 );
 
-export const { serverLoad, action, actions, endpoint } = makeRuntimeAdapter(
+export const { serverLoad, action, actions, endpoint } = RequestRuntime.makeRuntimeAdapter(
   RequestRuntime.fromLocals((event) => event.locals.runtime),
   { translateError, translateActionError },
 );
@@ -270,24 +253,26 @@ Back Effect's `Config` with SvelteKit's environment, so app-layer services read 
 ```ts
 // src/lib/server/runtime.ts
 import { env } from "$env/dynamic/private";
-import { makeServerRuntime, sveltekitConfig } from "@thomasfosterau/effect-sveltekit/server";
+import { sveltekitConfig } from "@thomasfosterau/effect-sveltekit/EnvConfig";
+import { makeServerRuntime } from "@thomasfosterau/effect-sveltekit/server/ServerRuntime";
 import { Layer } from "effect";
 import { Database } from "./database"; // its layer reads Config.String("DATABASE_URL")
 
 export const runtime = makeServerRuntime(Database.layer.pipe(Layer.provide(sveltekitConfig(env))));
 ```
 
-`sveltekitConfig`, `sveltekitConfigProvider` and `readConfig` are also exported from the root entry for universal code. The cookbook covers [build-time and runtime `$env` modules](cookbook.md#typed-config-from-env-build-time-vs-runtime-readconfig--sveltekitconfig).
+The `EnvConfig` module (`sveltekitConfig`, `sveltekitConfigProvider`, `readConfig`) is universal: both the root entry and `…/server` export it. The cookbook covers [build-time and runtime `$env` modules](cookbook.md#typed-config-from-env-build-time-vs-runtime-readconfig--sveltekitconfig).
 
-## Other server exports
+## Other server modules
 
-| Export                                                                                    | What it is                                                                                                                                                                                                                      |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `decodeParams`, `decodeSearchParams`, `decodeJson`, `decodeFormData`, `ParseError`        | Read and validate part of the current request against an Effect `Schema` or a Standard Schema; a validation failure fails with `ParseError`                                                                                     |
-| `defer`                                                                                   | Start a slow effect in the background and hand SvelteKit its `Promise`, for streamed `load` data                                                                                                                                |
-| `SvelteKitCookies`, `SvelteKitResponseHeaders`, `SvelteKitLocals`, `requestServicesLayer` | The request's cookies, `setHeaders` and `locals` as services; part of `SvelteKitServices`                                                                                                                                       |
-| `SvelteKitRequestEvent`                                                                   | The current `RequestEvent` as a service                                                                                                                                                                                         |
-| `SvelteKitRuntime`, `runWithSvelteKitRuntime`                                             | Deprecated legacy runners; migrate to `RequestRuntime.fromLayerPerRequest` with `makeRuntimeAdapter`, or the standalone wrappers. Any `ManagedRuntime` returned by the legacy constructors is caller-owned and must be disposed |
-| `KitError` / `KitErrorBody`, `KitRedirect`, `KitActionFailure`                            | The tagged failures behind `SvelteKit.error` / `redirect` / `fail`                                                                                                                                                              |
-| `RemoteFunction`, `RemoteFunctionUsageError`                                              | [Remote functions](sveltekit-remote-functions.md)                                                                                                                                                                               |
-| `ResponseHeaders`                                                                         | The [response-headers buffer](sveltekit-hooks.md#response-headers-buffer-responseheaders)                                                                                                                                       |
+| Module             | Exports                                                                                                        | What it is                                                                                                                                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RequestParse`     | `decodeParams`, `decodeSearchParams`, `decodeJson`, `decodeFormData`, `ParseError`                             | Read and validate part of the current request against an Effect `Schema` or a Standard Schema; a validation failure fails with `ParseError`                                                                                                    |
+| `StreamedLoad`     | `defer`                                                                                                        | Start a slow effect in the background and hand SvelteKit its `Promise`, for streamed `load` data                                                                                                                                               |
+| `RequestServices`  | `SvelteKitCookies`, `SvelteKitResponseHeaders`, `SvelteKitLocals`, `requestServicesLayer`, `SvelteKitServices` | The request's cookies, `setHeaders` and `locals` as services, and the type of every service a handler gets                                                                                                                                     |
+| `SvelteKitRuntime` | `SvelteKitRequestEvent`                                                                                        | The current `RequestEvent` as a service                                                                                                                                                                                                        |
+| `SvelteKitRuntime` | `SvelteKitRuntime`, `runWithSvelteKitRuntime`                                                                  | Deprecated legacy runners; migrate to `RequestRuntime.fromLayerPerRequest` with `RequestRuntime.makeRuntimeAdapter`, or the standalone wrappers. Any `ManagedRuntime` returned by the legacy constructors is caller-owned and must be disposed |
+| `SvelteKit`        | `KitError`, `KitRedirect`, `KitActionFailure`                                                                  | The tagged failures behind `SvelteKit.error` / `redirect` / `fail`                                                                                                                                                                             |
+| `EffectUi`         | `renderUi`                                                                                                     | Render an [`effect/ui` tree](effect-ui.md) in a `load`                                                                                                                                                                                         |
+| `RemoteFunction`   | `query`, `form`, `command`, `prerender`, `requested`, `withRuntime`, `RemoteFunctionUsageError`                | [Remote functions](sveltekit-remote-functions.md)                                                                                                                                                                                              |
+| `ResponseHeaders`  | `ResponseHeaders`                                                                                              | The [response-headers buffer](sveltekit-hooks.md#response-headers-buffer-responseheaders)                                                                                                                                                      |

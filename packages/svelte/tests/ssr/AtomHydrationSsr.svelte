@@ -3,13 +3,13 @@
   import * as Effect from "effect/Effect";
   import * as Schema from "effect/Schema";
   import {
-    AtomHydration,
     // oxlint-disable-next-line effect/no-service-constructor-imports -- a test fixture building its own registry per render
     makeAtomRegistry,
     provideAtomRegistry,
     useAtom,
     useAtomResult,
-  } from "../../src/atom.svelte.js";
+  } from "../../src/AtomHooks.svelte.js";
+  import * as AtomHydration from "../../src/AtomHydration.js";
   import { ForeignError } from "../fixtures/foreign-error.js";
 
   let {

@@ -9,8 +9,8 @@
   import * as Stream from "effect/Stream";
   import { untrack } from "svelte";
   import type { RuntimeLike } from "../../src/internal/run.js";
-  import { SignalEmitter } from "../../src/emitter.js";
-  import { useStream } from "../../src/stream.svelte.js";
+  import { SignalEmitter } from "../../src/SignalEmitter.js";
+  import { useStream } from "../../src/StreamHooks.svelte.js";
 
   interface Props {
     runtime: RuntimeLike<never>;

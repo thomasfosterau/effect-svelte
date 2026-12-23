@@ -1,137 +1,65 @@
 /**
- * Effect v4 bindings for Svelte 5 runes: runtime context, hooks that expose an
+ * Effect v4 bindings for Svelte 5 runes: a runtime context, hooks that expose an
  * `AsyncResult` via `.current`, atom bindings, and Svelte store interop.
+ *
+ * Each module is a namespace here and a subpath of its own, so
+ * `Derived.useDerived` is also
+ * `import { useDerived } from "@thomasfosterau/effect-svelte/Derived"`.
  */
 
-// Layer 0: Runtime Context
-export {
-  provideRuntime,
-  getRuntime,
-  createRuntimeContext,
-  RuntimeNotFoundError,
-} from "./context.svelte.js";
-export type { RuntimeLike, RuntimeContext } from "./context.svelte.js";
-export { defaultSvelteRuntime } from "./runtime.js";
+/** The ambient runtime: provide one to a component tree, or make a typed context. */
+export * as Runtime from "./Runtime.js";
 
-// Layer 1: Scope Primitive
-export { useScope, useScopeCallback, type ScopeRef } from "./scope.svelte.js";
+/** An Effect `Scope` tied to a component's lifetime. */
+export * as ScopeHooks from "./ScopeHooks.svelte.js";
 
-// Layer 2: Core Runners
-export { useEffect, type UseEffectOptions, type UseEffectReturn } from "./effect.svelte.js";
-export { useStream, type UseStreamOptions, type UseStreamReturn } from "./stream.svelte.js";
-export {
-  useLiveStream,
-  type UseLiveStreamOptions,
-  type UseLiveStreamReturn,
-} from "./live-stream.svelte.js";
+/** Run an Effect for a component. */
+export * as EffectHooks from "./EffectHooks.svelte.js";
 
-// Layer 3: Convenience Hooks
-export { useDerived, type UseDerivedOptions, type UseDerivedReturn } from "./derived.svelte.js";
-export {
-  invalidateQuery,
-  useInfiniteQuery,
-  useQuery,
-  type UseInfiniteQueryOptions,
-  type UseInfiniteQueryReturn,
-  type UseQueryOptions,
-  type UseQueryReturn,
-} from "./query.svelte.js";
-export {
-  useMutation,
-  type UseMutationOptions,
-  type UseMutationReturn,
-  type MutationCallbacks,
-} from "./mutation.svelte.js";
-export {
-  useQueryPromise,
-  EffectCauseRejection,
-  matchRejection,
-  type UseQueryPromiseOptions,
-  type UseQueryPromiseReturn,
-} from "./await.svelte.js";
-export {
-  useSubscriptionRef,
-  usePubSub,
-  type UseSubscriptionRefOptions,
-  type UsePubSubOptions,
-  type UseSubscriptionRefReturn,
-  type UsePubSubReturn,
-} from "./subscription.svelte.js";
-export {
-  useWritableRef,
-  type UseWritableRefOptions,
-  type UseWritableRefReturn,
-} from "./writable-ref.svelte.js";
+/** Collect a `Stream` for a component. */
+export * as StreamHooks from "./StreamHooks.svelte.js";
 
-// Layer 4: Effect Reactivity Integration (effect/reactivity)
-export {
-  useReactiveQuery,
-  useReactiveStream,
-  useReactiveMutation,
-  useInvalidateKeys,
-  type UseReactiveOptions,
-  type UseReactiveQueryReturn,
-  type UseReactiveStreamReturn,
-  type UseReactiveMutationReturn,
-} from "./reactivity.svelte.js";
+/** The latest value of a `Stream`, re-subscribed when the runes it reads change. */
+export * as LiveStream from "./LiveStream.svelte.js";
 
-// Layer 5: Atom binding (effect/reactivity atoms) and search
-export {
-  useAtom,
-  useAtomResult,
-  useAtomSet,
-  useAtomRefresh,
-  useAtomMount,
-  useAtomSubscribe,
-  useAtomInitialValues,
-  useAtomRef,
-  useAtomRefProp,
-  useAtomRefPropValue,
-  useAtomPromise,
-  invalidateAtomKeys,
-  makeAtomRegistry,
-  provideAtomRegistry,
-  getAtomRegistry,
-  AtomRegistryUnavailable,
-  AtomHydration,
-  ScopedAtom,
-  ScopedAtomUnavailable,
-  type AtomRegistry,
-  type MakeAtomRegistryOptions,
-  type UseAtomOptions,
-  type UseAtomReturn,
-  type UseWritableAtomReturn,
-  type UseAtomSetOptions,
-  type UseAtomSubscribeOptions,
-  type UseAtomRefReturn,
-  type UseWritableAtomRefReturn,
-  type UseAtomPromiseReturn,
-  type AtomHydrationBoundaryOptions,
-} from "./atom.svelte.js";
-export {
-  useDebouncedSearch,
-  type DebouncedSearchState,
-  type UseDebouncedSearchOptions,
-  type UseDebouncedSearchReturn,
-} from "./debounced-search.svelte.js";
+/** An Effect that re-runs when the runes it reads change. */
+export * as Derived from "./Derived.svelte.js";
 
-// Layer 6: effect/ui component trees inside Svelte components
-export {
-  effectUi,
-  useEffectUi,
-  useEffectUiHydrate,
-  type EffectUiOptions,
-  type ServerRendered,
-  type UiRootHandle,
-  type UiServices,
-  type UseEffectUiHydrateOptions,
-  type UseEffectUiHydrateReturn,
-  type UseEffectUiOptions,
-  type UseEffectUiReturn,
-} from "./ui.svelte.js";
+/** Cached, refetchable queries, and paged ones. */
+export * as Query from "./Query.svelte.js";
 
-// Svelte-to-Effect Direction
-export { SignalEmitter, type SignalEmitterOptions } from "./emitter.js";
+/** Effects run on demand, with lifecycle callbacks. */
+export * as Mutation from "./Mutation.svelte.js";
+
+/** A query as a promise, for `{#await}` and `<svelte:boundary>`. */
+export * as QueryPromise from "./QueryPromise.svelte.js";
+
+/** Read a `SubscriptionRef` or a `PubSub` as rune state. */
+export * as Subscription from "./Subscription.svelte.js";
+
+/** Bind a `SubscriptionRef` two ways. */
+export * as WritableRef from "./WritableRef.svelte.js";
+
+/** Queries, streams and mutations keyed through `effect/reactivity`'s `Reactivity`. */
+export * as ReactivityHooks from "./ReactivityHooks.svelte.js";
+
+/** Read and write `effect/reactivity` atoms, and the registry they live in. */
+export * as AtomHooks from "./AtomHooks.svelte.js";
+
+/** One atom instance per component subtree. */
+export * as ScopedAtom from "./ScopedAtom.js";
+
+/** Carry server-rendered atoms to the browser. */
+export * as AtomHydration from "./AtomHydration.js";
+
+/** A debounced search over an Effect. */
+export * as DebouncedSearch from "./DebouncedSearch.svelte.js";
+
+/** Mount `effect/ui` component trees inside Svelte components. */
+export * as EffectUi from "./EffectUi.svelte.js";
+
+/** Turn values pushed from Svelte into an Effect `Stream`. */
+export * as SignalEmitter from "./SignalEmitter.js";
 
 /**
  * Svelte [store](https://svelte.dev/docs/svelte/stores) interop, both

@@ -1,9 +1,9 @@
 # `@thomasfosterau/effect-sveltekit`: client navigation, state and forms
 
-The browser-only entry, `@thomasfosterau/effect-sveltekit/client`: Effect wrappers for `$app/navigation`, `$app/state` and `$app/forms`, realtime streams and the client hooks. Related pages: [remote functions](sveltekit-remote-functions.md) (the `Remote` namespace and `useRemoteQuery`), [hooks](sveltekit-hooks.md) (`Hooks.handleError` / `Hooks.init`).
+The browser-only entry, `@thomasfosterau/effect-sveltekit/client`: Effect wrappers for `$app/navigation`, `$app/state` and `$app/forms`, realtime streams and the client hooks. Related pages: [remote functions](sveltekit-remote-functions.md) (the `Remote` and `RemoteQuery` modules), [hooks](sveltekit-hooks.md) (`Hooks.handleError` / `Hooks.init`).
 
 - [The namespaces](#the-namespaces)
-- [Prefer named imports](#prefer-named-imports)
+- [Prefer subpath imports](#prefer-subpath-imports)
 - [Navigation](#navigation)
 - [State](#state)
 - [Snapshots and their `Option` fields](#snapshots-and-their-option-fields)
@@ -13,32 +13,18 @@ The browser-only entry, `@thomasfosterau/effect-sveltekit/client`: Effect wrappe
 ## The namespaces
 
 ```ts
-import {
-  // $app/navigation: promise wrappers (goto, invalidate, ...) and lifecycle
-  // events as Effect Streams (beforeNavigate/afterNavigate/onNavigate)
-  Navigation,
-  // $app/state: page / navigating / updated as Streams, plus the
-  // CurrentPage service
-  State,
-  // $app/forms: enhance, applyAction, deserialize
-  Forms,
-  // EventSource / WebSocket as Streams
-  Realtime,
-  // remote-function helpers (callQuery, callCommand, liveQueryStream, ...)
-  Remote,
-  // a reactive remote resource as an AsyncResult
-  useRemoteQuery,
-  // hooks.client.ts hooks as Effects: Hooks.handleError / Hooks.init
-  Hooks,
-} from "@thomasfosterau/effect-sveltekit/client";
+import { // $app/navigation: promise wrappers (goto, ...) and lifecycle // events as Effect Streams (beforeNavigate/afterNavigate/onNavigate) Navigation, // $app/state: page / navigating / updated as Streams, plus the // CurrentPage service State, // $app/forms: enhance, deserialize Forms, // EventSource / WebSocket as Streams Realtime, // remote-function helpers (callQuery, ...) Remote, // a reactive remote resource as an AsyncResult: RemoteQuery.useRemoteQuery RemoteQuery, // hooks.client.ts hooks as Effects: Hooks.handleError / Hooks.init Hooks } from "@thomasfosterau/effect-sveltekit/client";
+import { callCommand, liveQueryStream } from "@thomasfosterau/effect-sveltekit/Remote";
+import { applyAction } from "@thomasfosterau/effect-sveltekit/client/Forms";
+import { invalidate } from "@thomasfosterau/effect-sveltekit/client/Navigation";
 
 // e.g. Navigation.goto('/done'), Navigation.refreshAll(),
 //      Remote.callQuery(getTodos), State.page()
 ```
 
-## Prefer named imports
+## Prefer subpath imports
 
-Every member of `Navigation`, `State`, `Remote`, `Realtime`, `Forms` and `Hooks` is also a named export of `…/client` (`goto`, `page`, `callQuery`, `fromEventSource`, `enhance`, `handleError`, …), and the named imports are the ones to prefer in the browser bundle. The published build turns each namespace into a single object, so `Navigation.goto` also keeps `beforeNavigate`, `afterNavigate`, `onNavigate` and the navigation-event registry behind them, while `import { goto } from "@thomasfosterau/effect-sveltekit/client"` keeps only `goto` and what it uses.
+Each namespace is also a module of its own: `…/client/Navigation`, `…/client/State`, `…/client/RemoteQuery`, `…/client/Realtime`, `…/client/Forms`, `…/client/Hooks`, and `Remote` at `@thomasfosterau/effect-sveltekit/Remote`. Named imports from those subpaths are the ones to prefer in the browser bundle. The published build turns each namespace into a single object, so `Navigation.goto` also keeps `beforeNavigate`, `afterNavigate`, `onNavigate` and the navigation-event registry behind them, while `import { goto } from "@thomasfosterau/effect-sveltekit/client/Navigation"` keeps only `goto` and what it uses.
 
 ## Navigation
 

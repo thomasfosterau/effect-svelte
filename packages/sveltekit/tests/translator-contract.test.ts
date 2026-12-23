@@ -19,24 +19,24 @@ import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, expectTypeOf } from "vite-plus/test";
-import { makeServerRuntime, type ServerRuntimeOptions } from "../src/app-runtime.js";
-import * as Errors from "../src/errors.js";
+import { makeServerRuntime, type ServerRuntimeOptions } from "../src/server/ServerRuntime.js";
+import * as Errors from "../src/server/Errors.js";
 import { wrapAction, wrapActions } from "../src/internal/auto.js";
 import { EffectCauseError } from "../src/internal/error.js";
+import * as SvelteKit from "../src/SvelteKit.js";
 import {
   KitActionFailure,
-  SvelteKit,
   type ActionFailureOf,
   type KitActionErrorTranslator,
   type KitErrorTranslator,
   type KitTranslatorCase,
-} from "../src/kit.js";
+} from "../src/SvelteKit.js";
+import * as RequestRuntime from "../src/server/RequestRuntime.js";
 import {
   makeRuntimeAdapter,
-  RequestRuntime,
   type ErrorTranslator,
   type RuntimeAdapterOptions,
-} from "../src/request-runtime.js";
+} from "../src/server/RequestRuntime.js";
 import {
   runAction,
   runServerLoad,
@@ -44,7 +44,7 @@ import {
   type RunRemoteOptions,
   type TestActionOptions,
   type TestRunOptions,
-} from "../src/testing.js";
+} from "../src/Testing.js";
 import { mockEvent } from "./fixtures/request-event.js";
 
 class NotFound extends Schema.TaggedError<NotFound>()("NotFound", {

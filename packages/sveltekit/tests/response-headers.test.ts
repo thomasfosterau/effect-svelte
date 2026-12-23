@@ -6,8 +6,8 @@ import type { Transport } from "@sveltejs/kit/hooks";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { responseHeadersTransporter } from "../src/Hooks.js";
-import { ResponseHeaders } from "../src/response-headers.js";
-import { transport } from "../src/transport.js";
+import { ResponseHeaders } from "../src/ResponseHeaders.js";
+import { transport } from "../src/internal/transport.js";
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 

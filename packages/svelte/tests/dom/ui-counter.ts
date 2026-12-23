@@ -10,7 +10,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as Html from "effect/ui/html/Html";
 import type * as Renderer from "effect/ui/Renderer";
-import type { UseEffectUiReturn } from "../../src/ui.svelte.js";
+import type { UseEffectUiReturn } from "../../src/EffectUi.svelte.js";
 import { Multiplier } from "./service.js";
 
 export const CounterMessage = UiSchema.TaggedEnum({ Clicked: {} });

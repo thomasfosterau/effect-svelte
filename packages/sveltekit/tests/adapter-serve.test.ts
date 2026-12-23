@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
-import { layer, type ServeOptions } from "../src/adapter/serve.js";
+import { layer, type ServeOptions } from "../src/adapter/Serve.js";
 
 const bigBody = "x".repeat(2048);
 

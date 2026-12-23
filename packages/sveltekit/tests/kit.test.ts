@@ -13,8 +13,10 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
-import { KitActionFailure, KitError, KitRedirect, SvelteKit } from "../src/kit.js";
-import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
+import * as SvelteKit from "../src/SvelteKit.js";
+import { KitActionFailure, KitError, KitRedirect } from "../src/SvelteKit.js";
+import * as RequestRuntime from "../src/server/RequestRuntime.js";
+import { makeRuntimeAdapter } from "../src/server/RequestRuntime.js";
 import { mockEvent } from "./fixtures/request-event.js";
 
 // The app-level `App.Error` field these suites pass through `KitError` bodies.

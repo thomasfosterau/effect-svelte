@@ -108,7 +108,8 @@ export function fromStream<A, E>(
  * @example
  * ```svelte
  * <script lang="ts">
- *   import { Store, getRuntime } from '@thomasfosterau/effect-svelte';
+ *   import { Store } from '@thomasfosterau/effect-svelte';
+ *   import { getRuntime } from '@thomasfosterau/effect-svelte/Runtime';
  *
  *   // Assume counterRef is a SubscriptionRef<number>
  *   const count = Store.fromSubscriptionRef(counterRef, getRuntime());

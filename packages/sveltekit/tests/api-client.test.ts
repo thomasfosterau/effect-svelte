@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { apiClient } from "../src/api-client.js";
+import { apiClient } from "../src/ApiClient.js";
 
 // A small shared API definition (as a consumer would keep in `src/lib`).
 const User = Schema.Struct({ id: Schema.String, name: Schema.String });

@@ -26,7 +26,7 @@
 
 import type { Handle, HandleFetch, HandleServerError, ServerInit } from "@sveltejs/kit/hooks";
 import * as Effect from "effect/Effect";
-import type { SvelteKitServices } from "../app-runtime.js";
+import type { SvelteKitServices } from "../RequestServices.js";
 import { defaultServerRuntime } from "../internal/default-runtime.js";
 
 /**

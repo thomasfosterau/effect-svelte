@@ -7,7 +7,7 @@
   import type * as Effect from "effect/Effect";
   import { untrack } from "svelte";
   import type { RuntimeLike } from "../../src/internal/run.js";
-  import { useDebouncedSearch } from "../../src/debounced-search.svelte.js";
+  import { useDebouncedSearch } from "../../src/DebouncedSearch.svelte.js";
 
   interface Option {
     id: string;
