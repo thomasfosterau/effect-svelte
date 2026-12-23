@@ -136,9 +136,14 @@ export interface RemoteFunctionOptions<Err> {
 const toKitValidator = <In>(validator: ValidatorOf<In>): "unchecked" =>
   asUncheckedOverload(toStandardValidator(validator));
 
-/** The `error` option of a remote function, and the run options that carry it. */
-const errorOptions = <Err>({ error }: RemoteFunctionOptions<Err> = {}) =>
-  error === undefined ? {} : { error, runOptions: { error } };
+/**
+ * The `error` option of a remote function, and the run options that carry it.
+ * Left out, it is `true`: failures travel as their plain fields.
+ */
+const errorOptions = <Err>({ error = true }: RemoteFunctionOptions<Err> = {}) => ({
+  error,
+  runOptions: { error },
+});
 
 /** The public shape of the `query` helper, parameterised by its handler env. */
 export interface QueryFn<Env> {
@@ -348,7 +353,7 @@ const makeForm = <Env>(runners: RunHelpers<Env>): FormFn<Env> => {
 
     return withRemoteError(
       AppServer.form(toKitValidator(arg1), (data: In, issue: InvalidField<In>) =>
-        helpers.runForm(arg2(data, issue), { issue, data }),
+        helpers.runForm(arg2(data, issue), { issue, data, ...runOptions }),
       ),
       error,
     );
