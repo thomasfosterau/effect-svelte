@@ -2,7 +2,7 @@
  * Run/settle helpers for the remote-function wrappers, factored out so they can
  * be unit-tested without importing `$app/server` (a SvelteKit virtual module
  * unavailable outside an app build). The `$app/server`-dependent resolvers live
- * in `remote-functions.ts`; this module only deals in `Exit`s.
+ * in `server/RemoteFunction.ts`; this module only deals in `Exit`s.
  */
 
 import type { RemoteFormInvalidField as InvalidField } from "$app/server";
@@ -10,7 +10,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { SvelteKit } from "../kit.js";
+import * as SvelteKit from "../SvelteKit.js";
 import { attachRemoteError, encodeRemoteError, type RemoteErrorSchema } from "./remote-error.js";
 import * as Settle from "./settle.js";
 
@@ -42,10 +42,17 @@ export type Runner<Env = never> = <A>(
   options?: { readonly error?: RemoteErrorSchema },
 ) => Promise<A>;
 
-/** Like {@link Runner}, but with the form's `issue` / `data` for error interop. */
+/**
+ * Like {@link Runner}, but with the form's `issue` / `data` for the
+ * {@link FormErrorMapper}, which takes a failure's place when there is one.
+ */
 export type FormRunner<Env = never> = <A>(
   effect: Effect.Effect<A, unknown, Env>,
-  ctx: { readonly issue: InvalidField<any>; readonly data: unknown },
+  ctx: {
+    readonly issue: InvalidField<any>;
+    readonly data: unknown;
+    readonly error?: RemoteErrorSchema;
+  },
 ) => Promise<A>;
 
 /**
@@ -81,29 +88,35 @@ export const makeRunHelpers = <Env>(
   formError?: FormErrorMapper,
 ): RunHelpers<Env> => {
   const settle = Settle.makeSettle(translate);
+  /** Settle a remote exit, attaching its typed failure to the `HttpError` the translator throws. */
+  const settleRemote = <A>(exit: Exit.Exit<A, unknown>, error?: RemoteErrorSchema): A => {
+    // oxlint-disable-next-line effect/avoid-try-catch -- the ErrorTranslator contract is throw-only; augmenting the thrown HttpError requires catching it
+    try {
+      return settle(exit);
+    } catch (thrown) {
+      if (Exit.isFailure(exit)) {
+        const encoded = encodeRemoteError(exit.cause, Option.fromNullishOr(error));
+        if (Option.isSome(encoded)) attachRemoteError(thrown, encoded.value);
+      }
+      throw thrown;
+    }
+  };
   const run: Runner<Env> = (effect, options) => {
     const { runExit, dispose } = resolve();
     return runExit(effect).then((exit) =>
-      settleThenDispose(() => {
-        if (Exit.isSuccess(exit)) return exit.value;
-        // oxlint-disable-next-line effect/avoid-try-catch -- the ErrorTranslator contract is throw-only; augmenting the thrown HttpError requires catching it
-        try {
-          return settle(exit);
-        } catch (thrown) {
-          const encoded = encodeRemoteError(exit.cause, Option.fromNullishOr(options?.error));
-          if (Option.isSome(encoded)) attachRemoteError(thrown, encoded.value);
-          throw thrown;
-        }
-      }, dispose),
+      settleThenDispose(() => settleRemote(exit, options?.error), dispose),
     );
   };
-  const runForm: FormRunner<Env> = (effect, ctx) => {
+  const runForm: FormRunner<Env> = (effect, { error, ...ctx }) => {
     const { runExit, dispose } = resolve();
     return runExit(effect).then((exit) =>
-      settleThenDispose(() => {
-        if (Exit.isSuccess(exit)) return exit.value;
-        return formError ? formError(Cause.squash(exit.cause), ctx) : settle(exit);
-      }, dispose),
+      settleThenDispose(
+        () =>
+          formError && Exit.isFailure(exit)
+            ? formError(Cause.squash(exit.cause), ctx)
+            : settleRemote(exit, error),
+        dispose,
+      ),
     );
   };
   return { run, runForm };

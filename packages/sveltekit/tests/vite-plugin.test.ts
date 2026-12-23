@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { effectKit, type EffectKitPluginOptions } from "../src/vite.js";
+import { effectKit, type EffectKitPluginOptions } from "../src/Vite.js";
 
 /** The part of a `transform` hook result these tests read: the rewritten module. */
 const TransformedModule = Schema.NullOr(Schema.Struct({ code: Schema.String }));

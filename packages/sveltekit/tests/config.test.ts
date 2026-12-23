@@ -6,7 +6,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import { readConfig, sveltekitConfig, sveltekitConfigProvider } from "../src/config.js";
+import { readConfig, sveltekitConfig, sveltekitConfigProvider } from "../src/EnvConfig.js";
 
 describe("sveltekitConfigProvider", () => {
   it.effect("resolves Config values from a SvelteKit env record", () =>

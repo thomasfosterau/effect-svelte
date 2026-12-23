@@ -10,7 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { flushSync } from "svelte";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import { useWritableRef, type UseWritableRefReturn } from "../../src/writable-ref.svelte.js";
+import { useWritableRef, type UseWritableRefReturn } from "../../src/WritableRef.svelte.js";
 import ResultProbe from "./ResultProbe.svelte";
 import { makeMounter } from "./helpers.js";
 

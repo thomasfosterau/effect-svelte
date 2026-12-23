@@ -5,7 +5,7 @@
     provideAtomRegistry,
     useAtomSet,
     type AtomRegistry,
-  } from "../../src/atom.svelte.js";
+  } from "../../src/AtomHooks.svelte.js";
 
   type SaveFn = Atom.Writable<AsyncResult.AsyncResult<string, never>, string>;
 

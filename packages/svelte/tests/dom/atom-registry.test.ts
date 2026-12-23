@@ -4,7 +4,11 @@
  */
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
-import { getAtomRegistry, invalidateAtomKeys, makeAtomRegistry } from "../../src/atom.svelte.js";
+import {
+  getAtomRegistry,
+  invalidateAtomKeys,
+  makeAtomRegistry,
+} from "../../src/AtomHooks.svelte.js";
 
 describe("getAtomRegistry (browser)", () => {
   it("memoises the implicit registry across calls", () => {

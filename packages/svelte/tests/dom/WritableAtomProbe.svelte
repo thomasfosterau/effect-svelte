@@ -1,7 +1,7 @@
 <!-- Harness for `useAtom` on a writable atom: shows the value, and a button that increments it. -->
 <script lang="ts">
   import type { Atom } from "effect/reactivity";
-  import { provideAtomRegistry, useAtom, type AtomRegistry } from "../../src/atom.svelte.js";
+  import { provideAtomRegistry, useAtom, type AtomRegistry } from "../../src/AtomHooks.svelte.js";
 
   interface Props {
     atom: Atom.Writable<number>;

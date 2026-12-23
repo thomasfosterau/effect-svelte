@@ -5,7 +5,7 @@
     useAtom,
     useAtomInitialValues,
     type AtomRegistry,
-  } from "../../src/atom.svelte.js";
+  } from "../../src/AtomHooks.svelte.js";
 
   let {
     atom,

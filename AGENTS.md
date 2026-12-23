@@ -11,7 +11,7 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 
 ## Pitfalls
 
-- **Boundaries.** `packages/svelte` never imports `@sveltejs/kit`, `$app/*` or `$env/*`. The `effect-sveltekit` root entry is universal: `$app/*` value imports belong under `./server` or `./client`, `node:` under `./adapter*`; a type-only `$app/*` import is fine anywhere. Lint and fallow zones enforce both.
+- **Boundaries.** `packages/svelte` never imports `@sveltejs/kit`, `$app/*` or `$env/*`. The `effect-sveltekit` root entry is universal: `$app/*` value imports belong under `./server` or `./client`, `node:` under `./Adapter` and `./adapter/*`; a type-only `$app/*` import is fine anywhere. Lint and fallow zones enforce both.
 - **`.svelte.ts` modules keep their name in `dist/`** (`pack.unbundle`), so the consumer's Svelte compiler processes their runes.
 - **`typescript` is TS6** (`@typescript/typescript6`): svelte-check and the declaration bundler need its JS API. Every workspace package lists `typescript: "catalog:"`, or svelte-check crashes on a second instance.
 - **Runtime edge.** Only `src/internal/run.ts` in each package calls `Effect.run*`; don't add another.

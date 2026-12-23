@@ -11,8 +11,8 @@ import {
   runAction,
   runEndpoint,
   runRemote,
-} from "../src/testing.js";
-import { SvelteKit } from "../src/kit.js";
+} from "../src/Testing.js";
+import * as SvelteKit from "../src/SvelteKit.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 // ─── TestRequestEvent ─────────────────────────────────────────────────────────

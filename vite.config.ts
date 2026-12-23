@@ -184,8 +184,8 @@ export default defineConfig({
       // caught value; Effect.catchIf would split the logic across two
       // callbacks and obscure the flow.
       "effecttsgo/catch-conditional-refail-to-catch-if": "off",
-      // api-client.ts, config.ts and runtime.ts are application entry
-      // points that compose and provide layers — exactly the pattern
+      // ApiClient.ts, EnvConfig.ts and SvelteKitRuntime.ts are application
+      // entry points that compose and provide layers — exactly the pattern
       // strict-effect-provide exists to allow.
       "effecttsgo/strict-effect-provide": "off",
       // Effect.flatMap with a zero-parameter callback is used where the
@@ -276,7 +276,7 @@ export default defineConfig({
       // its tests have to name them to accept them.
       {
         files: [
-          "packages/sveltekit/src/transportable.ts",
+          "packages/sveltekit/src/Transportable.ts",
           "packages/sveltekit/tests/transportable-types.test.ts",
         ],
         rules: { "effect/prefer-option-over-null": "off" },
@@ -311,7 +311,7 @@ export default defineConfig({
         },
       },
       // effect-sveltekit's code runs on server and client alike except under
-      // `./server`, `./client`, `./adapter*` and the build hooks: a `$app/*`
+      // `./server`, `./client`, `./Adapter`, `./adapter/*` and the build hooks: a `$app/*`
       // VALUE import there would break whichever side lacks it (a type-only
       // import is erased, so it is allowed), and `$env/*` / `node:` never
       // resolve on the client.
@@ -335,7 +335,8 @@ export default defineConfig({
                 },
                 {
                   group: ["node:*"],
-                  message: "Node-only code belongs under ./adapter*; the root entry is universal.",
+                  message:
+                    "Node-only code belongs under ./Adapter and ./adapter/*; the root entry is universal.",
                 },
               ],
             },
@@ -345,14 +346,8 @@ export default defineConfig({
       {
         // The server and client entries may reach their own `$app/*` modules.
         files: [
-          "packages/sveltekit/src/server.ts",
           "packages/sveltekit/src/server/**",
-          "packages/sveltekit/src/remote-functions.ts",
-          "packages/sveltekit/src/client.ts",
           "packages/sveltekit/src/client/**",
-          "packages/sveltekit/src/Navigation.ts",
-          "packages/sveltekit/src/State.ts",
-          "packages/sveltekit/src/forms.ts",
           "packages/sveltekit/src/internal/app-state.ts",
           "packages/sveltekit/src/internal/enhance.ts",
           "packages/sveltekit/src/internal/navigation-events.ts",
@@ -369,7 +364,7 @@ export default defineConfig({
                 },
                 {
                   group: ["node:*"],
-                  message: "Node-only code belongs under ./adapter*.",
+                  message: "Node-only code belongs under ./Adapter and ./adapter/*.",
                 },
               ],
             },
@@ -379,7 +374,11 @@ export default defineConfig({
       {
         // Node-only entries: the adapter (build hook + production server) and
         // the Vite plugin.
-        files: ["packages/sveltekit/src/adapter/**", "packages/sveltekit/src/vite.ts"],
+        files: [
+          "packages/sveltekit/src/Adapter.ts",
+          "packages/sveltekit/src/adapter/**",
+          "packages/sveltekit/src/Vite.ts",
+        ],
         rules: {
           "no-restricted-imports": "off",
         },
@@ -403,13 +402,13 @@ export default defineConfig({
         },
       },
       // Cannot apply: the rule bans the `node:http` import outright, taking it
-      // for an outbound request (its fix is `HttpClient`). `adapter/serve.ts`
+      // for an outbound request (its fix is `HttpClient`). `adapter/Serve.ts`
       // starts the production HTTP SERVER, and every `NodeHttpServer`
       // constructor in `@effect/platform-node` (`layer`, `layerConfig`,
       // `layerServer`, `make`) takes the `node:http` server factory as its
       // first argument: `createServer` has to be imported from somewhere.
       {
-        files: ["packages/sveltekit/src/adapter/serve.ts"],
+        files: ["packages/sveltekit/src/adapter/Serve.ts"],
         rules: { "effect/use-http-client-service": "off" },
       },
     ],

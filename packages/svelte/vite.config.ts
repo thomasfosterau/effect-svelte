@@ -17,7 +17,7 @@ export default defineConfig({
       // https://tsdown.dev/options/dependencies#deps-resolvedepsubpath
       resolveDepSubpath: true,
     },
-    entry: ["src/index.ts", "src/testing.ts"],
+    entry: ["src/*.ts"],
     format: ["esm"],
     platform: "neutral",
     unbundle: true,

@@ -16,7 +16,7 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type * as Effect from "effect/Effect";
 import type * as Layer from "effect/Layer";
 import type * as HttpRouter from "effect/http/HttpRouter";
-import type { Catalogue, CatalogueEntry, Tagged } from "../errors.js";
+import type { Catalogue, CatalogueEntry, Tagged } from "../server/Errors.js";
 import type { EnhanceHandlers, EnhanceHandlersBy } from "./enhance.js";
 
 /**

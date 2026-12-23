@@ -17,7 +17,7 @@ import * as Stream from "effect/Stream";
 import { flushSync } from "svelte";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import * as State from "../../src/State.js";
+import * as State from "../../src/client/State.js";
 import {
   clearNavigation,
   navigatingReads,

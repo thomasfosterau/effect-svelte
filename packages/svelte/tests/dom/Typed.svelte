@@ -3,7 +3,7 @@
   import * as Effect from "effect/Effect";
   import type * as ManagedRuntime from "effect/ManagedRuntime";
   import * as Stream from "effect/Stream";
-  import { useLiveStream } from "../../src/live-stream.svelte.js";
+  import { useLiveStream } from "../../src/LiveStream.svelte.js";
   import { Multiplier } from "./service.js";
 
   let { runtime }: { runtime: ManagedRuntime.ManagedRuntime<Multiplier, never> } = $props();

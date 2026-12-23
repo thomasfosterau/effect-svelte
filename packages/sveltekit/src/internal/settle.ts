@@ -3,7 +3,8 @@ import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { SvelteKit, type KitErrorTranslator } from "../kit.js";
+import * as SvelteKit from "../SvelteKit.js";
+import type { KitErrorTranslator } from "../SvelteKit.js";
 
 /**
  * A boundary translator: turn a failed `Cause` into a thrown value. It never

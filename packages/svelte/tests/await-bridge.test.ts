@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { EffectCauseRejection, matchRejection } from "../src/index.js";
+import { EffectCauseRejection, matchRejection } from "../src/QueryPromise.svelte.js";
 import { resultToPromise } from "../src/internal/await.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 

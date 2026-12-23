@@ -70,7 +70,8 @@ export const isStale = (
  * Fetch `effect` into `entry`, de-duplicated: if a fetch is already in flight
  * the caller joins it (no second fiber). The fiber's exit settles the shared
  * result, carrying the previous value forward (stale-while-revalidate), and
- * records the fetch time.
+ * a success records the fetch time. A failure leaves it, so the entry stays as
+ * stale as it was and the next mount or focus retries.
  */
 export const fetchEntry = <A, E, R>(
   entry: QueryCacheEntry<A, E>,
@@ -98,7 +99,7 @@ export const fetchEntry = <A, E, R>(
       if (Option.isSome(entry.inflight) && entry.inflight.value === fiber)
         entry.inflight = Option.none();
       if (Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)) return;
-      entry.updatedAt = now;
+      if (Exit.isSuccess(exit)) entry.updatedAt = now;
       entry.result = AsyncResult.fromExitWithPrevious(exit, Option.some(entry.result));
     }),
   );

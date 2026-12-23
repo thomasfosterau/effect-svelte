@@ -11,14 +11,10 @@ export default defineConfig({
    */
   pack: {
     entry: [
-      "src/index.ts",
-      "src/server.ts",
-      "src/client.ts",
-      "src/vite.ts",
-      "src/testing.ts",
-      "src/adapter/index.ts",
-      "src/adapter/handler.ts",
-      "src/adapter/serve.ts",
+      "src/*.ts",
+      "src/server/*.ts",
+      "src/client/*.ts",
+      "src/adapter/*.ts",
       "src/internal/auto.ts",
     ],
     format: ["esm"],

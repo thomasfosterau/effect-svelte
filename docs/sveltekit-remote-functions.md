@@ -50,7 +50,7 @@ export const { query, form, command, prerender } = RemoteFunction.withRuntime(
 
 ## Calling remote functions (`Remote`)
 
-The `Remote` namespace turns a remote call into an Effect. It is exported from both the root entry and `…/client`, and every member is also a named export (`callQuery`, `callCommand`, …), which is the form to prefer in the browser bundle.
+The `Remote` namespace turns a remote call into an Effect. It is exported from both the root entry and `…/client`; in the browser bundle prefer named imports from its own module, `@thomasfosterau/effect-sveltekit/Remote` (`callQuery`, `callCommand`, …).
 
 | Member                                                 | What it does                                                                                                 |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -93,8 +93,8 @@ export const getPost = RemoteFunction.query(PostId, (id) => Posts.get(id), {
 `error: false` opts the function out: no encoding, and the client failure is the raw rejection. Remote functions not created by these factories behave exactly as before.
 
 ```ts
-import { liveQueryStream } from "@thomasfosterau/effect-sveltekit/client";
-import { useStream } from "@thomasfosterau/effect-svelte";
+import { liveQueryStream } from "@thomasfosterau/effect-sveltekit/Remote";
+import { useStream } from "@thomasfosterau/effect-svelte/StreamHooks";
 import { messages } from "./chat.remote";
 
 const feed = useStream(liveQueryStream(messages()));
@@ -106,7 +106,7 @@ const feed = useStream(liveQueryStream(messages()));
 
 ```svelte
 <script lang="ts">
-  import { useRemoteQuery } from "@thomasfosterau/effect-sveltekit/client";
+  import { useRemoteQuery } from "@thomasfosterau/effect-sveltekit/client/RemoteQuery";
   import { AsyncResult } from "@thomasfosterau/effect-svelte";
   import { getTodos } from "./todos.remote";
 

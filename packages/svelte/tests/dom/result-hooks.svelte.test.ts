@@ -40,21 +40,21 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { flushSync, mount, unmount } from "svelte";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import { useDerived } from "../../src/derived.svelte.js";
-import { useEffect } from "../../src/effect.svelte.js";
+import { useDerived } from "../../src/Derived.svelte.js";
+import { useEffect } from "../../src/EffectHooks.svelte.js";
 import { makeResult } from "../../src/internal/result.svelte.js";
-import { useQuery } from "../../src/query.svelte.js";
-import { useMutation } from "../../src/mutation.svelte.js";
-import { useScope, type ScopeRef } from "../../src/scope.svelte.js";
-import { useStream } from "../../src/stream.svelte.js";
-import { usePubSub } from "../../src/subscription.svelte.js";
+import { useQuery } from "../../src/Query.svelte.js";
+import { useMutation } from "../../src/Mutation.svelte.js";
+import { useScope, type ScopeRef } from "../../src/ScopeHooks.svelte.js";
+import { useStream } from "../../src/StreamHooks.svelte.js";
+import { usePubSub } from "../../src/Subscription.svelte.js";
 import {
   useReactiveQuery,
   useReactiveStream,
   useReactiveMutation,
   useInvalidateKeys,
   type UseReactiveMutationReturn,
-} from "../../src/reactivity.svelte.js";
+} from "../../src/ReactivityHooks.svelte.js";
 import ResultProbe from "./ResultProbe.svelte";
 import { makeMounter, text } from "./helpers.js";
 

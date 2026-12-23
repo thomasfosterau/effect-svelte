@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import * as Endpoint from "../src/server/Endpoint.js";
-import { TestRequestEvent, type TestRequestEventOptions } from "../src/testing.js";
+import { TestRequestEvent, type TestRequestEventOptions } from "../src/Testing.js";
 
 /** A SvelteKit RequestEvent for `url`; these helpers only read its `request`. */
 const event = (url: string, init?: Pick<TestRequestEventOptions, "method" | "body">) =>

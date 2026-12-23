@@ -1,6 +1,6 @@
 /**
  * A stand-in for SvelteKit's `$app/navigation`, aliased in for the `client`
- * test project (see `vite.config.ts`) so `src/State.ts` and
+ * test project (see `vite.config.ts`) so `src/client/State.ts` and
  * `src/Navigation.ts` can be imported. `afterNavigate` (used by `State.page`)
  * records callbacks; the promise-returning functions delegate to
  * {@link navigationStubs}, which a test replaces to make one resolve or reject.

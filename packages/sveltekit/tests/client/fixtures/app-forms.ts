@@ -1,6 +1,6 @@
 /**
  * A stand-in for SvelteKit's `$app/forms`, aliased in for the `client` test
- * project (see `vite.config.ts`) so `src/forms.ts` can be imported.
+ * project (see `vite.config.ts`) so `src/client/Forms.ts` can be imported.
  * `applyAction` delegates to {@link formsStubs}, which a test replaces to make
  * it resolve or reject; `deserialize` parses JSON, like Kit's.
  */

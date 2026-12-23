@@ -5,7 +5,7 @@
     useAtom,
     useAtomSet,
     type AtomRegistry,
-  } from "../../src/atom.svelte.js";
+  } from "../../src/AtomHooks.svelte.js";
 
   let { atom, registry }: { atom: Atom.Writable<number>; registry: AtomRegistry } = $props();
 

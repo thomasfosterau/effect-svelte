@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-sveltekit`: testing
 
-`@thomasfosterau/effect-sveltekit/testing` has a fake `RequestEvent` and runners for unit-testing Effect-based loads, actions, endpoints and remote-function handlers without mocking the SvelteKit module graph or installing `$app/server`. It is not coupled to a test framework: the runners return plain promises.
+`@thomasfosterau/effect-sveltekit/Testing` has a fake `RequestEvent` and runners for unit-testing Effect-based loads, actions, endpoints and remote-function handlers without mocking the SvelteKit module graph or installing `$app/server`. It is not coupled to a test framework: the runners return plain promises.
 
 - [A request event (`TestRequestEvent`)](#a-request-event-testrequestevent)
 - [Loads, actions and endpoints](#loads-actions-and-endpoints)
@@ -11,7 +11,7 @@
 `TestRequestEvent(options)` creates a minimal `RequestEvent`. Every option is optional; omit what the handler under test does not read.
 
 ```ts
-import { TestRequestEvent } from "@thomasfosterau/effect-sveltekit/testing";
+import { TestRequestEvent } from "@thomasfosterau/effect-sveltekit/Testing";
 
 const event = TestRequestEvent({
   url: "http://localhost/items/42",
@@ -40,7 +40,7 @@ The event is a complete `RequestEvent` with test values: tracing is off (`event.
 `runServerLoad`, `runAction` and `runEndpoint` each take the handler (a function from the event to an Effect), the event and options, and return a promise of what SvelteKit would receive.
 
 ```ts
-import { runServerLoad, TestRequestEvent } from "@thomasfosterau/effect-sveltekit/testing";
+import { runServerLoad, TestRequestEvent } from "@thomasfosterau/effect-sveltekit/Testing";
 import { Effect } from "effect";
 
 const data = await runServerLoad(
@@ -67,7 +67,7 @@ The handler runs through `makeRuntimeAdapter` on `RequestRuntime.fromLayer(layer
 `runRemote(event, options)` returns a `{ run, runForm }` pair that runs a remote-function handler's Effect directly. The production `query` / `command` / `form` helpers find the request event through `$app/server`'s `getRequestEvent()`; here it is the `event` you pass. Use `run` for `query` / `command` handlers and `runForm` for `form` handlers that need the `issue` / `data` context.
 
 ```ts
-import { runRemote, TestRequestEvent } from "@thomasfosterau/effect-sveltekit/testing";
+import { runRemote, TestRequestEvent } from "@thomasfosterau/effect-sveltekit/Testing";
 
 const { run } = runRemote(TestRequestEvent(), { layer: TestDatabase.layer });
 

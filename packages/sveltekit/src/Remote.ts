@@ -254,7 +254,7 @@ export function submitFormWithUpdates<E>(
  * ```ts
  * import { Remote } from '@thomasfosterau/effect-sveltekit';
  * import { messages } from './chat.remote';
- * import { useStream } from '@thomasfosterau/effect-svelte';
+ * import { useStream } from '@thomasfosterau/effect-svelte/StreamHooks';
  *
  * const feed = useStream(Remote.liveQueryStream(messages()));
  * ```

@@ -6,8 +6,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as P from "effect/Predicate";
-import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
-import { defer } from "../src/streamed-load.js";
+import * as RequestRuntime from "../src/server/RequestRuntime.js";
+import { makeRuntimeAdapter } from "../src/server/RequestRuntime.js";
+import { defer } from "../src/server/StreamedLoad.js";
 import { mockEvent } from "./fixtures/request-event.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 

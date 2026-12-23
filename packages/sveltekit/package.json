@@ -37,33 +37,137 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./Adapter": {
+      "types": "./dist/Adapter.d.ts",
+      "import": "./dist/Adapter.js"
+    },
+    "./ApiClient": {
+      "types": "./dist/ApiClient.d.ts",
+      "import": "./dist/ApiClient.js"
+    },
+    "./EnvConfig": {
+      "types": "./dist/EnvConfig.d.ts",
+      "import": "./dist/EnvConfig.js"
+    },
+    "./Hooks": {
+      "types": "./dist/Hooks.d.ts",
+      "import": "./dist/Hooks.js"
+    },
+    "./Remote": {
+      "types": "./dist/Remote.d.ts",
+      "import": "./dist/Remote.js"
+    },
+    "./RequestServices": {
+      "types": "./dist/RequestServices.d.ts",
+      "import": "./dist/RequestServices.js"
+    },
+    "./ResponseHeaders": {
+      "types": "./dist/ResponseHeaders.d.ts",
+      "import": "./dist/ResponseHeaders.js"
+    },
+    "./SvelteKit": {
+      "types": "./dist/SvelteKit.d.ts",
+      "import": "./dist/SvelteKit.js"
+    },
+    "./SvelteKitRuntime": {
+      "types": "./dist/SvelteKitRuntime.d.ts",
+      "import": "./dist/SvelteKitRuntime.js"
+    },
+    "./Testing": {
+      "types": "./dist/Testing.d.ts",
+      "import": "./dist/Testing.js"
+    },
+    "./Transportable": {
+      "types": "./dist/Transportable.d.ts",
+      "import": "./dist/Transportable.js"
+    },
+    "./UniversalRuntime": {
+      "types": "./dist/UniversalRuntime.d.ts",
+      "import": "./dist/UniversalRuntime.js"
+    },
+    "./Vite": {
+      "types": "./dist/Vite.d.ts",
+      "import": "./dist/Vite.js"
+    },
     "./server": {
-      "types": "./dist/server.d.ts",
-      "import": "./dist/server.js"
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
+    },
+    "./server/EffectUi": {
+      "types": "./dist/server/EffectUi.d.ts",
+      "import": "./dist/server/EffectUi.js"
+    },
+    "./server/Endpoint": {
+      "types": "./dist/server/Endpoint.d.ts",
+      "import": "./dist/server/Endpoint.js"
+    },
+    "./server/Errors": {
+      "types": "./dist/server/Errors.d.ts",
+      "import": "./dist/server/Errors.js"
+    },
+    "./server/Hooks": {
+      "types": "./dist/server/Hooks.d.ts",
+      "import": "./dist/server/Hooks.js"
+    },
+    "./server/RemoteFunction": {
+      "types": "./dist/server/RemoteFunction.d.ts",
+      "import": "./dist/server/RemoteFunction.js"
+    },
+    "./server/RequestParse": {
+      "types": "./dist/server/RequestParse.d.ts",
+      "import": "./dist/server/RequestParse.js"
+    },
+    "./server/RequestRuntime": {
+      "types": "./dist/server/RequestRuntime.d.ts",
+      "import": "./dist/server/RequestRuntime.js"
+    },
+    "./server/Route": {
+      "types": "./dist/server/Route.d.ts",
+      "import": "./dist/server/Route.js"
+    },
+    "./server/ServerRuntime": {
+      "types": "./dist/server/ServerRuntime.d.ts",
+      "import": "./dist/server/ServerRuntime.js"
+    },
+    "./server/StreamedLoad": {
+      "types": "./dist/server/StreamedLoad.d.ts",
+      "import": "./dist/server/StreamedLoad.js"
     },
     "./client": {
-      "types": "./dist/client.d.ts",
-      "import": "./dist/client.js"
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js"
     },
-    "./vite": {
-      "types": "./dist/vite.d.ts",
-      "import": "./dist/vite.js"
+    "./client/Forms": {
+      "types": "./dist/client/Forms.d.ts",
+      "import": "./dist/client/Forms.js"
     },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "import": "./dist/testing.js"
+    "./client/Hooks": {
+      "types": "./dist/client/Hooks.d.ts",
+      "import": "./dist/client/Hooks.js"
     },
-    "./adapter": {
-      "types": "./dist/adapter/index.d.ts",
-      "import": "./dist/adapter/index.js"
+    "./client/Navigation": {
+      "types": "./dist/client/Navigation.d.ts",
+      "import": "./dist/client/Navigation.js"
     },
-    "./adapter/handler": {
-      "types": "./dist/adapter/handler.d.ts",
-      "import": "./dist/adapter/handler.js"
+    "./client/Realtime": {
+      "types": "./dist/client/Realtime.d.ts",
+      "import": "./dist/client/Realtime.js"
     },
-    "./adapter/serve": {
-      "types": "./dist/adapter/serve.d.ts",
-      "import": "./dist/adapter/serve.js"
+    "./client/RemoteQuery": {
+      "types": "./dist/client/RemoteQuery.svelte.d.ts",
+      "import": "./dist/client/RemoteQuery.svelte.js"
+    },
+    "./client/State": {
+      "types": "./dist/client/State.d.ts",
+      "import": "./dist/client/State.js"
+    },
+    "./adapter/Handler": {
+      "types": "./dist/adapter/Handler.d.ts",
+      "import": "./dist/adapter/Handler.js"
+    },
+    "./adapter/Serve": {
+      "types": "./dist/adapter/Serve.d.ts",
+      "import": "./dist/adapter/Serve.js"
     },
     "./internal/auto": {
       "types": "./dist/internal/auto.d.ts",

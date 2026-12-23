@@ -1,7 +1,7 @@
 <script lang="ts">
   import { AsyncResult, Atom } from "effect/reactivity";
   import * as Effect from "effect/Effect";
-  import { useAtom, useAtomResult } from "../../src/atom.svelte.js";
+  import { useAtom, useAtomResult } from "../../src/AtomHooks.svelte.js";
 
   let { onEvaluate }: { onEvaluate: () => void } = $props();
 

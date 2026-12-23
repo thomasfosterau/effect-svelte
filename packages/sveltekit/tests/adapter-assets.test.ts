@@ -8,7 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { AssetSource } from "../src/adapter/assets.js";
+import { AssetSource } from "../src/adapter/internal/assets.js";
 
 const fsLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeHttpPlatform.layer);
 

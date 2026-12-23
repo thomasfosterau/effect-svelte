@@ -17,7 +17,7 @@ import {
   useInfiniteQuery,
   useQuery,
   type UseQueryOptions,
-} from "../../src/index.js";
+} from "../../src/Query.svelte.js";
 import { entries } from "../../src/internal/query-cache.svelte.js";
 import { flush, makeMounter, text } from "./helpers.js";
 import { ForeignError } from "../fixtures/foreign-error.js";
@@ -140,6 +140,25 @@ describe("keyed useQuery cache", () => {
       const d = mountQuery(staleKey, counterQuery, { runtime, staleTime: 0 });
       // The cached value shows immediately; the stale mount then refetches.
       yield* runAsync(() => expect.poll(() => valueText(d.target)).toBe("3"));
+    }),
+  );
+
+  it.effect("a failed fetch is not fresh: the next mount retries it", () =>
+    Effect.gen(function* () {
+      const runtime = yield* makeRuntime();
+      const key = nextKey();
+      // Fails the first time only.
+      const flaky = counterQuery.pipe(
+        Effect.filterOrFail(
+          (count) => count > 1,
+          () => new ForeignError("first fetch"),
+        ),
+      );
+      const a = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
+      yield* runAsync(() => expect.poll(() => tagText(a.target)).toBe("Failure"));
+
+      const b = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(b.target))).toBe("2");
     }),
   );
 

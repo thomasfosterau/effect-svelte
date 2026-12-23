@@ -1,7 +1,7 @@
 import type { RemoteResource } from "$app/server";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useRemoteQuery } from "../../src/remote-reactive.svelte.js";
+import { useRemoteQuery } from "../../src/client/RemoteQuery.svelte.js";
 import { reactiveBox } from "./fixtures/reactive-box.svelte.js";
 
 // Minimal stand-ins for SvelteKit's reactive RemoteResource shape.

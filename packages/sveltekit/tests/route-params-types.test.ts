@@ -1,18 +1,19 @@
 import { describe, expectTypeOf, it } from "vite-plus/test";
 import type { Action, Actions, Load, RequestHandler, ServerLoad } from "@sveltejs/kit";
 import * as Effect from "effect/Effect";
-import type { RuntimeAdapter } from "../src/request-runtime.js";
-import type { ServerRuntime, UniversalRuntime } from "../src/app-runtime.js";
+import type { RuntimeAdapter } from "../src/server/RequestRuntime.js";
+import type { ServerRuntime } from "../src/server/ServerRuntime.js";
+import type { UniversalRuntime } from "../src/UniversalRuntime.js";
 
 // The wrappers are referenced via `typeof import(...)` (a type-only query, never
 // a runtime import) so this suite — like `remote-form-types.test.ts` — does not
-// pull `../src/server.ts`'s `$app/server` dependency into the test runtime. The
+// pull `$app/server` into the test runtime. The
 // `typeChecks` body below is type-checked by `vp check`, never executed.
-declare const serverLoad: typeof import("../src/server.js").serverLoad;
-declare const action: typeof import("../src/server.js").action;
-declare const actions: typeof import("../src/server.js").actions;
-declare const endpoint: typeof import("../src/server.js").endpoint;
-declare const universalLoad: typeof import("../src/universal.js").load;
+declare const serverLoad: typeof import("../src/server/Route.js").serverLoad;
+declare const action: typeof import("../src/server/Route.js").action;
+declare const actions: typeof import("../src/server/Route.js").actions;
+declare const endpoint: typeof import("../src/server/Route.js").endpoint;
+declare const universalLoad: typeof import("../src/UniversalRuntime.js").load;
 
 // SvelteKit's own `ServerLoad` / `Load` / `Action` / `RequestHandler` constrain
 // their route `Params` to the *generated* `LayoutParams<'/'>`. For a root

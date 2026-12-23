@@ -22,7 +22,8 @@
 
 ```svelte
 <script lang="ts">
-  import { effectUi, provideRuntime } from "@thomasfosterau/effect-svelte";
+  import { effectUi } from "@thomasfosterau/effect-svelte/EffectUi";
+  import { provideRuntime } from "@thomasfosterau/effect-svelte/Runtime";
   import { Counter } from "$lib/Counter.js";
 
   provideRuntime();
@@ -42,7 +43,8 @@
 
 ```svelte
 <script lang="ts">
-  import { provideRuntime, useEffectUi } from "@thomasfosterau/effect-svelte";
+  import { useEffectUi } from "@thomasfosterau/effect-svelte/EffectUi";
+  import { provideRuntime } from "@thomasfosterau/effect-svelte/Runtime";
   import { Counter, CounterMessage } from "$lib/Counter.js";
 
   provideRuntime();
@@ -67,7 +69,8 @@ A SvelteKit page can render the tree on the server, ship its HTML and state in t
 
 ```ts
 // src/routes/notes/[id]/+page.server.ts
-import { renderUi, serverLoad } from "@thomasfosterau/effect-sveltekit/server";
+import { renderUi } from "@thomasfosterau/effect-sveltekit/server/EffectUi";
+import { serverLoad } from "@thomasfosterau/effect-sveltekit/server/Route";
 import { Effect } from "effect";
 import { NoteView } from "$lib/NoteView.js";
 
@@ -79,7 +82,7 @@ export const load = serverLoad((event) =>
 ```svelte
 <!-- src/routes/notes/[id]/+page.svelte -->
 <script lang="ts">
-  import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte";
+  import { useEffectUiHydrate } from "@thomasfosterau/effect-svelte/EffectUi";
   import { NoteView } from "$lib/NoteView.js";
 
   let { data } = $props();

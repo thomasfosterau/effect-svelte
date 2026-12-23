@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Atom } from "effect/reactivity";
-  import { useAtom, type ScopedAtom } from "../../src/atom.svelte.js";
+  import { useAtom } from "../../src/AtomHooks.svelte.js";
+  import type { ScopedAtom } from "../../src/ScopedAtom.js";
 
   let { counter }: { counter: ScopedAtom<Atom.Writable<number>, number> } = $props();
 

@@ -8,7 +8,7 @@ import { holds, interruptFiber, runFork, type RuntimeLike } from "./run.js";
 
 /**
  * The reactive holder driven by {@link makeLiveStream}. The rune-backed
- * implementation lives in `live-stream.svelte.ts` (a `$state.raw` cell); this
+ * implementation lives in `LiveStream.svelte.ts` (a `$state.raw` cell); this
  * interface keeps the orchestrator below rune-free so it can be unit-tested
  * with a plain fake (the same split as `makeResult` / `makeMutation`).
  *

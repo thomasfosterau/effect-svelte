@@ -4,9 +4,9 @@ import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { effectTransport } from "../src/index.js";
-import type { ServerRuntime } from "../src/app-runtime.js";
-import type { RuntimeAdapter } from "../src/request-runtime.js";
+import { effectTransport } from "../src/Hooks.js";
+import type { ServerRuntime } from "../src/server/ServerRuntime.js";
+import type { RuntimeAdapter } from "../src/server/RequestRuntime.js";
 import type { SvelteRouteParams } from "../src/internal/route-params.js";
 
 // This file registers a transport hook for the whole type-check program, as an
@@ -21,16 +21,16 @@ class Note extends Schema.Class<Note>("Note")({ id: Schema.String }) {
 
 const transport = effectTransport({ Note });
 
-declare module "../src/index.js" {
+declare module "../src/Transportable.js" {
   interface Register {
     transport: typeof transport;
   }
 }
 
 // Referenced by type only, so the suite never imports `$app/server`.
-declare const serverLoad: typeof import("../src/server.js").serverLoad;
-declare const action: typeof import("../src/server.js").action;
-declare const actions: typeof import("../src/server.js").actions;
+declare const serverLoad: typeof import("../src/server/Route.js").serverLoad;
+declare const action: typeof import("../src/server/Route.js").action;
+declare const actions: typeof import("../src/server/Route.js").actions;
 declare const runtime: ServerRuntime;
 declare const adapter: RuntimeAdapter<never>;
 

@@ -5,7 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { defer } from "../src/streamed-load.js";
+import { defer } from "../src/server/StreamedLoad.js";
 
 // ---------------------------------------------------------------------------
 // Helpers

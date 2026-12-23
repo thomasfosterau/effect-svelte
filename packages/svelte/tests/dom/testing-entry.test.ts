@@ -1,5 +1,5 @@
 /**
- * Exercises the `./testing` entry: `renderWithRuntime` mounts a component with
+ * Exercises the `./Testing` module: `renderWithRuntime` mounts a component with
  * a runtime built from the test's ambient Effect context, so under `it.effect`
  * the `TestClock` drives `useDebouncedSearch`'s debounce and search — no real
  * sleeps, no fake timers.
@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import { TestClock } from "effect/testing";
 import { ForeignError } from "../fixtures/foreign-error.js";
 import DebouncedSearch from "./DebouncedSearch.svelte";
-import { flushEffects, renderWithRuntime } from "../../src/testing.js";
+import { flushEffects, renderWithRuntime } from "../../src/Testing.js";
 
 const OPTIONS = [
   { id: "1", label: "Parent Issue alpha" },

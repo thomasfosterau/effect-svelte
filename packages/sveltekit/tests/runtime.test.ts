@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as HttpClient from "effect/http/HttpClient";
-import { runWithSvelteKitRuntime, SvelteKitRequestEvent } from "../src/runtime.js";
+import { runWithSvelteKitRuntime, SvelteKitRequestEvent } from "../src/SvelteKitRuntime.js";
 import { mockEvent } from "./fixtures/request-event.js";
 
 vi.mock("effect/ManagedRuntime", async (importOriginal) => {

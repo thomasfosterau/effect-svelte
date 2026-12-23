@@ -18,7 +18,9 @@ pnpm add @thomasfosterau/effect-sveltekit @sveltejs/kit   # for SvelteKit
 
 ```svelte
 <script lang="ts">
-  import { provideRuntime, useDerived, AsyncResult } from "@thomasfosterau/effect-svelte";
+  import { AsyncResult } from "@thomasfosterau/effect-svelte";
+  import { useDerived } from "@thomasfosterau/effect-svelte/Derived";
+  import { provideRuntime } from "@thomasfosterau/effect-svelte/Runtime";
   import { Effect } from "effect";
 
   provideRuntime();
@@ -31,7 +33,7 @@ pnpm add @thomasfosterau/effect-sveltekit @sveltejs/kit   # for SvelteKit
 
 ```ts
 // src/routes/items/[id]/+page.server.ts
-import { serverLoad } from "@thomasfosterau/effect-sveltekit/server";
+import { serverLoad } from "@thomasfosterau/effect-sveltekit/server/Route";
 import { Effect } from "effect";
 
 export const load = serverLoad((event) => Effect.succeed({ id: event.params.id }));

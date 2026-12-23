@@ -10,7 +10,7 @@
   import * as Option from "effect/Option";
   import * as R from "effect/Record";
   import { AsyncResult, type Atom } from "effect/reactivity";
-  import { useAtomResult, type AtomRegistry } from "../../src/atom.svelte.js";
+  import { useAtomResult, type AtomRegistry } from "../../src/AtomHooks.svelte.js";
 
   interface Props {
     select: (key: string) => Atom.Atom<AsyncResult.AsyncResult<string>>;

@@ -3,8 +3,10 @@ import type { RequestEvent } from "@sveltejs/kit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Tracer from "effect/Tracer";
-import { makeServerRuntime, makeUniversalRuntime } from "../src/app-runtime.js";
-import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
+import { makeServerRuntime } from "../src/server/ServerRuntime.js";
+import { makeUniversalRuntime } from "../src/UniversalRuntime.js";
+import * as RequestRuntime from "../src/server/RequestRuntime.js";
+import { makeRuntimeAdapter } from "../src/server/RequestRuntime.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

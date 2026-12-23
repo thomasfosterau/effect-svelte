@@ -7,8 +7,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
-import { type AdaptBuilder, type BuildOptions, writeBuild } from "../src/adapter/build.js";
-import { effectAdapter } from "../src/adapter/index.js";
+import { type AdaptBuilder, type BuildOptions, writeBuild } from "../src/adapter/internal/build.js";
+import { effectAdapter } from "../src/Adapter.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 interface BuilderCall {
@@ -108,7 +108,7 @@ const buildOptions: BuildOptions = {
 describe("effectAdapter", () => {
   it("has a name and supports read()", () => {
     const adapter = effectAdapter();
-    expect(adapter.name).toBe("@thomasfosterau/effect-sveltekit/adapter");
+    expect(adapter.name).toBe("@thomasfosterau/effect-sveltekit/Adapter");
     expect(adapter.supports?.read?.({ config: {}, route: { id: "/" } })).toBe(true);
   });
 
@@ -275,7 +275,7 @@ describe("effectAdapter", () => {
 
         const handler = yield* fs.readFileString(path.join(out, "handler.js"));
         expect(handler).toContain(
-          'import { makeHandler } from "@thomasfosterau/effect-sveltekit/adapter/handler"',
+          'import { makeHandler } from "@thomasfosterau/effect-sveltekit/adapter/Handler"',
         );
         expect(handler).toContain('import { server } from "./server.js"');
         expect(handler).toContain(
@@ -285,7 +285,7 @@ describe("effectAdapter", () => {
 
         const entry = yield* fs.readFileString(path.join(out, "index.js"));
         expect(entry).toContain(
-          'import { serve } from "@thomasfosterau/effect-sveltekit/adapter/serve"',
+          'import { serve } from "@thomasfosterau/effect-sveltekit/adapter/Serve"',
         );
         expect(entry).toContain('import { handler } from "./handler.js"');
         expect(entry).toContain('serve(handler, { envPrefix: "MY_" });');
@@ -312,7 +312,7 @@ describe("effectAdapter", () => {
 
         const entry = yield* fs.readFileString(path.join(out, "index.js"));
         expect(entry).toContain(
-          'import { makeHandlerWith, AssetSource, toWebHandler } from "@thomasfosterau/effect-sveltekit/adapter/handler"',
+          'import { makeHandlerWith, AssetSource, toWebHandler } from "@thomasfosterau/effect-sveltekit/adapter/Handler"',
         );
         expect(entry).toContain("AssetSource.cloudflareAssets(env.ASSETS, {");
         expect(entry).toContain("files: clientFiles,");
@@ -321,7 +321,7 @@ describe("effectAdapter", () => {
         expect(entry).toContain("fetch(request, env, ctx)");
         expect(entry).toContain('envPrefix: "CF_"');
         // The Node serve entry is not used for the fetch target.
-        expect(entry).not.toContain("/adapter/serve");
+        expect(entry).not.toContain("/adapter/Serve");
       }),
     ),
   );

@@ -37,10 +37,105 @@
       "svelte": "./dist/index.js",
       "import": "./dist/index.js"
     },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "svelte": "./dist/testing.js",
-      "import": "./dist/testing.js"
+    "./AtomHooks": {
+      "types": "./dist/AtomHooks.svelte.d.ts",
+      "svelte": "./dist/AtomHooks.svelte.js",
+      "import": "./dist/AtomHooks.svelte.js"
+    },
+    "./AtomHydration": {
+      "types": "./dist/AtomHydration.d.ts",
+      "svelte": "./dist/AtomHydration.js",
+      "import": "./dist/AtomHydration.js"
+    },
+    "./DebouncedSearch": {
+      "types": "./dist/DebouncedSearch.svelte.d.ts",
+      "svelte": "./dist/DebouncedSearch.svelte.js",
+      "import": "./dist/DebouncedSearch.svelte.js"
+    },
+    "./Derived": {
+      "types": "./dist/Derived.svelte.d.ts",
+      "svelte": "./dist/Derived.svelte.js",
+      "import": "./dist/Derived.svelte.js"
+    },
+    "./EffectHooks": {
+      "types": "./dist/EffectHooks.svelte.d.ts",
+      "svelte": "./dist/EffectHooks.svelte.js",
+      "import": "./dist/EffectHooks.svelte.js"
+    },
+    "./EffectUi": {
+      "types": "./dist/EffectUi.svelte.d.ts",
+      "svelte": "./dist/EffectUi.svelte.js",
+      "import": "./dist/EffectUi.svelte.js"
+    },
+    "./LiveStream": {
+      "types": "./dist/LiveStream.svelte.d.ts",
+      "svelte": "./dist/LiveStream.svelte.js",
+      "import": "./dist/LiveStream.svelte.js"
+    },
+    "./Mutation": {
+      "types": "./dist/Mutation.svelte.d.ts",
+      "svelte": "./dist/Mutation.svelte.js",
+      "import": "./dist/Mutation.svelte.js"
+    },
+    "./Query": {
+      "types": "./dist/Query.svelte.d.ts",
+      "svelte": "./dist/Query.svelte.js",
+      "import": "./dist/Query.svelte.js"
+    },
+    "./QueryPromise": {
+      "types": "./dist/QueryPromise.svelte.d.ts",
+      "svelte": "./dist/QueryPromise.svelte.js",
+      "import": "./dist/QueryPromise.svelte.js"
+    },
+    "./ReactivityHooks": {
+      "types": "./dist/ReactivityHooks.svelte.d.ts",
+      "svelte": "./dist/ReactivityHooks.svelte.js",
+      "import": "./dist/ReactivityHooks.svelte.js"
+    },
+    "./Runtime": {
+      "types": "./dist/Runtime.d.ts",
+      "svelte": "./dist/Runtime.js",
+      "import": "./dist/Runtime.js"
+    },
+    "./ScopeHooks": {
+      "types": "./dist/ScopeHooks.svelte.d.ts",
+      "svelte": "./dist/ScopeHooks.svelte.js",
+      "import": "./dist/ScopeHooks.svelte.js"
+    },
+    "./ScopedAtom": {
+      "types": "./dist/ScopedAtom.d.ts",
+      "svelte": "./dist/ScopedAtom.js",
+      "import": "./dist/ScopedAtom.js"
+    },
+    "./SignalEmitter": {
+      "types": "./dist/SignalEmitter.d.ts",
+      "svelte": "./dist/SignalEmitter.js",
+      "import": "./dist/SignalEmitter.js"
+    },
+    "./Store": {
+      "types": "./dist/Store.d.ts",
+      "svelte": "./dist/Store.js",
+      "import": "./dist/Store.js"
+    },
+    "./StreamHooks": {
+      "types": "./dist/StreamHooks.svelte.d.ts",
+      "svelte": "./dist/StreamHooks.svelte.js",
+      "import": "./dist/StreamHooks.svelte.js"
+    },
+    "./Subscription": {
+      "types": "./dist/Subscription.svelte.d.ts",
+      "svelte": "./dist/Subscription.svelte.js",
+      "import": "./dist/Subscription.svelte.js"
+    },
+    "./Testing": {
+      "types": "./dist/Testing.d.ts",
+      "svelte": "./dist/Testing.js",
+      "import": "./dist/Testing.js"
+    },
+    "./WritableRef": {
+      "types": "./dist/WritableRef.svelte.d.ts",
+      "svelte": "./dist/WritableRef.svelte.js",
+      "import": "./dist/WritableRef.svelte.js"
     }
   },
   "publishConfig": {

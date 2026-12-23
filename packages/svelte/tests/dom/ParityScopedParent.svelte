@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Atom } from "effect/reactivity";
-  import { ScopedAtom } from "../../src/atom.svelte.js";
+  import * as ScopedAtom from "../../src/ScopedAtom.js";
   import ParityScopedChild from "./ParityScopedChild.svelte";
 
   const Counter = ScopedAtom.make((start: number) => Atom.make(start));

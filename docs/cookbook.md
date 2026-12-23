@@ -54,7 +54,7 @@ credentials, dedupe):
 
 ```ts
 // src/routes/users/[id]/+page.ts — a universal load
-import { apiClient } from "@thomasfosterau/effect-sveltekit";
+import { apiClient } from "@thomasfosterau/effect-sveltekit/ApiClient";
 import { Effect } from "effect";
 import { api } from "#lib/api.ts";
 
@@ -92,7 +92,7 @@ reading `$env/static/public` on the client:
 
 ```ts
 import { env } from "$env/static/public";
-import { readConfig } from "@thomasfosterau/effect-sveltekit";
+import { readConfig } from "@thomasfosterau/effect-sveltekit/EnvConfig";
 import { Config, Effect } from "effect";
 
 const settings = readConfig(
@@ -110,7 +110,8 @@ with `sveltekitConfig(env)` — typically the runtime private env on the server:
 
 ```ts
 import { env } from "$env/dynamic/private";
-import { sveltekitConfig, makeServerRuntime } from "@thomasfosterau/effect-sveltekit/server";
+import { sveltekitConfig } from "@thomasfosterau/effect-sveltekit/EnvConfig";
+import { makeServerRuntime } from "@thomasfosterau/effect-sveltekit/server/ServerRuntime";
 import { Layer } from "effect";
 import { Database } from "#lib/server/database.ts";
 
@@ -161,7 +162,7 @@ wrapped around whatever loading/error visuals your design system provides:
 
 ```svelte
 <script lang="ts">
-  import { useAtomResult } from "@thomasfosterau/effect-svelte";
+  import { useAtomResult } from "@thomasfosterau/effect-svelte/AtomHooks";
   import QueryBoundary from "#lib/QueryBoundary.svelte";
 
   const proposals = useAtomResult(() => proposalsAtom({ page }));
@@ -193,7 +194,8 @@ effect does not re-run on hydration:
 ```svelte
 <!-- src/routes/+layout.svelte -->
 <script lang="ts">
-  import { AtomHydration, makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte";
+  import { AtomHydration } from "@thomasfosterau/effect-svelte";
+  import { makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte/AtomHooks";
 
   // Per request on the server (Svelte context, never module state), the
   // app-wide implicit registry in the browser.
@@ -229,7 +231,7 @@ hook to evaluate them on the server anyway (they just won't be dehydrated), or
 
 ```svelte
 <script lang="ts">
-  import { useDebouncedSearch } from "@thomasfosterau/effect-svelte";
+  import { useDebouncedSearch } from "@thomasfosterau/effect-svelte/DebouncedSearch";
   import type { Effect } from "effect";
 
   let { onSearch }: { onSearch: (q: string) => Effect.Effect<ReadonlyArray<Option>> } = $props();
@@ -286,7 +288,8 @@ seen. That leaves two cases:
 
 ```svelte
 <script lang="ts">
-  import { AsyncResult, useEffect } from "@thomasfosterau/effect-svelte";
+  import { AsyncResult } from "@thomasfosterau/effect-svelte";
+  import { useEffect } from "@thomasfosterau/effect-svelte/EffectHooks";
   import { Effect, Stream } from "effect";
   import { SvelteMap } from "svelte/reactivity";
   import { orderUpdates, type Order } from "#lib/orders.ts"; // Stream<Order, OrderFeedError>
@@ -333,7 +336,8 @@ contract, so `Store.toStream` cannot take it directly. `toStore` from
 
 ```svelte
 <script lang="ts">
-  import { AsyncResult, Store, useStream } from "@thomasfosterau/effect-svelte";
+  import { AsyncResult, Store } from "@thomasfosterau/effect-svelte";
+  import { useStream } from "@thomasfosterau/effect-svelte/StreamHooks";
   import { Option, Stream } from "effect";
   import { MediaQuery } from "svelte/reactivity";
   import { toStore } from "svelte/store";

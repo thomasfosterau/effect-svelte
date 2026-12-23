@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { render } from "svelte/server";
-import { defaultSvelteRuntime } from "../../src/runtime.js";
+import { defaultSvelteRuntime } from "../../src/Runtime.js";
 import Seed from "./Seed.svelte";
 
 describe("useLiveStream SSR seed", () => {

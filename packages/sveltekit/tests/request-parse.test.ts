@@ -7,15 +7,15 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { RequestEvent } from "@sveltejs/kit";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { SvelteKitRequestEvent } from "../src/runtime.js";
+import { SvelteKitRequestEvent } from "../src/SvelteKitRuntime.js";
 import {
   ParseError,
   decodeFormData,
   decodeJson,
   decodeParams,
   decodeSearchParams,
-} from "../src/request-parse.js";
-import { TestRequestEvent } from "../src/testing.js";
+} from "../src/server/RequestParse.js";
+import { TestRequestEvent } from "../src/Testing.js";
 
 // ---------------------------------------------------------------------------
 // Helpers

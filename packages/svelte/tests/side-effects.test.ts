@@ -175,10 +175,11 @@ describe('"sideEffects": false', () => {
   it(
     "a single named import from the root entry keeps only what it reaches",
     async () => {
-      const code = 'import { SignalEmitter } from "$pkg"; export const Emitter = SignalEmitter;';
-      expect(await bundledModules(code)).toEqual(["src/emitter.ts"]);
+      const code =
+        'import { SignalEmitter } from "$pkg"; export const Emitter = SignalEmitter.SignalEmitter;';
+      expect(await bundledModules(code)).toEqual(["src/SignalEmitter.ts"]);
       // Control: without the flag the same import keeps the default runtime.
-      expect(await bundledModules(code, true)).toContain("src/runtime.ts");
+      expect(await bundledModules(code, true)).toContain("src/Runtime.ts");
     },
     bundleTimeout,
   );

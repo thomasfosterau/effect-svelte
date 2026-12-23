@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { RuntimeLike } from "../../src/internal/run.js";
-  import { useEffectUi } from "../../src/ui.svelte.js";
+  import { useEffectUi } from "../../src/EffectUi.svelte.js";
   import { Counter, type CounterApp, type CounterEvents } from "./ui-counter.js";
   import type { Multiplier } from "./service.js";
 

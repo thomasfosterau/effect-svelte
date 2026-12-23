@@ -26,7 +26,7 @@ pnpm add @effect/platform-node
 ```ts
 // vite.config.ts
 import { sveltekit } from "@sveltejs/kit/vite";
-import adapter from "@thomasfosterau/effect-sveltekit/adapter";
+import adapter from "@thomasfosterau/effect-sveltekit/Adapter";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -41,7 +41,7 @@ node build       # PORT, HOST, ORIGIN, PROTOCOL_HEADER, ... read from the env
 
 ## Options
 
-`effectAdapter(options)` (the default export of `…/adapter`) takes:
+`effectAdapter(options)` (the default export of `…/Adapter`) takes:
 
 | Option        | Default   | What it does                                                                                                    |
 | ------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
@@ -97,18 +97,18 @@ const server = Layer.unwrap(Effect.map(handler, (app) => HttpServer.serve(app)))
 NodeRuntime.runMain(Layer.launch(server));
 ```
 
-`…/adapter/serve` is what the generated `index.js` uses: `serve(handler, options)` starts the server and runs it until the process is signalled, and `layer(handler, options)` is the same server as a `Layer` to launch yourself or merge into a larger application. Both take `envPrefix`, an extra `layer` merged into the server context (tracing, logging) and `disableLogger` to turn off the request logger.
+`…/adapter/Serve` is what the generated `index.js` uses: `serve(handler, options)` starts the server and runs it until the process is signalled, and `layer(handler, options)` is the same server as a `Layer` to launch yourself or merge into a larger application. Both take `envPrefix`, an extra `layer` merged into the server context (tracing, logging) and `disableLogger` to turn off the request logger.
 
 ## The `fetch` target and asset sources
 
-`effectAdapter({ target: "fetch" })` generates a Web `fetch` entry that serves assets from the Workers `env.ASSETS` binding. To write the entry yourself, build the app with `makeHandlerWith` and convert it with `toWebHandler` (both from `…/adapter/handler`):
+`effectAdapter({ target: "fetch" })` generates a Web `fetch` entry that serves assets from the Workers `env.ASSETS` binding. To write the entry yourself, build the app with `makeHandlerWith` and convert it with `toWebHandler` (both from `…/adapter/Handler`):
 
 ```ts
 import {
   AssetSource,
   makeHandlerWith,
   toWebHandler,
-} from "@thomasfosterau/effect-sveltekit/adapter/handler";
+} from "@thomasfosterau/effect-sveltekit/adapter/Handler";
 import { Layer } from "effect";
 import { server } from "./server.js";
 
@@ -143,6 +143,6 @@ The app's error channel is `never`. Two tagged errors reach the platform as defe
 
 | Entry point         | What it provides                                                                                                                                                  |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `…/adapter`         | The adapter (`effectAdapter`, also the default export)                                                                                                            |
-| `…/adapter/handler` | The SvelteKit app as an Effect HTTP app (`makeHandler`, `makeHandlerWith`, `AssetSource`, `toWebHandler`, the `SvelteKitServerError` / `AssetFetchError` defects) |
-| `…/adapter/serve`   | The Node server the adapter's `index.js` runs (`serve`, `layer`)                                                                                                  |
+| `…/Adapter`         | The adapter (`effectAdapter`, also the default export)                                                                                                            |
+| `…/adapter/Handler` | The SvelteKit app as an Effect HTTP app (`makeHandler`, `makeHandlerWith`, `AssetSource`, `toWebHandler`, the `SvelteKitServerError` / `AssetFetchError` defects) |
+| `…/adapter/Serve`   | The Node server the adapter's `index.js` runs (`serve`, `layer`)                                                                                                  |

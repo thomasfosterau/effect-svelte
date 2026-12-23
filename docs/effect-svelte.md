@@ -17,21 +17,29 @@ The hooks, runtimes and interop helpers of `@thomasfosterau/effect-svelte`. Inst
 
 ## Exports
 
-The package has one entry point.
+Every module is a namespace of the root entry and a subpath of its own: `import { Derived } from "@thomasfosterau/effect-svelte"` gives `Derived.useDerived`, and `import { useDerived } from "@thomasfosterau/effect-svelte/Derived"` gives the hook by name. The root also re-exports Effect's own `AsyncResult`. A module whose plain name is one of Effect's (`Effect`, `Stream`, `Scope`, `Atom`, `Reactivity`) is named `…Hooks`, so the two can be imported side by side.
 
-| Export                                                                                                                                                     | Purpose                                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `provideRuntime` / `getRuntime`, `defaultSvelteRuntime`, `RuntimeNotFoundError`                                                                            | The ambient runtime the hooks run on                                                                                        |
-| `createRuntimeContext`                                                                                                                                     | A dedicated, service-typed runtime context for a library                                                                    |
-| `useScope` / `useScopeCallback`, `ScopeRef`                                                                                                                | A `Scope` tied to the component lifecycle                                                                                   |
-| `useEffect`, `useQuery`, `useDerived`, `useMutation`, `useQueryPromise`                                                                                    | Run an Effect and expose its `AsyncResult` via `.current`                                                                   |
-| `useStream`, `useLiveStream`, `useSubscriptionRef`, `usePubSub`, `useWritableRef`                                                                          | Expose a `Stream`, `SubscriptionRef` or `PubSub` as runes                                                                   |
-| `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`                                                                        | Keyed invalidation through `effect/reactivity`'s `Reactivity`                                                               |
-| `useAtom`, `useAtomResult`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`, `getAtomRegistry`, `AtomRegistryUnavailable`, `AtomHydration` | The Svelte binding for Effect's atoms, SSR atom hydration, and the error raised when no registry is reachable on the server |
-| `useDebouncedSearch`                                                                                                                                       | Debounced, latest-wins, interruptible typeahead                                                                             |
-| `Store`, `SignalEmitter`                                                                                                                                   | Interop with Svelte stores and `$state`                                                                                     |
-| `effectUi`, `useEffectUi`, `useEffectUiHydrate`, `ServerRendered`                                                                                          | Mount an `effect/ui` component tree in a Svelte component (see [Effect UI in Svelte and SvelteKit](effect-ui.md))           |
-| `AsyncResult`                                                                                                                                              | Effect's native `AsyncResult` namespace, re-exported                                                                        |
+| Module            | Exports                                                                                                                                                                                                                                                                                                        | Purpose                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `Runtime`         | `provideRuntime`, `getRuntime`, `defaultSvelteRuntime`, `createRuntimeContext`, `RuntimeNotFoundError`                                                                                                                                                                                                         | The runtime the hooks run on: ambient, or a typed context of your own     |
+| `EffectHooks`     | `useEffect`                                                                                                                                                                                                                                                                                                    | Run an Effect and expose its `AsyncResult` via `.current`                 |
+| `Derived`         | `useDerived`                                                                                                                                                                                                                                                                                                   | An Effect that re-runs when the runes it reads change                     |
+| `Query`           | `useQuery`, `useInfiniteQuery`, `invalidateQuery`                                                                                                                                                                                                                                                              | Refetchable queries, cached and shared by key                             |
+| `QueryPromise`    | `useQueryPromise`, `matchRejection`, `EffectCauseRejection`                                                                                                                                                                                                                                                    | A query as a promise, for `{#await}` and `<svelte:boundary>`              |
+| `Mutation`        | `useMutation`                                                                                                                                                                                                                                                                                                  | An Effect run on demand, with lifecycle callbacks                         |
+| `StreamHooks`     | `useStream`                                                                                                                                                                                                                                                                                                    | A `Stream`'s emissions so far                                             |
+| `LiveStream`      | `useLiveStream`                                                                                                                                                                                                                                                                                                | A `Stream`'s latest value                                                 |
+| `Subscription`    | `useSubscriptionRef`, `usePubSub`                                                                                                                                                                                                                                                                              | Read a `SubscriptionRef` or a `PubSub`                                    |
+| `WritableRef`     | `useWritableRef`                                                                                                                                                                                                                                                                                               | Bind a `SubscriptionRef` two ways                                         |
+| `ReactivityHooks` | `useReactiveQuery`, `useReactiveStream`, `useReactiveMutation`, `useInvalidateKeys`                                                                                                                                                                                                                            | Keyed invalidation through `effect/reactivity`'s `Reactivity`             |
+| `AtomHooks`       | `useAtom`, `useAtomResult`, `useAtomSet`, `useAtomRefresh`, `useAtomMount`, `useAtomSubscribe`, `useAtomInitialValues`, `useAtomRef`, `useAtomRefProp`, `useAtomRefPropValue`, `useAtomPromise`, `invalidateAtomKeys`, `makeAtomRegistry`, `provideAtomRegistry`, `getAtomRegistry`, `AtomRegistryUnavailable` | The Svelte binding for Effect's atoms, and the registry they live in      |
+| `ScopedAtom`      | `make`                                                                                                                                                                                                                                                                                                         | One atom instance per component subtree                                   |
+| `AtomHydration`   | `boundary`                                                                                                                                                                                                                                                                                                     | Carry server-rendered atoms to the browser                                |
+| `DebouncedSearch` | `useDebouncedSearch`                                                                                                                                                                                                                                                                                           | Debounced, latest-wins, interruptible typeahead                           |
+| `ScopeHooks`      | `useScope`, `useScopeCallback`                                                                                                                                                                                                                                                                                 | A `Scope` tied to the component lifecycle                                 |
+| `EffectUi`        | `effectUi`, `useEffectUi`, `useEffectUiHydrate`                                                                                                                                                                                                                                                                | Mount an [`effect/ui`](effect-ui.md) component tree in a Svelte component |
+| `Store`           | `toStream`, `from*`                                                                                                                                                                                                                                                                                            | Interop with Svelte stores                                                |
+| `SignalEmitter`   | `SignalEmitter`                                                                                                                                                                                                                                                                                                | Turn `$state` changes into a `Stream`                                     |
 
 ## Hook naming
 
@@ -60,7 +68,8 @@ Absence is an `Option` (`effect/Option`), never `null` or `undefined`:
 
 ```svelte
 <script lang="ts">
-  import { useQuery, useStream } from "@thomasfosterau/effect-svelte";
+  import { useQuery } from "@thomasfosterau/effect-svelte/Query";
+  import { useStream } from "@thomasfosterau/effect-svelte/StreamHooks";
   import { Option } from "effect";
 
   const ticks = useStream(tickStream);
@@ -78,7 +87,7 @@ An option a caller has no value for is omitted, not passed as `undefined` (`{ ru
 
 Pass a `key` to join the shared query cache: components using the same key share one fetch (in-flight requests are de-duplicated), one result, and invalidation. Option names and semantics follow `effect/ui`'s `Query` where they translate:
 
-- `staleTime` — how long an entry is fresh; mounting a component whose key is still fresh does not refetch (default `0`: always stale).
+- `staleTime` — how long an entry is fresh; mounting a component whose key is still fresh does not refetch (default `0`: always stale). Only a successful fetch makes an entry fresh; a failed one is retried by the next mount, focus or reconnect.
 - `idleTimeToLive` — an entry with no subscribers is garbage-collected after this idle period (default 5 minutes).
 - `refetchInterval` — refetch on this interval while mounted, on the runtime's clock (`TestClock` in tests).
 - `refetchOnWindowFocus` / `refetchOnReconnect` — refetch a stale entry on `visibilitychange`/`online` (default `true`).
@@ -86,7 +95,7 @@ Pass a `key` to join the shared query cache: components using the same key share
 
 ```svelte
 <script lang="ts">
-  import { useQuery } from "@thomasfosterau/effect-svelte";
+  import { useQuery } from "@thomasfosterau/effect-svelte/Query";
 
   // Both components below share one request for "post-42".
   const post = useQuery(loadPost("42"), { key: "post-42", staleTime: "30 seconds" });
@@ -103,7 +112,7 @@ Every hook also accepts `options.runtime` to run against an explicit runtime ins
 
 ```svelte
 <script lang="ts">
-  import { useQuery } from "@thomasfosterau/effect-svelte";
+  import { useQuery } from "@thomasfosterau/effect-svelte/Query";
   import { myClientRuntime } from "./runtime.js"; // ManagedRuntime<ClientView, never>
 
   // `R` is checked against the runtime — an effect needing a service the
@@ -120,7 +129,7 @@ For libraries built around a service-typed runtime, `createRuntimeContext<R>()` 
 
 ```ts
 // context.ts
-import { createRuntimeContext } from "@thomasfosterau/effect-svelte";
+import { createRuntimeContext } from "@thomasfosterau/effect-svelte/Runtime";
 import type { ClientView } from "./client.js";
 
 export const ClientContext = createRuntimeContext<ClientView>("@my/lib client");
@@ -164,7 +173,7 @@ It also exposes a reactive `promise` for `{#await}`-free async templates (`exper
 
 ```svelte
 <script lang="ts">
-  import { useLiveStream } from "@thomasfosterau/effect-svelte";
+  import { useLiveStream } from "@thomasfosterau/effect-svelte/LiveStream";
 
   let cursor = $state(0);
   const todos = useLiveStream(() => liveTodos(cursor), { initial: seededTodos });
@@ -183,7 +192,7 @@ Effect v4 ships atoms, the registry behind them and keyed invalidation in core (
 <script lang="ts">
   // +layout.svelte — optional: one registry for the app, keeping a query's
   // value for 30s after its last reader unmounts.
-  import { makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte";
+  import { makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte/AtomHooks";
 
   provideAtomRegistry(makeAtomRegistry({ defaultIdleTTL: 30_000 }));
 </script>
@@ -191,7 +200,7 @@ Effect v4 ships atoms, the registry behind them and keyed invalidation in core (
 
 ```svelte
 <script lang="ts">
-  import { invalidateAtomKeys, useAtomResult } from "@thomasfosterau/effect-svelte";
+  import { invalidateAtomKeys, useAtomResult } from "@thomasfosterau/effect-svelte/AtomHooks";
 
   let { postId } = $props();
   const comments = useAtomResult(() => commentsAtom(postId)); // e.g. Atom.withReactivity(["comments", postId])
@@ -213,7 +222,8 @@ An atom marked with `Atom.serializable({ key, schema, skipInitialRun })` can be 
 <script lang="ts">
   // +layout.svelte — on the server this runs once per request, so the
   // registry is request-scoped; in the browser it becomes the implicit one.
-  import { AtomHydration, makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte";
+  import { AtomHydration } from "@thomasfosterau/effect-svelte";
+  import { makeAtomRegistry, provideAtomRegistry } from "@thomasfosterau/effect-svelte/AtomHooks";
 
   const registry = provideAtomRegistry(makeAtomRegistry());
   AtomHydration.boundary(registry, { encodeInitialAs: "promise" });
@@ -259,7 +269,7 @@ Beyond `useAtom` / `useAtomResult`, the binding mirrors `@effect/atom-react`'s h
 
 ```svelte
 <script lang="ts">
-  import { useDebouncedSearch } from "@thomasfosterau/effect-svelte";
+  import { useDebouncedSearch } from "@thomasfosterau/effect-svelte/DebouncedSearch";
 
   let query = $state("");
   const search = useDebouncedSearch({ search: searchUsers, debounce: "200 millis" });
@@ -283,10 +293,10 @@ The cookbook shows [a `MediaQuery` as an Effect `Stream`](cookbook.md#a-mediaque
 
 ## Testing hooks and components
 
-The `./testing` subpath ships helpers for hook and component tests (happy-dom or a browser-like environment; no `@testing-library` dependency):
+The `./Testing` subpath ships helpers for hook and component tests (happy-dom or a browser-like environment; no `@testing-library` dependency):
 
 ```ts
-import { renderWithRuntime, flushEffects, text } from "@thomasfosterau/effect-svelte/testing";
+import { renderWithRuntime, flushEffects, text } from "@thomasfosterau/effect-svelte/Testing";
 import { it } from "@effect/vitest";
 import { Effect, TestClock } from "effect";
 

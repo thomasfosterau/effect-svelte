@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { SignalEmitter } from "../src/emitter.js";
+import { SignalEmitter } from "../src/SignalEmitter.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 /**

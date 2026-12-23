@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { flushSync, mount, unmount } from "svelte";
 import { beforeEach, describe, expect, vi } from "vite-plus/test";
-import type { ServerRendered } from "../../src/ui.svelte.js";
+import type { ServerRendered } from "../../src/EffectUi.svelte.js";
 import UiHydrate from "./UiHydrate.svelte";
 import { text } from "./helpers.js";
 import { Counter, watched } from "./ui-counter.js";

@@ -3,7 +3,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as Endpoint from "../src/server/Endpoint.js";
-import { TestRequestEvent } from "../src/testing.js";
+import { TestRequestEvent } from "../src/Testing.js";
 
 /** A RequestEvent for `url`; the handler reads only its request. */
 const eventFor = (url = "http://localhost/events"): RequestEvent => TestRequestEvent({ url });
