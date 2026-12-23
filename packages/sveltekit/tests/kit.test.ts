@@ -40,13 +40,13 @@ interface UntypedBody {
  * instance's own, as plain JavaScript would leave it.
  */
 const untypedKitError = (status: number, body: UntypedBody): KitError =>
-  Object.assign(new KitError(status), { body });
+  Object.assign(new KitError({ status }), { body });
 
 // ─── Tagged error classes ────────────────────────────────────────────────────
 
 describe("KitRedirect", () => {
   it("has the KitRedirect _tag", () => {
-    const e = new KitRedirect(302, "/home");
+    const e = new KitRedirect({ status: 302, location: "/home" });
     expect(e._tag).toBe("KitRedirect");
     expect(e).toBeInstanceOf(Error);
     expect(e.status).toBe(302);
@@ -56,7 +56,7 @@ describe("KitRedirect", () => {
 
 describe("KitError", () => {
   it("has the KitError _tag", () => {
-    const e = new KitError(404, "Not found");
+    const e = new KitError({ status: 404, body: "Not found" });
     expect(e._tag).toBe("KitError");
     expect(e).toBeInstanceOf(Error);
     expect(e.status).toBe(404);
@@ -64,18 +64,35 @@ describe("KitError", () => {
   });
 
   it("body is optional", () => {
-    const e = new KitError(500);
+    const e = new KitError({ status: 500 });
     expect(e.body).toBeUndefined();
   });
 });
 
 describe("KitActionFailure", () => {
   it("has the KitActionFailure _tag", () => {
-    const e = new KitActionFailure(422, { email: "taken" });
+    const e = new KitActionFailure({ status: 422, data: { email: "taken" } });
     expect(e._tag).toBe("KitActionFailure");
     expect(e).toBeInstanceOf(Error);
     expect(e.status).toBe(422);
     expect(e.data).toEqual({ email: "taken" });
+  });
+});
+
+describe("the tagged errors", () => {
+  it.effect("fail the Effect when yielded, and are caught by tag", () =>
+    Effect.gen(function* () {
+      const data = yield* new KitActionFailure({ status: 422, data: { email: "taken" } }).pipe(
+        Effect.catchTag("KitActionFailure", (failure) => Effect.succeed(failure.data)),
+      );
+      expect(data).toEqual({ email: "taken" });
+    }),
+  );
+
+  it("describe themselves in their message", () => {
+    expect(new KitRedirect({ status: 303, location: "/login" }).message).toBe("Redirect to /login");
+    expect(new KitError({ status: 404, body: "Not found" }).message).toBe("HTTP 404");
+    expect(new KitActionFailure({ status: 422, data: {} }).message).toBe("Action failure 422");
   });
 });
 
@@ -327,18 +344,23 @@ describe("SvelteKit.translate KitError bodies", () => {
   });
 
   it("passes a string body as the message", () => {
-    expect(translated(new KitError(404, "Not found")).body).toEqual({
+    expect(translated(new KitError({ status: 404, body: "Not found" })).body).toEqual({
       status: 404,
       message: "Not found",
     });
   });
 
   it("uses Kit's default message when there is no body", () => {
-    expect(translated(new KitError(500)).body).toEqual({ status: 500, message: "Error: 500" });
+    expect(translated(new KitError({ status: 500 })).body).toEqual({
+      status: 500,
+      message: "Error: 500",
+    });
   });
 
   it("splits an object body into the message and the extra App.Error properties", () => {
-    const thrown = translated(new KitError(409, { message: "Taken", code: "EMAIL_TAKEN" }));
+    const thrown = translated(
+      new KitError({ status: 409, body: { message: "Taken", code: "EMAIL_TAKEN" } }),
+    );
     expect(thrown.status).toBe(409);
     expect(thrown.body).toEqual({ status: 409, message: "Taken", code: "EMAIL_TAKEN" });
   });
@@ -359,7 +381,7 @@ describe("SvelteKit.translate KitError bodies", () => {
 
   it("never reaches the deprecated error(status, body) overload", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    translated(new KitError(409, { message: "Taken", code: "EMAIL_TAKEN" }));
+    translated(new KitError({ status: 409, body: { message: "Taken", code: "EMAIL_TAKEN" } }));
     expect(warn).not.toHaveBeenCalled();
   });
 });

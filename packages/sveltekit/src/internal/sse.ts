@@ -5,7 +5,8 @@
  * See the [SSE specification](https://html.spec.whatwg.org/multipage/server-sent-events.html).
  */
 
-import * as Arr from "effect/Array";
+import * as Duration from "effect/Duration";
+import * as Sse from "effect/encoding/Sse";
 
 /** The response headers required for a `text/event-stream` body. */
 export const SSE_HEADERS = {
@@ -28,22 +29,24 @@ export interface SseFrame {
  * Encode a single SSE event as its wire representation, terminated by the
  * blank line that dispatches it.
  *
- * `data` is split on newlines into one `data:` line each (per the spec, a bare
- * newline in a value would otherwise be ambiguous). `event` / `id` are emitted
- * only when present.
+ * `data` is split on line breaks (`\n`, `\r\n` or `\r`) into one `data:` line
+ * each. `event` / `id` are emitted only when present, without the line breaks
+ * in them, so a value cannot add fields or events of its own. An event named
+ * `message` is written unnamed, which a client dispatches the same way.
  */
-export const encodeSseFrame = (frame: SseFrame): string => {
-  let out = "";
-  if (frame.id !== undefined) out += `id: ${frame.id}\n`;
-  if (frame.event !== undefined) out += `event: ${frame.event}\n`;
-  // Split into per-line `data:` fields so embedded newlines survive.
-  out += Arr.map(frame.data.split("\n"), (line) => `data: ${line}\n`).join("");
-  out += "\n";
-  return out;
-};
+export const encodeSseFrame = (frame: SseFrame): string =>
+  Sse.encoder.write({
+    _tag: "Event",
+    id: frame.id,
+    event: frame.event ?? "message",
+    data: frame.data,
+  });
 
 /** Encode the one-shot `retry:` field that sets the client reconnection delay. */
-export const encodeRetry = (milliseconds: number): string => `retry: ${milliseconds}\n\n`;
+export const encodeRetry = (milliseconds: number): string =>
+  Sse.encoder.write(
+    new Sse.Retry({ duration: Duration.millis(milliseconds), lastEventId: undefined }),
+  );
 
 /** A comment line used as a heartbeat/keepalive (ignored by the client). */
 export const HEARTBEAT_FRAME = ": heartbeat\n\n";

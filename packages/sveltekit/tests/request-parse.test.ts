@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { RequestEvent } from "@sveltejs/kit";
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { SvelteKitRequestEvent } from "../src/runtime.js";
 import {
   ParseError,
@@ -24,6 +25,13 @@ const run = <A, R>(
   effect: Effect.Effect<A, ParseError, R>,
   layer: Layer.Layer<R>,
 ): Effect.Effect<A, ParseError> => Effect.provide(effect, layer);
+
+/** An asynchronous Standard Schema validator that settles with `result`. */
+const asyncValidator = (
+  result: () => Promise<StandardSchemaV1.Result<string>>,
+): StandardSchemaV1<unknown, string> => ({
+  "~standard": { version: 1, vendor: "test", validate: result },
+});
 
 const eventLayer = (event: RequestEvent): Layer.Layer<SvelteKitRequestEvent> =>
   Layer.succeed(SvelteKitRequestEvent, event);
@@ -62,6 +70,25 @@ describe("decodeParams", () => {
       const event = TestRequestEvent({ params: { id: "hello" } });
       const result = yield* run(decodeParams(std), eventLayer(event));
       expect(result).toEqual({ id: "hello" });
+    }),
+  );
+
+  it.effect("awaits an asynchronous validator", () =>
+    Effect.gen(function* () {
+      const layer = eventLayer(TestRequestEvent());
+      const value = asyncValidator(() => Promise.resolve({ value: "ok" }));
+      expect(yield* run(decodeParams(value), layer)).toBe("ok");
+      const issues = asyncValidator(() => Promise.resolve({ issues: [{ message: "no" }] }));
+      const rejectedValue = yield* Effect.flip(run(decodeParams(issues), layer));
+      expect(rejectedValue.issues).toEqual([{ message: "no" }]);
+    }),
+  );
+
+  it.effect("fails with ParseError when an asynchronous validator rejects", () =>
+    Effect.gen(function* () {
+      const broken = asyncValidator(() => Promise.reject("offline"));
+      const err = yield* Effect.flip(run(decodeParams(broken), eventLayer(TestRequestEvent())));
+      expect(err.issues).toEqual([{ message: "offline" }]);
     }),
   );
 

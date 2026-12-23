@@ -21,6 +21,16 @@ describe("encodeSseFrame", () => {
     expect(encodeSseFrame({ data: "line1\nline2" })).toBe("data: line1\ndata: line2\n\n");
   });
 
+  it("splits data on every line break SSE recognises", () => {
+    expect(encodeSseFrame({ data: "a\r\nb\rc" })).toBe("data: a\ndata: b\ndata: c\n\n");
+  });
+
+  it("keeps line breaks in the event name and id from adding fields", () => {
+    expect(encodeSseFrame({ data: "hi", event: "a\ndata: x", id: "1\r\n\r\ndata: y" })).toBe(
+      "id: 1data: y\nevent: adata: x\ndata: hi\n\n",
+    );
+  });
+
   it("encodes JSON payloads as a single data line", () => {
     const payload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({ a: 1, b: "x" });
     expect(encodeSseFrame({ data: payload })).toBe(`data: ${payload}\n\n`);

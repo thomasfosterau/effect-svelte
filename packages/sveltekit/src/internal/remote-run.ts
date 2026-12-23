@@ -7,7 +7,7 @@
 
 import type { RemoteFormInvalidField as InvalidField } from "$app/server";
 import * as Cause from "effect/Cause";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import { SvelteKit } from "../kit.js";
@@ -108,3 +108,18 @@ export const makeRunHelpers = <Env>(
   };
   return { run, runForm };
 };
+
+/** The kinds of remote function, as their spans name them. */
+export type RemoteKind = "query" | "query.batch" | "query.live" | "form" | "command" | "prerender";
+
+/**
+ * A {@link Runner} (or {@link FormRunner}) that runs each handler in a server
+ * span named after its kind of remote function, such as `remote query`.
+ */
+export const traced =
+  <Env, Rest extends ReadonlyArray<unknown>>(
+    kind: RemoteKind,
+    runner: <A>(effect: Effect.Effect<A, unknown, Env>, ...rest: Rest) => Promise<A>,
+  ) =>
+  <A>(effect: Effect.Effect<A, unknown, Env>, ...rest: Rest): Promise<A> =>
+    runner(Effect.withSpan(effect, `remote ${kind}`, { kind: "server" }), ...rest);

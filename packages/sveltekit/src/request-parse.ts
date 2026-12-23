@@ -31,6 +31,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { SvelteKitRequestEvent } from "./runtime.js";
@@ -82,24 +83,22 @@ export class ParseError extends Schema.TaggedError<ParseError>()("ParseError", {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
+/** The validator's output, or a {@link ParseError} carrying its issues. */
+const settleResult = <O>(result: StandardSchemaV1.Result<O>): Effect.Effect<O, ParseError> =>
+  result.issues === undefined
+    ? Effect.succeed(result.value)
+    : Effect.fail(new ParseError({ issues: result.issues }));
+
 /** Validate `value` against `schema` and return the typed output or fail. */
 const validate = <I, O>(schema: StandardSchemaV1<I, O>, value: I): Effect.Effect<O, ParseError> =>
-  Effect.callback<O, ParseError>((resume) => {
-    const resultOrPromise = schema["~standard"].validate(value);
-    const settle = (result: StandardSchemaV1.Result<O>) => {
-      if (result.issues !== undefined) {
-        resume(Effect.fail(new ParseError({ issues: result.issues })));
-      } else {
-        resume(Effect.succeed(result.value));
-      }
-    };
-    if (resultOrPromise instanceof Promise) {
-      resultOrPromise.then(settle, (err) => {
-        resume(Effect.fail(new ParseError({ issues: [{ message: String(err) }] })));
-      });
-    } else {
-      settle(resultOrPromise);
-    }
+  Effect.suspend(() => {
+    const result = schema["~standard"].validate(value);
+    return P.isPromise(result)
+      ? Effect.tryPromise({
+          try: () => result,
+          catch: (err) => new ParseError({ issues: [{ message: String(err) }] }),
+        }).pipe(Effect.flatMap((settled) => settleResult(settled)))
+      : settleResult(result);
   });
 
 /** Normalise an Effect Schema or Standard Schema V1 to Standard Schema V1. */
@@ -142,13 +141,16 @@ const collectFields = (
  * const { id } = yield* decodeParams(Params);
  * ```
  */
-export const decodeParams = <O>(
+export const decodeParams: <O>(
   schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
-): Effect.Effect<O, ParseError, SvelteKitRequestEvent> =>
-  Effect.gen(function* () {
-    const event = yield* SvelteKitRequestEvent;
-    return yield* validate(normalise<O>(schema), event.params);
-  });
+) => Effect.Effect<O, ParseError, SvelteKitRequestEvent> = Effect.fn(
+  "effect-sveltekit/decodeParams",
+)(function* <O>(
+  schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
+): Effect.fn.Return<O, ParseError, SvelteKitRequestEvent> {
+  const event = yield* SvelteKitRequestEvent;
+  return yield* validate(normalise<O>(schema), event.params);
+});
 
 /**
  * Decode the URL search / query parameters against `schema`.
@@ -162,15 +164,18 @@ export const decodeParams = <O>(
  * const { page } = yield* decodeSearchParams(Query);
  * ```
  */
-export const decodeSearchParams = <O>(
+export const decodeSearchParams: <O>(
   schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
-): Effect.Effect<O, ParseError, SvelteKitRequestEvent> =>
-  Effect.gen(function* () {
-    const event = yield* SvelteKitRequestEvent;
-    const { searchParams } = event.url;
-    const raw = collectFields(searchParams.keys(), (key) => searchParams.getAll(key));
-    return yield* validate(normalise<O>(schema), raw);
-  });
+) => Effect.Effect<O, ParseError, SvelteKitRequestEvent> = Effect.fn(
+  "effect-sveltekit/decodeSearchParams",
+)(function* <O>(
+  schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
+): Effect.fn.Return<O, ParseError, SvelteKitRequestEvent> {
+  const event = yield* SvelteKitRequestEvent;
+  const { searchParams } = event.url;
+  const raw = collectFields(searchParams.keys(), (key) => searchParams.getAll(key));
+  return yield* validate(normalise<O>(schema), raw);
+});
 
 /**
  * Parse the request body as JSON and decode it against `schema`.
@@ -184,17 +189,20 @@ export const decodeSearchParams = <O>(
  * const { name } = yield* decodeJson(Body);
  * ```
  */
-export const decodeJson = <O>(
+export const decodeJson: <O>(
   schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
-): Effect.Effect<O, ParseError, SvelteKitRequestEvent> =>
-  Effect.gen(function* () {
+) => Effect.Effect<O, ParseError, SvelteKitRequestEvent> = Effect.fn("effect-sveltekit/decodeJson")(
+  function* <O>(
+    schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
+  ): Effect.fn.Return<O, ParseError, SvelteKitRequestEvent> {
     const event = yield* SvelteKitRequestEvent;
     const json = yield* Effect.tryPromise<unknown, ParseError>({
       try: () => event.request.json(),
       catch: (err) => new ParseError({ issues: [{ message: `Invalid JSON: ${String(err)}` }] }),
     });
     return yield* validate(normalise<O>(schema), json);
-  });
+  },
+);
 
 /**
  * Parse the request body as `FormData` and decode it against `schema`.
@@ -208,16 +216,19 @@ export const decodeJson = <O>(
  * const { email } = yield* decodeFormData(Form);
  * ```
  */
-export const decodeFormData = <O>(
+export const decodeFormData: <O>(
   schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
-): Effect.Effect<O, ParseError, SvelteKitRequestEvent> =>
-  Effect.gen(function* () {
-    const event = yield* SvelteKitRequestEvent;
-    const formData = yield* Effect.tryPromise({
-      try: () => event.request.formData(),
-      catch: (err) =>
-        new ParseError({ issues: [{ message: `Failed to read form data: ${String(err)}` }] }),
-    });
-    const raw = collectFields(formData.keys(), (key) => Arr.map(formData.getAll(key), String));
-    return yield* validate(normalise<O>(schema), raw);
+) => Effect.Effect<O, ParseError, SvelteKitRequestEvent> = Effect.fn(
+  "effect-sveltekit/decodeFormData",
+)(function* <O>(
+  schema: Schema.Decoder<O> | StandardSchemaV1<unknown, O>,
+): Effect.fn.Return<O, ParseError, SvelteKitRequestEvent> {
+  const event = yield* SvelteKitRequestEvent;
+  const formData = yield* Effect.tryPromise({
+    try: () => event.request.formData(),
+    catch: (err) =>
+      new ParseError({ issues: [{ message: `Failed to read form data: ${String(err)}` }] }),
   });
+  const raw = collectFields(formData.keys(), (key) => Arr.map(formData.getAll(key), String));
+  return yield* validate(normalise<O>(schema), raw);
+});

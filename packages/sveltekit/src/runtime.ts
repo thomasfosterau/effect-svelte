@@ -12,7 +12,7 @@ import { runPromise } from "./internal/run.js";
  * This allows Effect code to access request-specific data like cookies, headers, etc.
  */
 export class SvelteKitRequestEvent extends Context.Service<SvelteKitRequestEvent, RequestEvent>()(
-  "SvelteKitRequestEvent",
+  "@thomasfosterau/effect-sveltekit/SvelteKitRequestEvent",
 ) {}
 
 /** The `HttpClient` (over the request's `fetch`) and `SvelteKitRequestEvent` for a request. */

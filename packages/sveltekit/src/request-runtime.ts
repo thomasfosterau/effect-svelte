@@ -61,7 +61,7 @@ import {
   requestRunOptions,
   type RequestLifetimeHandle,
 } from "./internal/request-lifetime.js";
-import { runPromise, runPromiseExit } from "./internal/run.js";
+import { runForkWith, runPromise, runPromiseExit, runPromiseExitWith } from "./internal/run.js";
 import * as Settle from "./internal/settle.js";
 import { SvelteKit, type ActionFailureOf, type KitErrorTranslator } from "./kit.js";
 
@@ -123,9 +123,9 @@ const runnersFromManagedRuntime = <R>(
 /** Runners backed by a built service `Context` (run on the default scheduler). */
 const runnersFromContext = <R>(context: Context.Context<R>): RequestRuntimeRunners<R> => ({
   runPromiseExit: (effect, options) =>
-    Effect.runPromiseExitWith(context)(openRequestLifetime(options).provide(effect), options),
+    runPromiseExitWith(context)(openRequestLifetime(options).provide(effect), options),
   runFork: (effect, options) =>
-    Effect.runForkWith(context)(openRequestLifetime(options).provide(effect), options),
+    runForkWith(context)(openRequestLifetime(options).provide(effect), options),
 });
 
 /** Runners for a target that is either a `ManagedRuntime` or a `Context`. */
@@ -415,7 +415,11 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
       runSettle(
         event,
         fn(event).pipe(
-          Effect.withSpan(`serverLoad ${event.route.id ?? "(unknown)"}`, { kind: "server" }),
+          // Untracked: a tracked read of `route` would make SvelteKit re-run
+          // the load on every navigation to another route.
+          Effect.withSpan(`serverLoad ${event.untrack(() => event.route.id) ?? "(unknown)"}`, {
+            kind: "server",
+          }),
         ),
         translateError,
       ),

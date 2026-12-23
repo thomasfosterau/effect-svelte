@@ -304,6 +304,33 @@ const serverUseAtom = <R, W>(
 };
 
 /**
+ * The server half of {@link useAtomResult}: with a request registry in scope
+ * and `ssr` permitting the atom, read it there (via `Atom.getServerValue`, so
+ * `Atom.withServerValue` overrides apply) so the value renders into the SSR
+ * HTML and can be dehydrated by {@link AtomHydration.boundary}. Otherwise keep
+ * the loading state without touching any registry.
+ */
+const serverUseAtomResult = <A, E>(
+  atom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  options: UseAtomOptions,
+): UseAtomReturn<AsyncResult.AsyncResult<A, E>> => {
+  const ssr = options.ssr ?? "serializable";
+  const resolved = resolveRegistry(options);
+  const registry =
+    Option.isSome(resolved) && ssr !== "never" ? resolved : Option.none<AtomRegistry>();
+  return {
+    get current() {
+      if (Option.isNone(registry)) return AsyncResult.initial<A, E>(true);
+      const target = atom();
+      if (ssr === "serializable" && !Atom.isSerializable(target)) {
+        return AsyncResult.initial<A, E>(true);
+      }
+      return Atom.getServerValue(registry.value)(target);
+    },
+  };
+};
+
+/**
  * Read an atom's `AsyncResult` reactively — the common case for query atoms
  * (`AtomHttpApi`'s `query`, `Atom.make(effect)`).
  *
@@ -348,33 +375,6 @@ const serverUseAtom = <R, W>(
  * {/if}
  * ```
  */
-/**
- * The server half of {@link useAtomResult}: with a request registry in scope
- * and `ssr` permitting the atom, read it there (via `Atom.getServerValue`, so
- * `Atom.withServerValue` overrides apply) so the value renders into the SSR
- * HTML and can be dehydrated by {@link AtomHydration.boundary}. Otherwise keep
- * the loading state without touching any registry.
- */
-const serverUseAtomResult = <A, E>(
-  atom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-  options: UseAtomOptions,
-): UseAtomReturn<AsyncResult.AsyncResult<A, E>> => {
-  const ssr = options.ssr ?? "serializable";
-  const resolved = resolveRegistry(options);
-  const registry =
-    Option.isSome(resolved) && ssr !== "never" ? resolved : Option.none<AtomRegistry>();
-  return {
-    get current() {
-      if (Option.isNone(registry)) return AsyncResult.initial<A, E>(true);
-      const target = atom();
-      if (ssr === "serializable" && !Atom.isSerializable(target)) {
-        return AsyncResult.initial<A, E>(true);
-      }
-      return Atom.getServerValue(registry.value)(target);
-    },
-  };
-};
-
 export function useAtomResult<A, E>(
   atom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
   options: UseAtomOptions = {},

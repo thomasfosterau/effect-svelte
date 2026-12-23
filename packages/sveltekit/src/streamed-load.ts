@@ -46,7 +46,7 @@
  * **Error handling.** If the deferred Effect fails, the promise rejects.
  * SvelteKit surfaces the rejection in the `{:catch}` block of `{#await}` in
  * the component — it does *not* throw the page into its error boundary. To
- * provide a fallback value instead, apply `Effect.orElse` / `Effect.catchAll`
+ * provide a fallback value instead, apply `Effect.catch` / `Effect.catchTag`
  * before passing the effect to `defer`.
  */
 
@@ -66,7 +66,7 @@ import { runPromise } from "./internal/run.js";
  * (`RequestRuntime.fromLayerPerRequest`) is disposed only after it settles.
  *
  * @param effect - The slow Effect to run in the background. Failures cause the
- *   returned Promise to reject; wrap with `Effect.orElse` for a fallback.
+ *   returned Promise to reject; wrap with `Effect.catch` for a fallback.
  *
  * @example
  * ```ts
@@ -74,13 +74,14 @@ import { runPromise } from "./internal/run.js";
  * return { title, comments: commentsPromise };
  * ```
  */
-export const defer = <A, E, R>(
+export const defer: <A, E, R>(
   effect: Effect.Effect<A, E, R>,
-): Effect.Effect<Promise<A>, never, R> =>
-  Effect.gen(function* () {
-    const lifetime = yield* RequestLifetime;
-    // Detached, so it outlives the `load` effect that returns its promise.
-    const fiber = yield* Effect.forkDetach(effect);
-    lifetime.track(fiber);
-    return runPromise(Fiber.join(fiber));
-  });
+) => Effect.Effect<Promise<A>, never, R> = Effect.fnUntraced(function* <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+): Effect.fn.Return<Promise<A>, never, R> {
+  const lifetime = yield* RequestLifetime;
+  // Detached, so it outlives the `load` effect that returns its promise.
+  const fiber = yield* Effect.forkDetach(effect);
+  lifetime.track(fiber);
+  return runPromise(Fiber.join(fiber));
+});

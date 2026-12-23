@@ -565,7 +565,12 @@ const universalRuntimeOver = <R, E>(layer: Layer.Layer<R, E>): UniversalRuntime<
   return {
     runtime,
     load: (fn) => (event) => {
-      return run(event.fetch, fn(event), isRequestEvent(event) ? event : undefined);
+      // Untracked, as in `serverLoad`: naming the span must not make the load
+      // depend on the route.
+      const effect = fn(event).pipe(
+        Effect.withSpan(`load ${event.untrack(() => event.route.id) ?? "(unknown)"}`),
+      );
+      return run(event.fetch, effect, isRequestEvent(event) ? event : undefined);
     },
     runPromise: (fetchFn, effect) => run(fetchFn, effect),
     dispose: () => runtime.dispose(),

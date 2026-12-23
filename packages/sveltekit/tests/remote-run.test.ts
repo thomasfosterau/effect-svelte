@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import { type FormErrorMapper, makeRunHelpers } from "../src/internal/remote-run.js";
+import { type FormErrorMapper, makeRunHelpers, traced } from "../src/internal/remote-run.js";
+import { SvelteKit } from "../src/kit.js";
 import { ForeignError } from "./fixtures/foreign-error.js";
 
 /** The `issue` helper a remote form handler receives. */
@@ -80,5 +81,13 @@ describe("makeRunHelpers", () => {
     });
     await run(Effect.sync(() => order.push("run")));
     expect(order).toEqual(["run", "dispose"]);
+  });
+});
+
+describe("traced", () => {
+  it("runs the handler in a server span named after the kind of remote function", async () => {
+    const { run } = makeRunHelpers(bareResolver, SvelteKit.translate);
+    const span = await traced("query", run)(Effect.orDie(Effect.currentSpan));
+    expect([span.name, span.kind]).toEqual(["remote query", "server"]);
   });
 });

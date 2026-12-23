@@ -147,62 +147,61 @@ export default {
  * a `builder` method throws, and a rejected `builder.compress`, surfaces as a
  * defect.
  */
-export const writeBuild = (
+export const writeBuild: (
   builder: AdaptBuilder,
   options: BuildOptions,
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const { out, precompress, envPrefix, target } = options;
-    const fs = yield* FileSystem.FileSystem;
-    const base = builder.config.paths.base;
+) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> = Effect.fn(
+  "effect-sveltekit/writeBuild",
+)(function* (builder: AdaptBuilder, options: BuildOptions) {
+  const { out, precompress, envPrefix, target } = options;
+  const fs = yield* FileSystem.FileSystem;
+  const base = builder.config.paths.base;
 
-    yield* fs.remove(out, { recursive: true, force: true });
-    yield* fs.makeDirectory(out, { recursive: true });
+  yield* fs.remove(out, { recursive: true, force: true });
+  yield* fs.makeDirectory(out, { recursive: true });
 
-    // `writeClient` returns the files it wrote (posix paths relative to the
-    // destination); the list goes into the manifest as URL paths, so the
-    // handler can skip disk/binding lookups for paths the build never produced.
-    yield* Effect.sync(() => builder.log.minor("Copying assets"));
-    const writtenClientFiles = yield* Effect.sync(() =>
-      builder.writeClient(`${out}/client${base}`),
+  // `writeClient` returns the files it wrote (posix paths relative to the
+  // destination); the list goes into the manifest as URL paths, so the
+  // handler can skip disk/binding lookups for paths the build never produced.
+  yield* Effect.sync(() => builder.log.minor("Copying assets"));
+  const writtenClientFiles = yield* Effect.sync(() => builder.writeClient(`${out}/client${base}`));
+  yield* Effect.sync(() => builder.writePrerendered(`${out}/prerendered${base}`));
+
+  if (precompress) {
+    yield* Effect.sync(() => builder.log.minor("Compressing assets"));
+    yield* Effect.forEach(
+      [`${out}/client`, `${out}/prerendered`],
+      // A rejection is SvelteKit's own failure: it passes through as it is.
+      (directory) =>
+        Effect.orDie(
+          Effect.tryPromise({ try: () => builder.compress(directory), catch: (cause) => cause }),
+        ),
+      { concurrency: "unbounded", discard: true },
     );
-    yield* Effect.sync(() => builder.writePrerendered(`${out}/prerendered${base}`));
+  }
 
-    if (precompress) {
-      yield* Effect.sync(() => builder.log.minor("Compressing assets"));
-      yield* Effect.forEach(
-        [`${out}/client`, `${out}/prerendered`],
-        // A rejection is SvelteKit's own failure: it passes through as it is.
-        (directory) =>
-          Effect.orDie(
-            Effect.tryPromise({ try: () => builder.compress(directory), catch: (cause) => cause }),
-          ),
-        { concurrency: "unbounded", discard: true },
-      );
-    }
-
-    yield* Effect.sync(() => {
-      builder.log.minor("Building server");
-      builder.writeServer(`${out}/server`);
-      // `<out>/server.js` exports the SvelteKit `server` instance, with the
-      // manifest of the (non-prerendered) routes baked in.
-      builder.generateServerInstance(`${out}/server.js`, { serverDirectory: `${out}/server` });
-    });
-
-    yield* fs.writeFileString(
-      `${out}/manifest.js`,
-      [
-        `export const prerendered = new Set(${jsLiteral(builder.prerendered.paths)});`,
-        `export const base = ${jsLiteral(base)};`,
-        `export const appPath = ${jsLiteral(builder.getAppPath())};`,
-        `export const clientFiles = new Set(${jsLiteral(writtenClientFiles.map((file) => `${base}/${file}`))});`,
-      ].join("\n\n"),
-    );
-
-    yield* Effect.sync(() => builder.log.minor("Writing server entry"));
-    yield* fs.writeFileString(`${out}/handler.js`, handlerTemplate(envPrefix));
-    yield* fs.writeFileString(
-      `${out}/index.js`,
-      target === "fetch" ? fetchEntryTemplate(envPrefix) : nodeEntryTemplate(envPrefix),
-    );
+  yield* Effect.sync(() => {
+    builder.log.minor("Building server");
+    builder.writeServer(`${out}/server`);
+    // `<out>/server.js` exports the SvelteKit `server` instance, with the
+    // manifest of the (non-prerendered) routes baked in.
+    builder.generateServerInstance(`${out}/server.js`, { serverDirectory: `${out}/server` });
   });
+
+  yield* fs.writeFileString(
+    `${out}/manifest.js`,
+    [
+      `export const prerendered = new Set(${jsLiteral(builder.prerendered.paths)});`,
+      `export const base = ${jsLiteral(base)};`,
+      `export const appPath = ${jsLiteral(builder.getAppPath())};`,
+      `export const clientFiles = new Set(${jsLiteral(writtenClientFiles.map((file) => `${base}/${file}`))});`,
+    ].join("\n\n"),
+  );
+
+  yield* Effect.sync(() => builder.log.minor("Writing server entry"));
+  yield* fs.writeFileString(`${out}/handler.js`, handlerTemplate(envPrefix));
+  yield* fs.writeFileString(
+    `${out}/index.js`,
+    target === "fetch" ? fetchEntryTemplate(envPrefix) : nodeEntryTemplate(envPrefix),
+  );
+});

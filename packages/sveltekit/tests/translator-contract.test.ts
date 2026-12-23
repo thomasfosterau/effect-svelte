@@ -215,7 +215,10 @@ describe("SvelteKit.failuresReturned", () => {
   );
 
   it("KitActionFailure.actionFailure is SvelteKit's fail(status, data)", () => {
-    const failure = new KitActionFailure(409, { field: "name" });
+    const failure = new KitActionFailure<{ field: string }>({
+      status: 409,
+      data: { field: "name" },
+    });
     expectTypeOf(failure.actionFailure).toEqualTypeOf<ActionFailure<{ field: string }>>();
     assert(isActionFailure(failure.actionFailure));
     expect(failure.actionFailure).toEqual(fail(409, { field: "name" }));
@@ -224,7 +227,7 @@ describe("SvelteKit.failuresReturned", () => {
 
 describe("SvelteKit.translate", () => {
   it("throws a KitActionFailure as a 500: fail() has no thrown form", () => {
-    const cause = Cause.fail(new KitActionFailure(422, { field: "email" }));
+    const cause = Cause.fail(new KitActionFailure({ status: 422, data: { field: "email" } }));
     const result = Result.try(() => SvelteKit.translate(cause));
     assert(Result.isFailure(result), "SvelteKit.translate did not throw");
     assert.instanceOf(result.failure, EffectCauseError);

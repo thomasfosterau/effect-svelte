@@ -3,7 +3,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Tracer from "effect/Tracer";
-import { makeServerRuntime } from "../src/app-runtime.js";
+import { makeServerRuntime, makeUniversalRuntime } from "../src/app-runtime.js";
 import { makeRuntimeAdapter, RequestRuntime } from "../src/request-runtime.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -27,6 +27,7 @@ const makeMockEvent = (routeId: RequestEvent["route"]["id"] = "/test", method = 
   isSubRequest: false,
   platform: undefined,
   getClientAddress: () => "127.0.0.1",
+  untrack: <A>(fn: () => A): A => fn(),
 });
 
 type CapturedSpan = { name: string; kind: string };
@@ -105,6 +106,57 @@ describe("makeServerRuntime span names", () => {
     const result = await runtime.serverLoad(() => Effect.succeed({ value: 42 }))(event);
 
     expect(result).toEqual({ value: 42 });
+  });
+});
+
+// ─── Load dependency tracking ────────────────────────────────────────────────
+
+/**
+ * `event` as SvelteKit passes it to a load: reading `route` outside `untrack`
+ * records a dependency on it, which `tracked` reports.
+ */
+const trackedRoute = (routeId: string) => {
+  let tracking = true;
+  let tracked = false;
+  const event = {
+    ...makeMockEvent(),
+    route: {
+      get id() {
+        tracked ||= tracking;
+        return routeId;
+      },
+    },
+    untrack: <A>(fn: () => A): A => {
+      tracking = false;
+      const value = fn();
+      tracking = true;
+      return value;
+    },
+  };
+  return { event, tracked: () => tracked };
+};
+
+describe("load spans", () => {
+  it("name the route without making a server load depend on it", async () => {
+    const spans: CapturedSpan[] = [];
+    const runtime = makeServerRuntime(makeTestTracerLayer(spans));
+    const { event, tracked } = trackedRoute("/items/[id]");
+
+    await runtime.serverLoad(() => Effect.succeed({}))(event);
+
+    expect(spans.map((s) => s.name)).toContain("serverLoad /items/[id]");
+    expect(tracked()).toBe(false);
+  });
+
+  it("name the route without making a universal load depend on it", async () => {
+    const spans: CapturedSpan[] = [];
+    const runtime = makeUniversalRuntime(makeTestTracerLayer(spans));
+    const { event, tracked } = trackedRoute("/items/[id]");
+
+    await runtime.load(() => Effect.succeed({}))(event);
+
+    expect(spans.map((s) => s.name)).toContain("load /items/[id]");
+    expect(tracked()).toBe(false);
   });
 });
 

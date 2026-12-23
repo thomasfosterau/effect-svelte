@@ -98,6 +98,18 @@ function unavailable(name: string): never {
   });
 }
 
+/** Throws unless the argument after a validator is the handler. */
+function requireHandler<A>(
+  name: string,
+  handler: A,
+): asserts handler is Extract<A, (...args: never) => void> {
+  if (!P.isFunction(handler)) {
+    throw new RemoteFunctionUsageError({
+      message: `${name} requires a handler function when a schema is provided`,
+    });
+  }
+}
+
 type EffectHandler<In, Out, E, Env> = (arg: In) => Effect.Effect<Out, E, Env>;
 
 /** `inputs` / `dynamic` options of a remote `prerender`, for input type `In`. */
@@ -127,6 +139,10 @@ export interface RemoteFunctionOptions<Err> {
 const toKitValidator = <In>(validator: ValidatorOf<In>): "unchecked" =>
   asUncheckedOverload(toStandardValidator(validator));
 
+/** The `error` option of a remote function, and the run options that carry it. */
+const errorOptions = <Err>({ error }: RemoteFunctionOptions<Err> = {}) =>
+  error === undefined ? {} : { error, runOptions: { error } };
+
 /** The public shape of the `query` helper, parameterised by its handler env. */
 export interface QueryFn<Env> {
   <Output, E, Err = E>(
@@ -150,15 +166,15 @@ export interface QueryFn<Env> {
   ): RemoteQueryFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
-const makeQuery = <Env>(run: Runner<Env>): QueryFn<Env> => {
+const makeQuery = <Env>(runner: Runner<Env>): QueryFn<Env> => {
+  const run = RemoteRun.traced("query", runner);
   const impl = <In, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
     arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
     const options = P.isFunction(arg2) ? arg3 : arg2;
-    const error = options?.error;
-    const runOptions = error === undefined ? undefined : { error };
+    const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
       return withRemoteError(
@@ -167,11 +183,7 @@ const makeQuery = <Env>(run: Runner<Env>): QueryFn<Env> => {
       );
     }
 
-    if (!P.isFunction(arg2)) {
-      throw new RemoteFunctionUsageError({
-        message: "query requires a handler function when a schema is provided",
-      });
-    }
+    requireHandler("query", arg2);
 
     return withRemoteError(
       AppServer.query(toKitValidator(arg1), (arg: In) => run(arg2(arg), runOptions)),
@@ -206,14 +218,14 @@ export interface QueryBatchFn<Env> {
   ): RemoteQueryFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
-const makeQueryBatch = <Env>(run: Runner<Env>): QueryBatchFn<Env> => {
+const makeQueryBatch = <Env>(runner: Runner<Env>): QueryBatchFn<Env> => {
+  const run = RemoteRun.traced("query.batch", runner);
   const impl = <In, Out>(
     validate: ValidatorOf<In>,
     fn: (args: In[]) => Effect.Effect<(arg: In, idx: number) => Out, unknown, Env>,
     options?: RemoteFunctionOptions<unknown>,
   ) => {
-    const error = options?.error;
-    const runOptions = error === undefined ? undefined : { error };
+    const { error, runOptions } = errorOptions(options);
     return withRemoteError(
       AppServer.query.batch(toKitValidator(validate), (args: In[]) => run(fn(args), runOptions)),
       error,
@@ -260,15 +272,15 @@ export interface QueryLiveFn<Env> {
   ): RemoteLiveQueryFunction<S["Encoded"], Output, S["Type"]> & RemoteErrorChannel<Err>;
 }
 
-const makeQueryLive = <Env>(run: Runner<Env>): QueryLiveFn<Env> => {
+const makeQueryLive = <Env>(runner: Runner<Env>): QueryLiveFn<Env> => {
+  const run = RemoteRun.traced("query.live", runner);
   const impl = <In, Out>(
     validate: ValidatorOf<In>,
     fn: (arg: In) => Effect.Effect<AsyncIterable<Out>, unknown, Env>,
     options?: RemoteFunctionOptions<unknown>,
   ) => {
     const live = getQueryLive();
-    const error = options?.error;
-    const runOptions = error === undefined ? undefined : { error };
+    const { error, runOptions } = errorOptions(options);
     return withRemoteError(
       live(toKitValidator(validate), (arg: In) => run(fn(arg), runOptions)),
       error,
@@ -313,7 +325,11 @@ export interface FormFn<Env> {
   ): RemoteForm<S["Encoded"] & RemoteFormInput, Output> & RemoteErrorChannel<Err>;
 }
 
-const makeForm = <Env>(helpers: RunHelpers<Env>): FormFn<Env> => {
+const makeForm = <Env>(runners: RunHelpers<Env>): FormFn<Env> => {
+  const helpers: RunHelpers<Env> = {
+    run: RemoteRun.traced("form", runners.run),
+    runForm: RemoteRun.traced("form", runners.runForm),
+  };
   const impl = <In extends RemoteFormInput, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
     arg2?:
@@ -322,8 +338,7 @@ const makeForm = <Env>(helpers: RunHelpers<Env>): FormFn<Env> => {
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
     const options = P.isFunction(arg2) ? arg3 : arg2;
-    const error = options?.error;
-    const runOptions = error === undefined ? undefined : { error };
+    const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
       return withRemoteError(
@@ -332,11 +347,7 @@ const makeForm = <Env>(helpers: RunHelpers<Env>): FormFn<Env> => {
       );
     }
 
-    if (!P.isFunction(arg2)) {
-      throw new RemoteFunctionUsageError({
-        message: "form requires a handler function when a schema is provided",
-      });
-    }
+    requireHandler("form", arg2);
 
     return withRemoteError(
       AppServer.form(toKitValidator(arg1), (data: In, issue: InvalidField<In>) =>
@@ -375,15 +386,15 @@ export interface CommandFn<Env> {
   ): RemoteCommand<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
-const makeCommand = <Env>(run: Runner<Env>): CommandFn<Env> => {
+const makeCommand = <Env>(runner: Runner<Env>): CommandFn<Env> => {
+  const run = RemoteRun.traced("command", runner);
   const impl = <In, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
     arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
     const options = P.isFunction(arg2) ? arg3 : arg2;
-    const error = options?.error;
-    const runOptions = error === undefined ? undefined : { error };
+    const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
       return withRemoteError(
@@ -392,11 +403,7 @@ const makeCommand = <Env>(run: Runner<Env>): CommandFn<Env> => {
       );
     }
 
-    if (!P.isFunction(arg2)) {
-      throw new RemoteFunctionUsageError({
-        message: "command requires a handler function when a schema is provided",
-      });
-    }
+    requireHandler("command", arg2);
 
     return withRemoteError(
       AppServer.command(toKitValidator(arg1), (arg: In) => run(arg2(arg), runOptions)),
@@ -447,7 +454,8 @@ export interface PrerenderFn<Env> {
   ): RemotePrerenderFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
 
-const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
+const makePrerender = <Env>(runner: Runner<Env>): PrerenderFn<Env> => {
+  const run = RemoteRun.traced("prerender", runner);
   const impl = <In, Out>(
     arg1: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
     arg2?:
@@ -456,8 +464,7 @@ const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
     arg3?: PrerenderOptions<In> & RemoteFunctionOptions<unknown>,
   ) => {
     const options = P.isFunction(arg2) ? arg3 : arg2;
-    const error = options?.error;
-    const runOptions = error === undefined ? undefined : { error };
+    const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
       // In the bare-handler overload the second argument is the (optional)
@@ -473,11 +480,7 @@ const makePrerender = <Env>(run: Runner<Env>): PrerenderFn<Env> => {
       );
     }
 
-    if (!P.isFunction(arg2)) {
-      throw new RemoteFunctionUsageError({
-        message: "prerender requires a handler function when a schema is provided",
-      });
-    }
+    requireHandler("prerender", arg2);
 
     return withRemoteError(
       AppServer.prerender(toKitValidator(arg1), (arg: In) => run(arg2(arg), runOptions), arg3),
