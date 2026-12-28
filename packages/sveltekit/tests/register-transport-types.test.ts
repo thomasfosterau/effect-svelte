@@ -1,3 +1,4 @@
+/* oxlint-disable effect/avoid-ts-ignore -- this suite's negative type tests are `@ts-expect-error` assertions: a rejected remote-function output is the expected compile error. */
 import { describe, expectTypeOf, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
