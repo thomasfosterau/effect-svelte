@@ -23,6 +23,7 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { SvelteKitServices } from "../RequestServices.js";
+import type { CheckTransportable } from "../Transportable.js";
 import { defaultServerRuntime } from "../internal/default-runtime.js";
 import {
   type EffectVoidHandler,
@@ -148,22 +149,24 @@ const errorOptions = <Err>({ error = true }: RemoteFunctionOptions<Err> = {}) =>
 /** The public shape of the `query` helper, parameterised by its handler env. */
 export interface QueryFn<Env> {
   <Output, E, Err = E>(
-    fn: () => Effect.Effect<Output, E, Env>,
+    fn: () => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<void, Output> & RemoteErrorChannel<Err>;
   <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<Output, E, Env>,
+    fn: (arg: Input) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<Input, Output> & RemoteErrorChannel<Err>;
   <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
-    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, E, Env>,
+    fn: (
+      arg: StandardSchemaV1.InferOutput<Sch>,
+    ) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
   <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (arg: S["Type"]) => Effect.Effect<Output, E, Env>,
+    fn: (arg: S["Type"]) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
@@ -203,19 +206,31 @@ const makeQuery = <Env>(runner: Runner<Env>): QueryFn<Env> => {
 export interface QueryBatchFn<Env> {
   <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (args: Input[]) => Effect.Effect<(arg: Input, idx: number) => Output, E, Env>,
+    fn: (
+      args: Input[],
+    ) => Effect.Effect<(arg: Input, idx: number) => Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<Input, Output> & RemoteErrorChannel<Err>;
   <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
     fn: (
       args: StandardSchemaV1.InferOutput<Sch>[],
-    ) => Effect.Effect<(arg: StandardSchemaV1.InferOutput<Sch>, idx: number) => Output, E, Env>,
+    ) => Effect.Effect<
+      (arg: StandardSchemaV1.InferOutput<Sch>, idx: number) => Output & CheckTransportable<Output>,
+      E,
+      Env
+    >,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
   <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (args: S["Type"][]) => Effect.Effect<(arg: S["Type"], idx: number) => Output, E, Env>,
+    fn: (
+      args: S["Type"][],
+    ) => Effect.Effect<
+      (arg: S["Type"], idx: number) => Output & CheckTransportable<Output>,
+      E,
+      Env
+    >,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteQueryFunction<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
@@ -297,7 +312,7 @@ const makeQueryLive = <Env>(runner: Runner<Env>): QueryLiveFn<Env> => {
 /** The public shape of the `form` helper, parameterised by its handler env. */
 export interface FormFn<Env> {
   <Output, E, Err = E>(
-    fn: () => Effect.Effect<Output, E, Env>,
+    fn: () => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteForm<void, Output> & RemoteErrorChannel<Err>;
   <Input, Output, E, Err = E>(
@@ -305,7 +320,7 @@ export interface FormFn<Env> {
     fn: (
       data: Input,
       issue: InvalidField<Input & RemoteFormInput>,
-    ) => Effect.Effect<Output, E, Env>,
+    ) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteForm<Input & RemoteFormInput, Output> & RemoteErrorChannel<Err>;
   <Sch extends StandardSchemaV1, Output, E, Err = E>(
@@ -313,7 +328,7 @@ export interface FormFn<Env> {
     fn: (
       data: StandardSchemaV1.InferOutput<Sch>,
       issue: InvalidField<StandardSchemaV1.InferInput<Sch> & RemoteFormInput>,
-    ) => Effect.Effect<Output, E, Env>,
+    ) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteForm<StandardSchemaV1.InferInput<Sch> & RemoteFormInput, Output> &
     RemoteErrorChannel<Err>;
@@ -322,7 +337,7 @@ export interface FormFn<Env> {
     fn: (
       data: S["Type"],
       issue: InvalidField<S["Encoded"] & RemoteFormInput>,
-    ) => Effect.Effect<Output, E, Env>,
+    ) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteForm<S["Encoded"] & RemoteFormInput, Output> & RemoteErrorChannel<Err>;
 }
@@ -368,22 +383,24 @@ const makeForm = <Env>(runners: RunHelpers<Env>): FormFn<Env> => {
 /** The public shape of the `command` helper, parameterised by its handler env. */
 export interface CommandFn<Env> {
   <Output, E, Err = E>(
-    fn: () => Effect.Effect<Output, E, Env>,
+    fn: () => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteCommand<void, Output> & RemoteErrorChannel<Err>;
   <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<Output, E, Env>,
+    fn: (arg: Input) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteCommand<Input, Output> & RemoteErrorChannel<Err>;
   <Sch extends StandardSchemaV1, Output, E, Err = E>(
     validate: Sch,
-    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, E, Env>,
+    fn: (
+      arg: StandardSchemaV1.InferOutput<Sch>,
+    ) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteCommand<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
   <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     validate: S,
-    fn: (arg: S["Type"]) => Effect.Effect<Output, E, Env>,
+    fn: (arg: S["Type"]) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: RemoteFunctionOptions<Err>,
   ): RemoteCommand<S["Encoded"], Output> & RemoteErrorChannel<Err>;
 }
@@ -422,7 +439,7 @@ const makeCommand = <Env>(runner: Runner<Env>): CommandFn<Env> => {
 /** The public shape of the `prerender` helper, parameterised by its handler env. */
 export interface PrerenderFn<Env> {
   <Output, E, Err = E>(
-    fn: () => Effect.Effect<Output, E, Env>,
+    fn: () => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: {
       inputs?: () => Promise<void[]> | void[];
       dynamic?: boolean;
@@ -430,7 +447,7 @@ export interface PrerenderFn<Env> {
   ): RemotePrerenderFunction<void, Output> & RemoteErrorChannel<Err>;
   <Input, Output, E, Err = E>(
     validate: "unchecked",
-    fn: (arg: Input) => Effect.Effect<Output, E, Env>,
+    fn: (arg: Input) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: {
       inputs?: () => Promise<Input[]> | Input[];
       dynamic?: boolean;
@@ -438,7 +455,9 @@ export interface PrerenderFn<Env> {
   ): RemotePrerenderFunction<Input, Output> & RemoteErrorChannel<Err>;
   <Sch extends StandardSchemaV1, Output, E, Err = E>(
     schema: Sch,
-    fn: (arg: StandardSchemaV1.InferOutput<Sch>) => Effect.Effect<Output, E, Env>,
+    fn: (
+      arg: StandardSchemaV1.InferOutput<Sch>,
+    ) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: {
       inputs?: () =>
         | Promise<StandardSchemaV1.InferInput<Sch>[]>
@@ -448,7 +467,7 @@ export interface PrerenderFn<Env> {
   ): RemotePrerenderFunction<StandardSchemaV1.InferInput<Sch>, Output> & RemoteErrorChannel<Err>;
   <S extends Schema.Decoder<unknown>, Output, E, Err = E>(
     schema: S,
-    fn: (arg: S["Type"]) => Effect.Effect<Output, E, Env>,
+    fn: (arg: S["Type"]) => Effect.Effect<Output & CheckTransportable<Output>, E, Env>,
     options?: {
       inputs?: () => Promise<S["Encoded"][]> | S["Encoded"][];
       dynamic?: boolean;

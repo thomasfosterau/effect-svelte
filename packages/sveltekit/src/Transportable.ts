@@ -1,6 +1,7 @@
 /**
- * Compile-time checks that what a server `load` or form action returns can
- * cross to the browser through the app's registered `transport` hook.
+ * Compile-time checks that what a server `load`, form action or remote function
+ * returns can cross to the browser through the app's registered `transport`
+ * hook.
  */
 
 import type { Transport, Transporter } from "@sveltejs/kit/hooks";
@@ -20,9 +21,9 @@ import type * as Result from "effect/Result";
 import type * as Stream from "effect/Stream";
 
 /**
- * Registers the app's `transport` hook with the server wrappers, so `serverLoad`
- * and `action` (the default ones and a runtime's) reject output that cannot
- * cross to the browser. Augment it once, beside the hook:
+ * Registers the app's `transport` hook with the server wrappers, so `serverLoad`,
+ * `action` and the remote functions (the default ones and a runtime's) reject
+ * output that cannot cross to the browser. Augment it once, beside the hook:
  *
  * ```ts
  * // src/hooks.ts
