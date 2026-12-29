@@ -21,7 +21,12 @@
     "noImplicitReturns": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "plugins": [{ "name": "@effect/language-service" }]
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": { "unstableApiUsage": "off" }
+      }
+    ]
   },
   "include": ["alchemy.run.ts", "vite.config.ts"],
   "exclude": ["node_modules", "**/dist"]

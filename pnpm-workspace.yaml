@@ -19,7 +19,7 @@ catalog:
   "@effect/docgen": ^4.1.5
   "@effect/language-service": ^0.87.5
   "@effect/platform-node": 4.2.0
-  "@effect/tsgo": 0.76.0
+  "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.2.0
   "@enfect/oxlint": ^0.10.0
   "@standard-schema/spec": ^1.1.0
@@ -29,7 +29,7 @@ catalog:
   devalue: ^6.0.4
   "@types/node": ^26.6.11
   # Must equal vite-plus's `vitest` pin.
-  "@vitest/coverage-istanbul": 5.1.1
+  "@vitest/coverage-istanbul": 5.1.2
   effect: 4.2.0
   # Loaded by oxlint as a JS plugin: only its script-level rules run there.
   eslint-plugin-svelte: 3.24.1
@@ -43,12 +43,13 @@ catalog:
   # package lists `typescript: "catalog:"`, or peer auto-install pulls in a
   # second instance and svelte-check crashes on `defineConfig`.
   typescript: "npm:@typescript/typescript6@6.0.2"
+  "@typescript/native": "npm:typescript@7.1.2"
   # `vite` (vite-plus's aliased core) and `vitest` must equal what vite-plus
   # itself depends on (`npm view vite-plus@<v> dependencies`), not the
   # vite-plus version; see docs/CONTRIBUTING.md for the by-hand update.
-  vite-plus: 1.8.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest: 5.1.1
+  vite-plus: 1.12.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vitest: 5.1.2
 
 # Peer ranges the published packages declare.
 catalogs:
@@ -85,7 +86,7 @@ permissions:
     skills: [fallow]
 
 skills:
-  dirs: [.claude/skills]
+  dirs: [.claude/skills, .agents/skills]
 
 # Hold new versions for 24 hours (in minutes), matching Dependabot's 1-day cooldown.
 minimumReleaseAge: 1440

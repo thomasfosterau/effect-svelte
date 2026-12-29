@@ -182,7 +182,7 @@ const packedModules = (probes: ReadonlyArray<string>, entry = "index.js") =>
     const fs = yield* FileSystem.FileSystem;
     const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-sveltekit-dist-" });
     const packConfig = config.pack;
-    if (packConfig === undefined || Arr.isArray(packConfig))
+    if (packConfig === undefined || Arr.isArray(packConfig) || P.isFunction(packConfig))
       return yield* Effect.die("vite.config.ts must declare a single `pack` config");
     yield* Effect.tryPromise(() =>
       pack({
@@ -260,14 +260,13 @@ describe('"sideEffects": false', () => {
       export const hooks = transport({ ResponseHeaders: responseHeadersTransporter });`;
         const kept = yield* packedModules([recipe], "Hooks.js");
         expect(kept).toEqual([["ResponseHeaders.js", "internal/transport.js"]]);
-        // Control: the same recipe through the root entry's `Hooks` namespace. The
-        // packed build turns `export * as Hooks` into one object, which keeps
-        // `Hooks.reroute` and the default universal runtime behind it; that is why
-        // the docs import the members from the `./Hooks` subpath.
+        // Control: the same recipe through the root entry's `Hooks` namespace.
+        // The bundler tree-shakes the namespace object, so it keeps exactly what
+        // the `./Hooks` subpath import keeps.
         const viaNamespace = `import { Hooks } from "$pkg";
       export const hooks = Hooks.transport({ ResponseHeaders: Hooks.responseHeadersTransporter });`;
         const [namespaced] = yield* packedModules([viaNamespace]);
-        expect(namespaced).toContain("internal/universal-runtime.js");
+        expect(namespaced).toEqual(["ResponseHeaders.js", "internal/transport.js"]);
       }),
     bundleTimeout,
   );
@@ -279,11 +278,11 @@ describe('"sideEffects": false', () => {
         const code = `import { goto } from "$pkg"; export const go = goto;`;
         const kept = yield* packedModules([code], "client/Navigation.js");
         expect(kept).toEqual([["client/Navigation.js"]]);
-        // Control: the namespace also keeps the lifecycle members and the event
-        // registry behind them.
+        // Control: the namespace tree-shakes down to the same module as the
+        // direct subpath import.
         const viaNamespace = `import { Navigation } from "$pkg"; export const go = Navigation.goto;`;
         const [namespaced] = yield* packedModules([viaNamespace], "client/index.js");
-        expect(namespaced).toContain("internal/navigation-events.js");
+        expect(namespaced).toEqual(["client/Navigation.js"]);
       }),
     bundleTimeout,
   );

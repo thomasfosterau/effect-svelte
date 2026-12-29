@@ -102,13 +102,14 @@ describe("pageSnapshotStream", () => {
 
   it("registers the afterNavigate callback eagerly", () => {
     let registered = false;
-    pageSnapshotStream<ReadonlyPage>(
+    const stream = pageSnapshotStream<ReadonlyPage>(
       () => {
         registered = true;
       },
       () => makePage("/a"),
     );
     expect(registered).toBe(true);
+    expect(stream).toBeDefined();
   });
 });
 
@@ -170,8 +171,9 @@ describe("watchedStream", () => {
 
   it("is cold: nothing is watched until the stream runs", () => {
     const fake = makeFakeWatch();
-    watchedStream(fake.watch, () => 1);
+    const stream = watchedStream(fake.watch, () => 1);
     expect(fake.live).toBe(0);
+    expect(stream).toBeDefined();
   });
 });
 

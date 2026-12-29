@@ -1146,8 +1146,8 @@ describe("useMutation", () => {
           {
             runtime: reactivity,
             onMutate: () => callbackDep.n,
-            onSuccess: () => void callbackDep.n,
-            onSettled: () => void callbackDep.n,
+            onSuccess: () => void Object(callbackDep.n),
+            onSettled: () => void Object(callbackDep.n),
             invalidates: () => (callbackDep.n > 0 ? ["probe"] : []),
           },
         );
@@ -1185,7 +1185,7 @@ describe("useMutation", () => {
       use: () => {
         const mutation = useMutation((input: number) => Effect.fail(input), {
           runtime,
-          onError: () => void dep.n,
+          onError: () => void Object(dep.n),
         });
         $effect(() => {
           runs++;

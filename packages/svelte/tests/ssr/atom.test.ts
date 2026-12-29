@@ -5,7 +5,13 @@ import AtomSsr from "./AtomSsr.svelte";
 describe("atom hooks during SSR", () => {
   it("renders useAtomResult as its loading state without evaluating the atom", async () => {
     let evaluations = 0;
-    const out = await render(AtomSsr, { props: { onEvaluate: () => void evaluations++ } });
+    const out = await render(AtomSsr, {
+      props: {
+        onEvaluate: () => {
+          evaluations++;
+        },
+      },
+    });
 
     expect(out.body).toContain("loading");
     expect(evaluations).toBe(0);

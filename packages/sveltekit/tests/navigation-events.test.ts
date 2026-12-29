@@ -29,10 +29,11 @@ describe("registeredStream", () => {
 
   it("registers the callback eagerly (synchronously)", () => {
     let registered = false;
-    registeredStream<number>(() => {
+    const stream = registeredStream<number>(() => {
       registered = true;
     });
     expect(registered).toBe(true);
+    expect(stream).toBeDefined();
   });
 });
 

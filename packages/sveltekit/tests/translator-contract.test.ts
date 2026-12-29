@@ -195,8 +195,9 @@ describe("SvelteKit.failuresReturned", () => {
     Effect.gen(function* () {
       const result = yield* SvelteKit.failuresReturned(
         Effect.gen(function* () {
-          yield* SvelteKit.fail(422, { field: "email" });
-          return { saved: true as const };
+          return yield* Effect.map(SvelteKit.fail(422, { field: "email" }), () => ({
+            saved: true as const,
+          }));
         }),
       );
       expectTypeOf(result).toEqualTypeOf<{ saved: true } | ActionFailure<{ field: string }>>();
@@ -294,8 +295,9 @@ describe("makeRuntimeAdapter actions", () => {
     const { action } = makeRuntimeAdapter(emptyProvider);
     const save = action(() =>
       Effect.gen(function* () {
-        yield* SvelteKit.fail(422, { field: "email" });
-        return { saved: true as const };
+        return yield* Effect.map(SvelteKit.fail(422, { field: "email" }), () => ({
+          saved: true as const,
+        }));
       }),
     );
     expectTypeOf<ActionResult<typeof save>>().toEqualTypeOf<
@@ -324,8 +326,7 @@ describe("makeRuntimeAdapter actions", () => {
     });
     const save = action(() =>
       Effect.gen(function* () {
-        yield* new Invalid({ field: "email" });
-        return { saved: true as const };
+        return yield* Effect.map(new Invalid({ field: "email" }), () => ({ saved: true as const }));
       }),
     );
     expectTypeOf<ActionResult<typeof save>>().toEqualTypeOf<
@@ -378,8 +379,9 @@ describe("makeServerRuntime actions", () => {
     const runtime = makeServerRuntime();
     const save = runtime.action(() =>
       Effect.gen(function* () {
-        yield* SvelteKit.fail(422, { field: "email" });
-        return { saved: true as const };
+        return yield* Effect.map(SvelteKit.fail(422, { field: "email" }), () => ({
+          saved: true as const,
+        }));
       }),
     );
     expectTypeOf<ActionResult<typeof save>>().toEqualTypeOf<
@@ -465,8 +467,9 @@ describe("runAction", () => {
     const result = await runAction(
       () =>
         Effect.gen(function* () {
-          yield* SvelteKit.fail(422, { field: "email" });
-          return { saved: true as const };
+          return yield* Effect.map(SvelteKit.fail(422, { field: "email" }), () => ({
+            saved: true as const,
+          }));
         }),
       event,
     );
