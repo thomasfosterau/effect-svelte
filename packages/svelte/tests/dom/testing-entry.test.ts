@@ -37,11 +37,9 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
         layer: Layer.empty,
       });
 
-      if (Option.isSome(emit)) {
-        emit.value("issue");
-      } else {
-        yield* Effect.die(new ForeignError("component did not expose emit"));
-      }
+      if (Option.isNone(emit))
+        return yield* Effect.die(new ForeignError("component did not expose emit"));
+      emit.value("issue");
       // Debounce (100 ms) has not elapsed: still idle, no results.
       yield* flushEffects;
       expect(view.text("pending")).toEqual(Option.some("idle"));
@@ -55,6 +53,7 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
         li.textContent?.trim(),
       );
       expect(labels).toEqual(["Parent Issue alpha", "Parent Issue beta"]);
+      return undefined;
     }).pipe(Effect.scoped),
   );
 

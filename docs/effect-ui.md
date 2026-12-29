@@ -86,7 +86,11 @@ export const load = serverLoad((event) =>
   import { NoteView } from "$lib/NoteView.js";
 
   let { data } = $props();
-  const note = useEffectUiHydrate(NoteView, () => data.ui, () => ({ id: data.id }));
+  const note = useEffectUiHydrate(
+    NoteView,
+    () => data.ui,
+    () => ({ id: data.id }),
+  );
 </script>
 
 {@render note.view()}

@@ -30,4 +30,6 @@
 
 <span data-testid="tag">{hook.current._tag}</span>
 <span data-testid="waiting">{String(hook.current.waiting)}</span>
-<span data-testid="value">{AsyncResult.isSuccess(hook.current) ? String(hook.current.value) : ""}</span>
+<span data-testid="value">
+  {AsyncResult.isSuccess(hook.current) ? String(hook.current.value) : ""}
+</span>

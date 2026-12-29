@@ -115,7 +115,9 @@ const feed = useStream(liveQueryStream(messages()));
 </script>
 
 {#if AsyncResult.isSuccess(todos.current)}
-  <ul>{#each todos.current.value as todo}<li>{todo.text}</li>{/each}</ul>
+  <ul>
+    {#each todos.current.value as todo}<li>{todo.text}</li>{/each}
+  </ul>
 {/if}
 ```
 

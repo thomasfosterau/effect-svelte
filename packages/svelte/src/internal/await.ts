@@ -81,10 +81,7 @@ export function resultToPromise<A, E>(
     const reason =
       reject === "cause"
         ? new EffectCauseRejection<E>({ cause: result.cause })
-        : Option.match(Cause.findErrorOption(result.cause), {
-            onNone: () => Cause.squash(result.cause),
-            onSome: (error) => error,
-          });
+        : Option.getOrElse(Cause.findErrorOption(result.cause), () => Cause.squash(result.cause));
     return observed(Promise.reject<A>(reason));
   }
 

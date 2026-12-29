@@ -412,11 +412,14 @@ export default defineConfig({
         rules: { "effect/use-http-client-service": "off" },
       },
     ],
-    // `typeCheck` reports TypeScript errors in `.ts` files; svelte-check (the
-    // `check` task) is still the only gate that reads `.svelte` files.
+    // `typeCheck` stays off: tsrs reports the Effect plugin's diagnostics
+    // (`unstableApiUsage`, ...) bypassing their tsconfig severity. The `check`
+    // tasks (patched native `tsc6` / svelte-check) are the type gate and
+    // report them at the configured severity; svelte-check also remains the
+    // only gate that reads `.svelte` files.
     options: {
       typeAware: true,
-      typeCheck: true,
+      typeCheck: false,
       denyWarnings: true,
     },
     jsPlugins: [

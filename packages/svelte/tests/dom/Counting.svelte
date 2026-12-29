@@ -19,15 +19,20 @@
   // same hazard the fix under test addresses for `current`).
   let calls = $state(0);
 
-  const live = useLiveStream<A, string, never>(() => {
-    untrack(() => {
-      calls++;
-    });
-    return make();
-  }, { runtime: untrack(() => runtime) });
+  const live = useLiveStream<A, string, never>(
+    () => {
+      untrack(() => {
+        calls++;
+      });
+      return make();
+    },
+    { runtime: untrack(() => runtime) },
+  );
 </script>
 
 <span data-testid="calls">{calls}</span>
 <span data-testid="waiting">{String(live.current.waiting)}</span>
 <span data-testid="tag">{live.current._tag}</span>
-<span data-testid="value">{live.current._tag === "Success" ? JSON.stringify(live.current.value) : ""}</span>
+<span data-testid="value">
+  {live.current._tag === "Success" ? JSON.stringify(live.current.value) : ""}
+</span>

@@ -180,7 +180,9 @@ It also exposes a reactive `promise` for `{#await}`-free async templates (`exper
 </script>
 
 <svelte:boundary>
-  <ul>{#each await todos.promise as todo}<li>{todo.title}</li>{/each}</ul>
+  <ul>
+    {#each await todos.promise as todo}<li>{todo.title}</li>{/each}
+  </ul>
 </svelte:boundary>
 ```
 

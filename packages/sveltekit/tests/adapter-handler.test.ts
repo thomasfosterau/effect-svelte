@@ -133,15 +133,7 @@ describe("makeHandler", () => {
 
   it.live("initialises the SvelteKit server with an empty env when `env` is omitted", () =>
     Effect.gen(function* () {
-      yield* Effect.gen(function* () {
-        yield* makeHandler({
-          server: new FakeServer(),
-          appPath: "_app",
-          prerendered: [],
-          base: "",
-          dir: yield* makeBuildDir(),
-        });
-      }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest));
+      yield* withTestServer(Effect.void, { env: {} });
       expect(Option.map(lastInitOptions, (options) => options.env)).toEqual(Option.some({}));
     }),
   );

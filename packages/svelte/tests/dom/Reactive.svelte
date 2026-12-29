@@ -20,7 +20,10 @@
   // so re-subscribes `useLiveStream`.
   // Mount-once fixture: `cursorRef` / `runtime` are read for their initial
   // value only (the cursor changes through the ref, not the prop).
-  const cursor = useSubscriptionRef(untrack(() => cursorRef), { runtime: untrack(() => runtime) });
+  const cursor = useSubscriptionRef(
+    untrack(() => cursorRef),
+    { runtime: untrack(() => runtime) },
+  );
   const live = useLiveStream<A, string, never>(() => makeFor(cursor.current), {
     runtime: untrack(() => runtime),
   });

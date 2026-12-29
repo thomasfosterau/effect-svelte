@@ -211,7 +211,7 @@ export function fromRef<A>(ref: Ref.Ref<A>, runtime: RuntimeLike<never>): Readab
   // `readable` initial value and the value re-read on subscribe come straight
   // from the ref; the `runtime` is accepted only for API symmetry with the
   // other `from*` helpers.
-  void runtime;
+  void Object(runtime);
   return readable<A>(Ref.getUnsafe(ref), (set) => {
     set(Ref.getUnsafe(ref));
   });

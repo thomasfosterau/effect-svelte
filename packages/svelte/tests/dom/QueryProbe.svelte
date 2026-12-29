@@ -25,4 +25,6 @@
 
 <span data-testid="tag">{handle.current._tag}</span>
 <span data-testid="waiting">{String(handle.current.waiting)}</span>
-<span data-testid="value">{AsyncResult.isSuccess(handle.current) ? JSON.stringify(handle.current.value) : ""}</span>
+<span data-testid="value">
+  {AsyncResult.isSuccess(handle.current) ? JSON.stringify(handle.current.value) : ""}
+</span>

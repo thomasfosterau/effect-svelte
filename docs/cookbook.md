@@ -170,7 +170,9 @@ wrapped around whatever loading/error visuals your design system provides:
 
 <QueryBoundary result={proposals.current}>
   {#snippet children(list, waiting)}
-    <ul class:opacity-60={waiting}>{#each list as p (p.id)}<li>{p.title}</li>{/each}</ul>
+    <ul class:opacity-60={waiting}>
+      {#each list as p (p.id)}<li>{p.title}</li>{/each}
+    </ul>
   {/snippet}
   {#snippet failed()}<p>Couldn't load proposals.</p>{/snippet}
   {#snippet loading()}<p>Loading…</p>{/snippet}
@@ -355,7 +357,9 @@ contract, so `Store.toStream` cannot take it directly. `toStore` from
 {#if AsyncResult.isFailure(dashboard.current)}
   <p>Couldn't load the dashboard.</p>
 {:else if Option.isSome(dashboard.latest)}
-  <ul>{#each dashboard.latest.value.widgets as w (w.id)}<li>{w.title}</li>{/each}</ul>
+  <ul>
+    {#each dashboard.latest.value.widgets as w (w.id)}<li>{w.title}</li>{/each}
+  </ul>
 {:else}
   <p>Loading…</p>
 {/if}

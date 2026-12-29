@@ -617,7 +617,7 @@ const sseHandler = <A, E, R>(
     const body = Stream.toReadableStream(provide(Stream.encodeText(framed)));
 
     // SvelteKit forwards a streaming body Response as-is.
-    void event;
+    void Object(event);
     return new Response(body, { headers: { ...SSE_HEADERS } });
   };
 };
