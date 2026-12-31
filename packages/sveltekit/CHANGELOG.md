@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-sveltekit
 
+## 0.18.3
+
+### Patch Changes
+
+- 5db0e2b: Bundlers now drop the parts of the library an app doesn't use: the calls each module makes while loading are marked pure.
+- Updated dependencies [5db0e2b]
+  - @thomasfosterau/effect-svelte@0.18.3
+
 ## 0.18.2
 
 ### Patch Changes
