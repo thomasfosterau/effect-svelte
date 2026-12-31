@@ -485,6 +485,7 @@ export const makeHandlerWith: <RAssets = never>(
         return payloadTooLarge;
       }
       const web = yield* Effect.orDie(response);
+
       // On the web-handler path, pass the original `Response` through as a raw
       // body: `toWeb` returns it unchanged, skipping the stream round trip.
       return options.webResponses === "passthrough"

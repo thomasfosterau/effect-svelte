@@ -1,4 +1,4 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -311,7 +311,7 @@ export function useInfiniteQuery<A, E, R>(
       entry,
       runtime,
       Effect.map(
-        Effect.forEach(Arr.range(initialPageParam, page), (p) => fetchPage(p), {
+        Effect.forEach(Array.range(initialPageParam, page), (position) => fetchPage(position), {
           concurrency: 1,
         }),
         (pages) => [...pages],

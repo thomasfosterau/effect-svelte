@@ -16,7 +16,7 @@
  *   (`env.ASSETS`). Requires nothing.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
@@ -52,8 +52,8 @@ const weakEtag = (etag: string): string => (etag.startsWith("W/") ? etag.slice(2
 /** Whether an `If-None-Match` header value matches `etag` (weakly). */
 const etagMatches = (ifNoneMatch: string, etag: string): boolean =>
   ifNoneMatch.split(",").some((candidate) => {
-    const c = candidate.trim();
-    return c === "*" || weakEtag(c) === weakEtag(etag);
+    const trimText = candidate.trim();
+    return trimText === "*" || weakEtag(trimText) === weakEtag(etag);
   });
 
 /**
@@ -64,12 +64,12 @@ const parseAcceptEncoding = (header: Option.Option<string>): HashSet.HashSet<str
   Option.match(header, {
     onNone: () => HashSet.empty<string>(),
     onSome: (value) =>
-      Arr.reduce(value.split(","), HashSet.empty<string>(), (accepted, part) => {
+      Array.reduce(value.split(","), HashSet.empty<string>(), (accepted, part) => {
         const [token, ...params] = part.split(";");
         const name = (token ?? "").trim().toLowerCase();
         if (name === "") return accepted;
-        const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
-        if (q !== undefined && Number(q.slice(2)) === 0) return accepted;
+        const findText = params.map((param) => param.trim()).find((path) => path.startsWith("q="));
+        if (findText !== undefined && Number(findText.slice(2)) === 0) return accepted;
         return HashSet.add(accepted, name);
       }),
   });
@@ -186,7 +186,7 @@ export const fileSystem = (config: {
               // oxlint-disable-next-line effect/use-clock-service -- HTTP-date parsing is a legitimate Date.parse case, not a wall-clock read
               Date.parse(ifModifiedSince) >= Date.parse(responseLastModified));
           if (notModified) {
-            const notModifiedHeaders = Arr.reduce<string, Record<string, string>>(
+            const notModifiedHeaders = Array.reduce<string, Record<string, string>>(
               ["cache-control", "etag", "last-modified", "vary"],
               {},
               (acc, key) => {
@@ -300,6 +300,7 @@ export const cloudflareAssets = (
         try: async () => assets.fetch(request),
         catch: (cause) => new AssetFetchError({ url: request.url, cause }),
       }).pipe(Effect.orDie);
+
       if (response.status === 404) return Option.none();
       return Option.some(
         options?.webResponses === "passthrough"

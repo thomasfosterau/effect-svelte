@@ -6,12 +6,12 @@ import * as Cause from "effect/Cause";
 import * as Chunk from "effect/Chunk";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -22,9 +22,9 @@ const roundTrip = <A>(hooks: Transport, value: A): A =>
   devalue.parse(
     devalue.stringify(
       value,
-      R.map(hooks, (entry) => entry.encode),
+      Record.map(hooks, (entry) => entry.encode),
     ),
-    R.map(hooks, (entry) => entry.decode),
+    Record.map(hooks, (entry) => entry.decode),
   );
 
 const hooks = effectTransport();
@@ -32,7 +32,7 @@ const hooks = effectTransport();
 /** Round-trips `value`, checks the result is `Equal` to it, and returns it. */
 const expectRoundTrip = <A>(value: A): A => {
   const back = roundTrip(hooks, value);
-  expect(Eq.equals(back, value)).toBe(true);
+  expect(Equal.equals(back, value)).toBe(true);
   return back;
 };
 
@@ -65,14 +65,14 @@ describe("effectTransport", () => {
 
     expect(Cause.isCause(back)).toBe(true);
     expect(back.reasons.map((reason) => reason._tag)).toEqual(["Fail", "Interrupt", "Die"]);
-    expect(Eq.equals(back, cause)).toBe(true);
+    expect(Equal.equals(back, cause)).toBe(true);
   });
 
   it("sends an Error defect's name and message, never its stack", () => {
     const error = new TypeError("bad input");
     const sent = devalue.stringify(
       Exit.die(error),
-      R.map(hooks, (entry) => entry.encode),
+      Record.map(hooks, (entry) => entry.encode),
     );
     const back = roundTrip(hooks, Exit.die(error));
 
@@ -118,7 +118,7 @@ describe("effectTransport", () => {
     const secret = Redacted.make("hunter2", { label: "password" });
     const sent = devalue.stringify(
       { secret },
-      R.map(hooks, (entry) => entry.encode),
+      Record.map(hooks, (entry) => entry.encode),
     );
     const back = roundTrip(hooks, secret);
 
@@ -139,7 +139,7 @@ describe("effectTransport", () => {
   it("lets an extra replace a built-in under its key", () => {
     const replaced = effectTransport({ "Effect.Duration": Schema.Duration });
 
-    expect(R.keys(replaced)).toEqual(R.keys(effectTransporters));
+    expect(Record.keys(replaced)).toEqual(Record.keys(effectTransporters));
     expect(replaced["Effect.Duration"]).not.toBe(effectTransporters["Effect.Duration"]);
   });
 });

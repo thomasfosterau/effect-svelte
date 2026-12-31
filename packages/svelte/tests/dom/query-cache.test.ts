@@ -30,8 +30,8 @@ class Counter extends Context.Service<Counter, { readonly count: Effect.Effect<n
 
 const makeCounterLayer = () =>
   Layer.sync(Counter, () => {
-    let n = 0;
-    return { count: Effect.sync(() => ++n) };
+    let count = 0;
+    return { count: Effect.sync(() => ++count) };
   });
 
 /** The query effect under test: fetches the counter after a real macrotask (so de-dup has a window). */
@@ -39,7 +39,7 @@ const makeCounterLayer = () =>
 const counterQuery = Effect.gen(function* () {
   const counter = yield* Counter;
   yield* Effect.tryPromise({
-    try: () => new Promise((r) => setTimeout(r, 10)),
+    try: () => new Promise((resolve) => setTimeout(resolve, 10)),
     catch: (cause) => new ForeignError("sleep rejected", { cause }),
   });
   return yield* counter.count;
@@ -86,9 +86,9 @@ const untilSuccess = async (target: HTMLElement) => {
 };
 
 /** Run an async test helper as an Effect (rejections become a ForeignError). */
-const runAsync = <A>(f: () => Promise<A>): Effect.Effect<A, ForeignError> =>
+const runAsync = <A>(transform: () => Promise<A>): Effect.Effect<A, ForeignError> =>
   Effect.tryPromise({
-    try: f,
+    try: transform,
     catch: (cause) => new ForeignError("test await rejected", { cause }),
   });
 
@@ -101,7 +101,7 @@ const getHandle = <T>(handle: Option.Option<T>): T => {
 /** Real-time wait (the GC timer is a wall-clock setTimeout, not on the TestClock). */
 const realSleep = (millis: number) =>
   Effect.tryPromise({
-    try: () => new Promise((r) => setTimeout(r, millis)),
+    try: () => new Promise((resolve) => setTimeout(resolve, millis)),
     catch: (cause) => new ForeignError("sleep rejected", { cause }),
   });
 
@@ -110,11 +110,11 @@ describe("keyed useQuery cache", () => {
     Effect.gen(function* () {
       const runtime = yield* makeRuntime();
       const key = nextKey();
-      const a = mountQuery(key, counterQuery, { runtime });
-      const b = mountQuery(key, counterQuery, { runtime });
+      const firstQuery = mountQuery(key, counterQuery, { runtime });
+      const secondQuery = mountQuery(key, counterQuery, { runtime });
 
-      const valueA = yield* runAsync(() => untilSuccess(a.target));
-      const valueB = yield* runAsync(() => untilSuccess(b.target));
+      const valueA = yield* runAsync(() => untilSuccess(firstQuery.target));
+      const valueB = yield* runAsync(() => untilSuccess(secondQuery.target));
       expect(valueA).toBe("1");
       expect(valueB).toBe("1");
     }),
@@ -124,22 +124,22 @@ describe("keyed useQuery cache", () => {
     Effect.gen(function* () {
       const runtime = yield* makeRuntime();
       const freshKey = nextKey();
-      const a = mountQuery(freshKey, counterQuery, { runtime, staleTime: "1 hour" });
-      expect(yield* runAsync(() => untilSuccess(a.target))).toBe("1");
+      const firstQuery = mountQuery(freshKey, counterQuery, { runtime, staleTime: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(firstQuery.target))).toBe("1");
       mounter.cleanup();
 
       // Still fresh: a new mount reuses the cached value, no refetch.
-      const b = mountQuery(freshKey, counterQuery, { runtime, staleTime: "1 hour" });
-      expect(yield* runAsync(() => untilSuccess(b.target))).toBe("1");
+      const secondQuery = mountQuery(freshKey, counterQuery, { runtime, staleTime: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(secondQuery.target))).toBe("1");
 
       // staleTime 0: every mount refetches.
       const staleKey = nextKey();
-      const c = mountQuery(staleKey, counterQuery, { runtime, staleTime: 0 });
-      expect(yield* runAsync(() => untilSuccess(c.target))).toBe("2");
+      const thirdQuery = mountQuery(staleKey, counterQuery, { runtime, staleTime: 0 });
+      expect(yield* runAsync(() => untilSuccess(thirdQuery.target))).toBe("2");
       mounter.cleanup();
-      const d = mountQuery(staleKey, counterQuery, { runtime, staleTime: 0 });
+      const fourthQuery = mountQuery(staleKey, counterQuery, { runtime, staleTime: 0 });
       // The cached value shows immediately; the stale mount then refetches.
-      yield* runAsync(() => expect.poll(() => valueText(d.target)).toBe("3"));
+      yield* runAsync(() => expect.poll(() => valueText(fourthQuery.target)).toBe("3"));
     }),
   );
 
@@ -154,11 +154,11 @@ describe("keyed useQuery cache", () => {
           () => new ForeignError("first fetch"),
         ),
       );
-      const a = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
-      yield* runAsync(() => expect.poll(() => tagText(a.target)).toBe("Failure"));
+      const firstQuery = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
+      yield* runAsync(() => expect.poll(() => tagText(firstQuery.target)).toBe("Failure"));
 
-      const b = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
-      expect(yield* runAsync(() => untilSuccess(b.target))).toBe("2");
+      const secondQuery = mountQuery(key, flaky, { runtime, staleTime: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(secondQuery.target))).toBe("2");
     }),
   );
 
@@ -166,16 +166,16 @@ describe("keyed useQuery cache", () => {
     Effect.gen(function* () {
       const runtime = yield* makeRuntime();
       const key = nextKey();
-      const a = mountQuery(key, counterQuery, { runtime, idleTimeToLive: 30 });
-      expect(yield* runAsync(() => untilSuccess(a.target))).toBe("1");
+      const firstQuery = mountQuery(key, counterQuery, { runtime, idleTimeToLive: 30 });
+      expect(yield* runAsync(() => untilSuccess(firstQuery.target))).toBe("1");
       expect(entries.has(key)).toBe(true);
       mounter.cleanup();
       // After the idle TTL with no subscribers the entry is gone.
       yield* realSleep(80);
       expect(entries.has(key)).toBe(false);
       // A new mount fetches again.
-      const b = mountQuery(key, counterQuery, { runtime, idleTimeToLive: "1 hour" });
-      expect(yield* runAsync(() => untilSuccess(b.target))).toBe("2");
+      const secondQuery = mountQuery(key, counterQuery, { runtime, idleTimeToLive: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(secondQuery.target))).toBe("2");
     }),
   );
 
@@ -245,15 +245,15 @@ describe("keyed useQuery cache", () => {
     Effect.gen(function* () {
       const runtime = yield* makeRuntime();
       const key = nextKey();
-      const a = mountQuery(key, counterQuery, { runtime, staleTime: "1 hour" });
-      const b = mountQuery(key, counterQuery, { runtime, staleTime: "1 hour" });
-      expect(yield* runAsync(() => untilSuccess(a.target))).toBe("1");
-      yield* runAsync(() => untilSuccess(b.target));
+      const firstQuery = mountQuery(key, counterQuery, { runtime, staleTime: "1 hour" });
+      const secondQuery = mountQuery(key, counterQuery, { runtime, staleTime: "1 hour" });
+      expect(yield* runAsync(() => untilSuccess(firstQuery.target))).toBe("1");
+      yield* runAsync(() => untilSuccess(secondQuery.target));
 
-      getHandle(a.handle()).setData(99);
+      getHandle(firstQuery.handle()).setData(99);
       yield* runAsync(flush);
-      expect(yield* runAsync(async () => valueText(a.target))).toBe("99");
-      yield* runAsync(() => expect.poll(() => valueText(b.target)).toBe("99"));
+      expect(yield* runAsync(async () => valueText(firstQuery.target))).toBe("99");
+      yield* runAsync(() => expect.poll(() => valueText(secondQuery.target)).toBe("99"));
     }),
   );
 });
@@ -267,10 +267,11 @@ describe("useInfiniteQuery", () => {
         Effect.gen(function* () {
           const counter = yield* Counter;
           yield* Effect.tryPromise({
-            try: () => new Promise((r) => setTimeout(r, 10)),
+            try: () => new Promise((resolve) => setTimeout(resolve, 10)),
             catch: (cause) => new ForeignError("sleep rejected", { cause }),
           });
           yield* counter.count;
+
           return `page-${page}`;
         });
       let handle = Option.none<ReturnType<typeof useInfiniteQuery<string, never, Counter>>>();

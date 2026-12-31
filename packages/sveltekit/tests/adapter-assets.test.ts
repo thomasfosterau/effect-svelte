@@ -12,7 +12,7 @@ import { AssetSource } from "../src/adapter/internal/assets.js";
 
 const fsLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeHttpPlatform.layer);
 
-const byteLength = (s: string) => String(new TextEncoder().encode(s).length);
+const byteLength = (text: string) => String(new TextEncoder().encode(text).length);
 
 /** A build output dir with a favicon and an immutable chunk, optionally precompressed. */
 const makeBuildDir = Effect.fn("makeBuildDir")(function* (opts: {
@@ -35,6 +35,7 @@ const makeBuildDir = Effect.fn("makeBuildDir")(function* (opts: {
     yield* fs.writeFileString(path.join(client, "favicon.png.br"), "br-favicon");
     yield* fs.writeFileString(path.join(client, "favicon.png.gz"), "gz-favicon");
   }
+
   return dir;
 });
 
@@ -65,6 +66,7 @@ const serve = (
 ) =>
   Effect.gen(function* () {
     const result = yield* serveAsset(opts, pathname, acceptEncoding);
+
     assert(Option.isSome(result), `expected ${pathname} to be served`);
     return result.value;
   });

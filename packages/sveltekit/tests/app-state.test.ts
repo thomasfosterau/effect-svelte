@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { assert, describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -96,7 +96,7 @@ describe("pageSnapshotStream", () => {
 
       // Initial snapshot (/a) + one per navigation (/b, /c).
       const snaps = yield* Stream.runCollect(Stream.take(stream, 3));
-      expect(snaps.map((s) => s.url.pathname)).toEqual(["/a", "/b", "/c"]);
+      expect(snaps.map((snap) => snap.url.pathname)).toEqual(["/a", "/b", "/c"]);
     }),
   );
 
@@ -122,17 +122,17 @@ const makeFakeWatch = () => {
   let disposed = 0;
   const watch: Watch = (read, onValue) => {
     const run = () => onValue(read());
-    live = Arr.append(live, run);
+    live = Array.append(live, run);
     run();
     return () => {
-      live = Arr.filter(live, (other) => other !== run);
+      live = Array.filter(live, (other) => other !== run);
       disposed += 1;
     };
   };
   return {
     watch,
     emit: () => {
-      Arr.forEach(live, (run) => run());
+      Array.forEach(live, (run) => run());
     },
     get live() {
       return live.length;
@@ -147,20 +147,21 @@ describe("watchedStream", () => {
   it.effect("emits the current value, then each re-read, and disposes the watcher on end", () =>
     Effect.gen(function* () {
       const fake = makeFakeWatch();
-      let n = 0;
+      let count = 0;
       const result = yield* Effect.gen(function* () {
         const values: Array<number> = [];
-        yield* watchedStream(fake.watch, () => n).pipe(
+        yield* watchedStream(fake.watch, () => count).pipe(
           Stream.take(3),
           Stream.runForEach((value) =>
             Effect.sync(() => {
               values.push(value);
               // Drive the next "flush" only after the previous value arrived.
-              n += 1;
+              count += 1;
               fake.emit();
             }),
           ),
         );
+
         return values;
       });
       expect(result).toEqual([0, 1, 2]);
@@ -305,19 +306,19 @@ describe("makeCurrentPage", () => {
     Effect.gen(function* () {
       const fake = makeFakeWatch();
       const pages = ["/a", "/b", "/c"];
-      let i = 0;
+      let index = 0;
       // Clamp: the tap after the last taken value still triggers one re-read.
-      const pageAt = (n: number): string => {
-        const page = pages[Math.min(n, 2)];
+      const pageAt = (count: number): string => {
+        const page = pages[Math.min(count, 2)];
         assert(page !== undefined, "expected a page path");
         return page;
       };
-      const service = makeCurrentPage(() => makePage(pageAt(i)), fake.watch);
+      const service = makeCurrentPage(() => makePage(pageAt(index)), fake.watch);
       const seen = yield* service.changes.pipe(
         Stream.take(3),
         Stream.tap(() =>
           Effect.sync(() => {
-            i += 1;
+            index += 1;
             fake.emit();
           }),
         ),

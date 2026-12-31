@@ -5,10 +5,10 @@
  * a subpath in `package.json`, and a namespace of its directory's `index.ts`
  * unless it is an entry of its own.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 import { describe, expect, it } from "vite-plus/test";
 import manifest from "../package.json" with { type: "json" };
 
@@ -22,7 +22,7 @@ const sources: Record<string, string> = import.meta.glob(
   },
 );
 
-const files = Arr.map(R.keys(sources), Str.slice("../src/".length));
+const files = Array.map(Record.keys(sources), String.slice("../src/".length));
 
 /** The subpath a source file is published at: `server/Route.ts` is `./server/Route`. */
 const subpath = (file: string): string => {
@@ -44,7 +44,7 @@ const standalone: ReadonlyArray<string> = [
 
 describe("package layout", () => {
   it("publishes every public module at its own subpath", () => {
-    const expected = R.fromIterableWith([...files, "internal/auto.ts"], (file) => [
+    const expected = Record.fromIterableWith([...files, "internal/auto.ts"], (file) => [
       subpath(file),
       { types: `${built(file)}.d.ts`, import: `${built(file)}.js` },
     ]);
@@ -54,8 +54,8 @@ describe("package layout", () => {
   it("exports every module from its directory's index as a namespace of the same name", () => {
     const missing = files.filter((file) => {
       const [, dir = "", name = ""] = /^(.*\/)?([^/]+)\.ts$/.exec(file) ?? [];
-      if (name === "index" || Arr.contains(standalone, file)) return false;
-      const index = Option.getOrElse(R.get(sources, `../src/${dir}index.ts`), () => "");
+      if (name === "index" || Array.contains(standalone, file)) return false;
+      const index = Option.getOrElse(Record.get(sources, `../src/${dir}index.ts`), () => "");
       return !index.includes(`export * as ${name.replace(".svelte", "")} from "./${name}.js";`);
     });
     expect(missing).toEqual([]);

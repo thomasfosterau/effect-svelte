@@ -5,7 +5,7 @@
  * cause, never as a defect.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -24,6 +24,7 @@ afterEach(resetNavigationStubs);
 const failureOf = <E>(effect: Effect.Effect<unknown, E>): Effect.Effect<E> =>
   Effect.gen(function* () {
     const exit = yield* Effect.exit(effect);
+
     assert(Exit.isFailure(exit), "expected the effect to fail");
     expect(Cause.hasDies(exit.cause)).toBe(false);
     expect(exit.cause.reasons).toHaveLength(1);
@@ -58,7 +59,7 @@ const wrappers: ReadonlyArray<
 ];
 
 describe("Navigation promise wrappers: success", () => {
-  Arr.forEach(wrappers, ([operation, run, expectedArgs]) =>
+  Array.forEach(wrappers, ([operation, run, expectedArgs]) =>
     it.effect("%s forwards its arguments and succeeds", () =>
       Effect.gen(function* () {
         const calls: Array<Array<unknown>> = [];
@@ -84,7 +85,7 @@ describe("Navigation promise wrappers: success", () => {
 });
 
 describe("Navigation promise wrappers: failure", () => {
-  Arr.forEach(wrappers, ([operation, run]) =>
+  Array.forEach(wrappers, ([operation, run]) =>
     it.effect("%s fails with a NavigationError carrying the rejection", () =>
       Effect.gen(function* () {
         const cause = new ForeignError(`${operation} rejected`);
@@ -96,7 +97,7 @@ describe("Navigation promise wrappers: failure", () => {
     ),
   );
 
-  Arr.forEach(wrappers, ([operation, run]) =>
+  Array.forEach(wrappers, ([operation, run]) =>
     it.effect("%s fails with a NavigationError when SvelteKit throws synchronously", () => {
       // Kit's server build throws synchronously (`server_api_unavailable`);
       // `invalidate` also throws synchronously on an unparseable URL.
@@ -122,7 +123,7 @@ describe("Navigation promise wrappers: failure", () => {
 
       const recovered = yield* Navigation.goto("/nowhere").pipe(
         Effect.as("navigated"),
-        Effect.catchTag("NavigationError", (e) => Effect.succeed(`${e.operation} failed`)),
+        Effect.catchTag("NavigationError", (entry) => Effect.succeed(`${entry.operation} failed`)),
       );
       expect(recovered).toBe("goto failed");
     }),

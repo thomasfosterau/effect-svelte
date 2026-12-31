@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
@@ -23,7 +23,7 @@ type MockCookieStore = MutableHashMap.MutableHashMap<string, string>;
 
 const makeMockCookies = (store: MockCookieStore = MutableHashMap.empty()): Cookies => ({
   get: (name) => Option.getOrUndefined(MutableHashMap.get(store, name)),
-  getAll: () => Arr.map(Arr.fromIterable(store), ([name, value]) => ({ name, value })),
+  getAll: () => Array.map(Array.fromIterable(store), ([name, value]) => ({ name, value })),
   set: (name, value) => {
     MutableHashMap.set(store, name, value);
   },
@@ -62,7 +62,7 @@ const makeMockCookiesLayer = () =>
     getAll: () => Effect.succeed([{ name: "session", value: "tok123" }]),
     set: () => Effect.void,
     delete: () => Effect.void,
-    serialize: (n, v) => Effect.succeed(`${n}=${v}`),
+    serialize: (name, value) => Effect.succeed(`${name}=${value}`),
   });
 
 describe("SvelteKitCookies (mock layer)", () => {
@@ -116,7 +116,7 @@ describe("SvelteKitCookies (mock layer)", () => {
             calls.push(name);
           }),
         delete: () => Effect.void,
-        serialize: (n, v) => Effect.succeed(`${n}=${v}`),
+        serialize: (name, value) => Effect.succeed(`${name}=${value}`),
       });
 
       yield* run(
@@ -179,8 +179,8 @@ describe("SvelteKitCookies.layer (from SvelteKitRequestEvent)", () => {
         Layer.provide(SvelteKitCookies.layer, Layer.succeed(SvelteKitRequestEvent, event)),
       );
       expect(all).toHaveLength(2);
-      expect(all.some((c) => c.name === "a" && c.value === "1")).toBe(true);
-      expect(all.some((c) => c.name === "b" && c.value === "2")).toBe(true);
+      expect(all.some((current) => current.name === "a" && current.value === "1")).toBe(true);
+      expect(all.some((current) => current.name === "b" && current.value === "2")).toBe(true);
     }),
   );
 
@@ -317,6 +317,7 @@ describe("requestServicesLayer", () => {
           const locals = yield* SvelteKitLocals;
           const cookieVal = yield* cookies.get("tok");
           yield* headers.set({ "x-role": "admin" });
+
           return { cookieVal, locals };
         }),
         Layer.provide(requestServicesLayer, Layer.succeed(SvelteKitRequestEvent, event)),

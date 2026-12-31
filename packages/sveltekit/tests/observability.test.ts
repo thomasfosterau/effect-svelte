@@ -20,7 +20,7 @@ const makeMockEvent = (routeId: RequestEvent["route"]["id"] = "/test", method = 
     getAll: () => [],
     set: () => {},
     delete: () => {},
-    serialize: (n: string, v: string) => `${n}=${v}`,
+    serialize: (name: string, value: string) => `${name}=${value}`,
   },
   locals: {},
   fetch: globalThis.fetch,
@@ -56,7 +56,7 @@ describe("makeServerRuntime span names", () => {
     const result = await runtime.serverLoad(() => Effect.succeed({ ok: true }))(event);
 
     expect(result).toEqual({ ok: true });
-    expect(spans.some((s) => s.name === "serverLoad /items/[id]")).toBe(true);
+    expect(spans.some((span) => span.name === "serverLoad /items/[id]")).toBe(true);
   });
 
   it("action span name includes route id", async () => {
@@ -66,7 +66,7 @@ describe("makeServerRuntime span names", () => {
     const event = makeMockEvent("/items/[id]");
     await runtime.action(() => Effect.succeed({ created: true }))(event);
 
-    expect(spans.some((s) => s.name === "action /items/[id]")).toBe(true);
+    expect(spans.some((span) => span.name === "action /items/[id]")).toBe(true);
   });
 
   it("endpoint span name uses HTTP method and route id", async () => {
@@ -76,7 +76,7 @@ describe("makeServerRuntime span names", () => {
     const event = makeMockEvent("/api/items", "POST");
     await runtime.endpoint(() => Effect.succeed(new Response("ok")))(event);
 
-    expect(spans.some((s) => s.name === "POST /api/items")).toBe(true);
+    expect(spans.some((span) => span.name === "POST /api/items")).toBe(true);
   });
 
   it("spans use kind=server", async () => {
@@ -86,7 +86,7 @@ describe("makeServerRuntime span names", () => {
     const event = makeMockEvent("/items");
     await runtime.serverLoad(() => Effect.succeed({ ok: true }))(event);
 
-    const span = spans.find((s) => s.name.startsWith("serverLoad"));
+    const span = spans.find((capturedSpan) => capturedSpan.name.startsWith("serverLoad"));
     expect(span?.kind).toBe("server");
   });
 
@@ -97,7 +97,7 @@ describe("makeServerRuntime span names", () => {
     const event = makeMockEvent(null);
     await runtime.serverLoad(() => Effect.succeed({}))(event);
 
-    expect(spans.some((s) => s.name === "serverLoad (unknown)")).toBe(true);
+    expect(spans.some((span) => span.name === "serverLoad (unknown)")).toBe(true);
   });
 
   it("handler result is returned correctly with spans active", async () => {
@@ -146,7 +146,7 @@ describe("load spans", () => {
 
     await runtime.serverLoad(() => Effect.succeed({}))(event);
 
-    expect(spans.map((s) => s.name)).toContain("serverLoad /items/[id]");
+    expect(spans.map((span) => span.name)).toContain("serverLoad /items/[id]");
     expect(tracked()).toBe(false);
   });
 
@@ -157,7 +157,7 @@ describe("load spans", () => {
 
     await runtime.load(() => Effect.succeed({}))(event);
 
-    expect(spans.map((s) => s.name)).toContain("load /items/[id]");
+    expect(spans.map((span) => span.name)).toContain("load /items/[id]");
     expect(tracked()).toBe(false);
   });
 });
@@ -173,7 +173,7 @@ describe("makeRuntimeAdapter span names", () => {
     const result = await adapter.serverLoad(() => Effect.succeed({ posts: [] }))(event);
 
     expect(result).toEqual({ posts: [] });
-    expect(spans.some((s) => s.name === "serverLoad /posts/[slug]")).toBe(true);
+    expect(spans.some((span) => span.name === "serverLoad /posts/[slug]")).toBe(true);
   });
 
   it("action span name includes route id", async () => {
@@ -183,7 +183,7 @@ describe("makeRuntimeAdapter span names", () => {
     const event = makeMockEvent("/submit");
     await adapter.action(() => Effect.succeed({ ok: true }))(event);
 
-    expect(spans.some((s) => s.name === "action /submit")).toBe(true);
+    expect(spans.some((span) => span.name === "action /submit")).toBe(true);
   });
 
   it("endpoint span name uses HTTP method and route id", async () => {
@@ -193,6 +193,6 @@ describe("makeRuntimeAdapter span names", () => {
     const event = makeMockEvent("/api/users", "DELETE");
     await adapter.endpoint(() => Effect.succeed(new Response("deleted")))(event);
 
-    expect(spans.some((s) => s.name === "DELETE /api/users")).toBe(true);
+    expect(spans.some((span) => span.name === "DELETE /api/users")).toBe(true);
   });
 });

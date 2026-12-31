@@ -25,7 +25,7 @@
  * `mount` is enough to see the settled result; asynchronous ones are released
  * and observed through `Deferred`s and the probe's `onSuccess`, never a timer.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -79,7 +79,7 @@ const mountProbe = <A, E>(props: ProbeProps<A, E>) => {
 /** A promise that resolves with the first value the probe reports as `Success`. */
 const nextSuccess = <A>() => {
   let resolve!: (value: A) => void;
-  const promise = new Promise<A>((r) => (resolve = r));
+  const promise = new Promise<A>((result) => (resolve = result));
   return { promise, onSuccess: (value: A) => resolve(value) };
 };
 
@@ -94,7 +94,7 @@ const successLog = <A>() => {
     values,
     onSuccess: (value: A) => {
       values.push(value);
-      Arr.forEach(waiters.splice(0), (waiter) => {
+      Array.forEach(waiters.splice(0), (waiter) => {
         if (waiter.match(value)) waiter.resolve();
         else waiters.push(waiter);
       });
@@ -109,7 +109,7 @@ const successLog = <A>() => {
 /** A promise that resolves the first time the probe reports a `Failure`. */
 const nextFailure = () => {
   let resolve!: () => void;
-  const promise = new Promise<void>((r) => (resolve = r));
+  const promise = new Promise<void>((result) => (resolve = result));
   return { promise, onFailure: () => resolve() };
 };
 
@@ -327,7 +327,7 @@ describe("latest", () => {
     flushSync();
 
     expect(seen[0]).toEqual(Option.none());
-    expect(Arr.last(seen)).toEqual(Option.some(Option.some(3)));
+    expect(Array.last(seen)).toEqual(Option.some(Option.some(3)));
   });
 
   it("useStream: stays None for a stream that never emits", () => {
@@ -364,11 +364,11 @@ describe("latest", () => {
 
       PubSub.publishUnsafe(pubsub, "first");
       yield* Effect.tryPromise(async () => {
-        await expect.poll(() => Arr.last(seen)).toEqual(Option.some(Option.some("first")));
+        await expect.poll(() => Array.last(seen)).toEqual(Option.some(Option.some("first")));
       });
       PubSub.publishUnsafe(pubsub, "second");
       yield* Effect.tryPromise(async () => {
-        await expect.poll(() => Arr.last(seen)).toEqual(Option.some(Option.some("second")));
+        await expect.poll(() => Array.last(seen)).toEqual(Option.some(Option.some("second")));
       });
     }),
   );
@@ -462,10 +462,10 @@ describe("useDerived", () => {
       use: () =>
         useDerived(
           () => {
-            const n = box.n;
+            const boxN = box.n;
             return Effect.sync(() => {
               starts++;
-              return n * 10;
+              return boxN * 10;
             });
           },
           { runtime },
@@ -491,10 +491,10 @@ describe("useDerived", () => {
       use: () =>
         useDerived(
           () => {
-            const n = dep.n;
+            const depN = dep.n;
             return Effect.sync(() => {
               starts++;
-              return n + inner.n;
+              return depN + inner.n;
             });
           },
           { runtime },
@@ -556,10 +556,10 @@ describe("useReactiveQuery", () => {
         useReactiveQuery(
           () => ["probe", dep.n],
           () => {
-            const n = dep.n;
+            const depN = dep.n;
             return Effect.sync(() => {
               starts++;
-              return n + inner.n;
+              return depN + inner.n;
             });
           },
           { runtime: reactivity },
@@ -603,10 +603,10 @@ describe("useReactiveQuery", () => {
         useReactiveQuery(
           () => ["probe"],
           () => {
-            const n = dep.n;
+            const depN = dep.n;
             return Effect.sync(() => {
               starts++;
-              return n;
+              return depN;
             });
           },
           { runtime: reactivity },
@@ -755,12 +755,12 @@ describe("useReactiveStream", () => {
       onSuccess: log.onSuccess,
     });
     expect(seen[0]).toEqual(Option.none());
-    expect(Arr.last(seen)).toEqual(Option.some(Option.some(1)));
+    expect(Array.last(seen)).toEqual(Option.some(Option.some(1)));
 
     reactivity.invalidate(["latest"]);
     await log.until((value) => String(value) === "1,2");
     flushSync();
-    expect(Arr.last(seen)).toEqual(Option.some(Option.some(2)));
+    expect(Array.last(seen)).toEqual(Option.some(Option.some(2)));
 
     await reactivity.dispose();
   });
@@ -808,10 +808,10 @@ describe("useReactiveStream", () => {
         useReactiveStream(
           () => ["probe"],
           () => {
-            const n = dep.n;
+            const depN = dep.n;
             return Effect.sync(() => {
               starts++;
-              return n * 10;
+              return depN * 10;
             });
           },
           { runtime: reactivity.runtime },
@@ -871,10 +871,10 @@ describe("useReactiveStream", () => {
         useReactiveStream(
           () => ["probe"],
           () => {
-            const n = dep.n;
+            const depN = dep.n;
             return Effect.suspend(() => {
               starts++;
-              return n === 1 ? Effect.fail("boom") : Effect.succeed(n);
+              return depN === 1 ? Effect.fail("boom") : Effect.succeed(depN);
             });
           },
           { runtime: reactivity.runtime },
@@ -1074,10 +1074,10 @@ describe("useReactiveMutation", () => {
         const mutation = useReactiveMutation(
           () => (keysDep.n > 0 ? ["probe"] : []),
           () => {
-            const n = effectDep.n;
+            const effectDepN = effectDep.n;
             return Effect.sync(() => {
               mutations++;
-              return n + inner.n;
+              return effectDepN + inner.n;
             });
           },
           { runtime: reactivity },
@@ -1100,7 +1100,7 @@ describe("useReactiveMutation", () => {
 
     // Read by the keys thunk, the effect thunk, the mutation Effect and the
     // re-run query: none of them is the caller's dependency.
-    Arr.forEach([keysDep, effectDep, inner, queried], (box) => {
+    Array.forEach([keysDep, effectDep, inner, queried], (box) => {
       box.n++;
       flushSync();
       expect(runs).toBe(1);
@@ -1137,10 +1137,10 @@ describe("useMutation", () => {
         );
         const mutation = useMutation(
           (input: number) => {
-            const n = fnDep.n;
+            const fnDepN = fnDep.n;
             return Effect.sync(() => {
               mutations++;
-              return input + n + inner.n;
+              return input + fnDepN + inner.n;
             });
           },
           {
@@ -1166,7 +1166,7 @@ describe("useMutation", () => {
 
     // Read by `fn`, the mutation Effect, the callbacks and the re-run query:
     // none of them is the caller's dependency.
-    Arr.forEach([fnDep, inner, callbackDep, queried], (box) => {
+    Array.forEach([fnDep, inner, callbackDep, queried], (box) => {
       box.n++;
       flushSync();
       expect(runs).toBe(1);

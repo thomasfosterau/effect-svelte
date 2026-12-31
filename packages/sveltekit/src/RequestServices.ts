@@ -111,6 +111,7 @@ export class SvelteKitCookies extends Context.Service<
     SvelteKitCookies,
     Effect.gen(function* () {
       const event = yield* SvelteKitRequestEvent;
+
       const { cookies } = event;
       return {
         get: (...args) => Effect.sync(() => cookies.get(...args)),
@@ -164,6 +165,7 @@ export class SvelteKitResponseHeaders extends Context.Service<
       SvelteKitResponseHeaders,
       Effect.gen(function* () {
         const event = yield* SvelteKitRequestEvent;
+
         return { set: (headers) => Effect.sync(() => event.setHeaders(headers)) };
       }),
     );
@@ -203,6 +205,7 @@ export class SvelteKitLocals extends Context.Service<SvelteKitLocals, App.Locals
     SvelteKitLocals,
     Effect.gen(function* () {
       const event = yield* SvelteKitRequestEvent;
+
       return event.locals;
     }),
   );

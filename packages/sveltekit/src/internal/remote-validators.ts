@@ -6,7 +6,7 @@
 
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 /**
@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
  * mistaken for handler functions.
  */
 export const isStandardSchema = <V>(value: V): value is V & StandardSchemaV1 =>
-  P.hasProperty(value, "~standard");
+  Predicate.hasProperty(value, "~standard");
 
 /** A remote-function handler that takes no validated input. */
 export type EffectVoidHandler<Out, Env> = () => Effect.Effect<Out, unknown, Env>;
@@ -30,7 +30,7 @@ export type EffectVoidHandler<Out, Env> = () => Effect.Effect<Out, unknown, Env>
 export const isBareHandler = <In, Out, Env>(
   value: ValidatorOf<In> | EffectVoidHandler<Out, Env>,
 ): value is EffectVoidHandler<Out, Env> =>
-  P.isFunction(value) && !isStandardSchema(value) && !Schema.isSchema(value);
+  Predicate.isFunction(value) && !isStandardSchema(value) && !Schema.isSchema(value);
 
 /**
  * A validator argument whose validated value is `In`: the `"unchecked"`

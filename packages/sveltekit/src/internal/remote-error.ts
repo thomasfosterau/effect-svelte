@@ -18,7 +18,7 @@
 import { isHttpError } from "@sveltejs/kit";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 /**
@@ -80,9 +80,9 @@ export const remoteErrorSchemaOf = (
   // oxlint-disable-next-line effect/no-unknown-parameters -- reads the carrier off an arbitrary remote function
   fn: unknown,
 ): Option.Option<RemoteErrorSchema> => {
-  if (!P.hasProperty(fn, remoteErrorSchemaKey)) return Option.none();
+  if (!Predicate.hasProperty(fn, remoteErrorSchemaKey)) return Option.none();
   const value: unknown = fn[remoteErrorSchemaKey];
-  if (P.isBoolean(value)) return Option.some(value);
+  if (Predicate.isBoolean(value)) return Option.some(value);
   // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: Schema.isSchema guards the value to a schema
   if (Schema.isSchema(value)) return Option.some(value as RemoteErrorSchema);
   return Option.none();
@@ -93,7 +93,7 @@ const plainFields = (
   // oxlint-disable-next-line effect/no-unknown-parameters, effect/no-unknown-returns -- the squashed failure is untyped by design
   error: unknown,
   // oxlint-disable-next-line effect/no-unknown-returns -- the squashed failure's plain fields are untyped by design
-): unknown => (P.isObject(error) ? { ...error } : { message: String(error) });
+): unknown => (Predicate.isObject(error) ? { ...error } : { message: String(error) });
 
 /**
  * The value to attach under {@link remoteErrorBodyKey} for a failed `cause`:
@@ -129,14 +129,16 @@ export const attachRemoteError = (
   const body = thrown.body;
   // oxlint-disable-next-line effect/casting-awareness, effect/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion -- SAFETY: HttpError's body is a writable plain object at runtime; the reserved key is ours
   const mutable = thrown as { body: unknown };
-  mutable.body = P.isObject(body)
+  mutable.body = Predicate.isObject(body)
     ? { ...body, [remoteErrorBodyKey]: encoded }
     : { message: String(body), [remoteErrorBodyKey]: encoded };
   return thrown;
 };
 
 const isHttpErrorLike = (value: unknown): value is { status: number; body: unknown } =>
-  P.hasProperty(value, "status") && P.isNumber(value.status) && P.hasProperty(value, "body");
+  Predicate.hasProperty(value, "status") &&
+  Predicate.isNumber(value.status) &&
+  Predicate.hasProperty(value, "body");
 
 /**
  * Map a remote call's rejection reason to the client error-channel value, given
@@ -161,7 +163,7 @@ export const decodeRemoteRejection = (
     return new RemoteTransportError({ status: 0, body: reason });
   }
   const body = reason.body;
-  if (!P.isObject(body) || !P.hasProperty(body, remoteErrorBodyKey)) {
+  if (!Predicate.isObject(body) || !Predicate.hasProperty(body, remoteErrorBodyKey)) {
     return new RemoteTransportError({ status: reason.status, body });
   }
   const encoded = body[remoteErrorBodyKey];
@@ -187,8 +189,8 @@ export const decodeResourceError = (
   if (Option.isSome(schema)) return decodeRemoteRejection(error, schema);
   if (
     isHttpErrorLike(error) &&
-    P.isObject(error.body) &&
-    P.hasProperty(error.body, remoteErrorBodyKey)
+    Predicate.isObject(error.body) &&
+    Predicate.hasProperty(error.body, remoteErrorBodyKey)
   ) {
     return decodeRemoteRejection(error, Option.some(true));
   }

@@ -9,7 +9,7 @@
  */
 
 import { error as kitError, type RequestEvent } from "@sveltejs/kit";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -55,7 +55,7 @@ export const openRequestLifetime = (options?: Effect.RunOptions): RequestLifetim
   const signal = options?.signal;
   const fibers = MutableHashSet.empty<Fiber.Fiber<unknown, unknown>>();
   const interruptAll = (): void => {
-    Arr.forEach(Array.from(fibers), (fiber) => fiber.interruptUnsafe());
+    Array.forEach(globalThis.Array.from(fibers), (fiber) => fiber.interruptUnsafe());
   };
   signal?.addEventListener("abort", interruptAll, { once: true });
 
@@ -75,7 +75,7 @@ export const openRequestLifetime = (options?: Effect.RunOptions): RequestLifetim
   const settled: Effect.Effect<void> = Effect.suspend(() =>
     MutableHashSet.size(fibers) === 0
       ? Effect.sync(() => signal?.removeEventListener("abort", interruptAll))
-      : Effect.andThen(Fiber.awaitAll(Array.from(fibers)), settled),
+      : Effect.andThen(Fiber.awaitAll(globalThis.Array.from(fibers)), settled),
   );
 
   return {

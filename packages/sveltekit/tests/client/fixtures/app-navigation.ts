@@ -7,7 +7,7 @@
  */
 
 import type { preloadData as kitPreloadData } from "$app/navigation";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 
 const callbacks: Array<() => void> = [];
 
@@ -21,7 +21,7 @@ export function onNavigate(_callback: () => void): void {}
 
 /** Fires every recorded `afterNavigate` callback. */
 export function fireAfterNavigate(): void {
-  Arr.forEach(callbacks, (callback) => callback());
+  Array.forEach(callbacks, (callback) => callback());
 }
 
 /** What a stand-in resolves with: nothing, or (for `preloadData`) Kit's preload result. */

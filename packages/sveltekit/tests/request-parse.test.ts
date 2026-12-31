@@ -1,9 +1,9 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { RequestEvent } from "@sveltejs/kit";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
@@ -195,7 +195,7 @@ describe("decodeJson", () => {
 /** A POST event whose body is a form with `fields`. */
 const makeFormEvent = (fields: Record<string, string>): RequestEvent => {
   const form = new FormData();
-  Arr.forEach(R.toEntries(fields), ([key, value]) => form.append(key, value));
+  Array.forEach(Record.toEntries(fields), ([key, value]) => form.append(key, value));
   return TestRequestEvent({ method: "POST", body: form });
 };
 

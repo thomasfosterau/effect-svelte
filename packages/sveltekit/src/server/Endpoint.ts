@@ -37,8 +37,8 @@ import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
@@ -582,7 +582,7 @@ const sseHandler = <A, E, R>(
   // The element's `event:` name and `id:`: `None` leaves the field out.
   const eventOf = (value: A): Option.Option<string> => {
     const name = options.event;
-    return P.isFunction(name) ? name(value) : Option.fromUndefinedOr(name);
+    return Predicate.isFunction(name) ? name(value) : Option.fromUndefinedOr(name);
   };
   const idOf = (value: A): Option.Option<string> =>
     Option.flatMap(Option.fromUndefinedOr(options.id), (id) => id(value));
@@ -593,7 +593,7 @@ const sseHandler = <A, E, R>(
       Stream.map((value) =>
         encodeSseFrame({
           data: encodeData(value),
-          ...R.getSomes({ event: eventOf(value), id: idOf(value) }),
+          ...Record.getSomes({ event: eventOf(value), id: idOf(value) }),
         }),
       ),
     );

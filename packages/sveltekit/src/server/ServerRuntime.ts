@@ -21,7 +21,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
 import { provideContext, provideLayer } from "../internal/provide.js";
@@ -316,7 +316,7 @@ const serverRuntimeOver = <R, E, Returned extends ActionFailure<unknown>>(
    * `ServerRuntime` created.
    */
   const requestRuntimeOf = (event: RequestEvent): Option.Option<ScopedRequestRuntime<R>> =>
-    P.hasProperty(event.locals, RequestRuntimeKey)
+    Predicate.hasProperty(event.locals, RequestRuntimeKey)
       ? Option.map(
           Option.liftPredicate(event.locals[RequestRuntimeKey], isOwnEntry),
           (entry) => entry.runtime,

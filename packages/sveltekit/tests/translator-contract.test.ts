@@ -65,7 +65,7 @@ const translateError = Errors.toSvelteKit<AppError>({ NotFound: 404 });
 
 /** The app's action translator: `fail()` for `Invalid`, else the shared one. */
 const translateActionError = Errors.toSvelteKit<AppError, ActionFailure<FieldFailure>>(
-  { Invalid: (e) => fail(422, { field: e.field }) },
+  { Invalid: (invalid) => fail(422, { field: invalid.field }) },
   { fallback: translateError },
 );
 
@@ -255,9 +255,9 @@ describe("SvelteKit.makeTranslator", () => {
 
 describe("SvelteKit.makeActionTranslator", () => {
   const translate = SvelteKit.makeActionTranslator<FieldFailure>([
-    (e) => (e instanceof Invalid ? fail(422, { field: e.field }) : undefined),
-    (e) => {
-      if (e instanceof NotFound) error(404, e.resource);
+    (entry) => (entry instanceof Invalid ? fail(422, { field: entry.field }) : undefined),
+    (entry) => {
+      if (entry instanceof NotFound) error(404, entry.resource);
     },
   ]);
 
@@ -280,7 +280,7 @@ describe("SvelteKit.makeActionTranslator", () => {
     expect(() => translate(Cause.fail("boom"))).toThrow(EffectCauseError);
 
     const onShared = SvelteKit.makeActionTranslator<FieldFailure>(
-      [(e) => (e instanceof Invalid ? fail(422, { field: e.field }) : undefined)],
+      [(entry) => (entry instanceof Invalid ? fail(422, { field: entry.field }) : undefined)],
       translateError,
     );
     const result = Result.try(() => onShared(Cause.fail(new NotFound({ resource: "notes" }))));
@@ -350,7 +350,9 @@ describe("makeRuntimeAdapter actions", () => {
     // What the action translator does not fail() goes to its fallback: the
     // translator the loads use.
     const missing = action(() => Effect.fail(new NotFound({ resource: "notes" })));
-    await expect(missing(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 404);
+    await expect(missing(mockEvent())).rejects.toSatisfy(
+      (entry) => isHttpError(entry) && entry.status === 404,
+    );
 
     // The loads keep the throw-only translator: Invalid is not in its
     // catalogue, so it is a 500.
@@ -362,10 +364,10 @@ describe("makeRuntimeAdapter actions", () => {
   it("one throw-only translator serves loads and actions", async () => {
     const { action, serverLoad } = makeRuntimeAdapter(emptyProvider, { translateError });
     await expect(serverLoad(failing)(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
+      (entry) => isHttpError(entry) && entry.status === 404,
     );
     await expect(action(failing)(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
+      (entry) => isHttpError(entry) && entry.status === 404,
     );
     // And the action still returns its own SvelteKit.fail().
     const result = await action(() => SvelteKit.fail(400, { field: "x" }))(mockEvent());
@@ -413,7 +415,7 @@ describe("makeServerRuntime actions", () => {
     await expect(load(mockEvent())).rejects.toThrow(EffectCauseError);
     const endpoint = runtime.endpoint(() => Effect.fail(new NotFound({ resource: "notes" })));
     await expect(endpoint(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
+      (entry) => isHttpError(entry) && entry.status === 404,
     );
     await runtime.dispose();
   });
@@ -422,7 +424,9 @@ describe("makeServerRuntime actions", () => {
     const runtime = makeServerRuntime(Layer.empty, { translateError });
     const missing = runtime.action(() => Effect.fail(new NotFound({ resource: "notes" })));
     expectTypeOf<ActionResult<typeof missing>>().toBeNever();
-    await expect(missing(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 404);
+    await expect(missing(mockEvent())).rejects.toSatisfy(
+      (entry) => isHttpError(entry) && entry.status === 404,
+    );
     await runtime.dispose();
   });
 });
@@ -454,7 +458,9 @@ describe("the auto-wrapped actions", () => {
     assert(isActionFailure(translated), "expected an ActionFailure");
     expect(translated.status).toBe(422);
     expect(translated.data).toEqual({ field: "name" });
-    await expect(find(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 404);
+    await expect(find(mockEvent())).rejects.toSatisfy(
+      (entry) => isHttpError(entry) && entry.status === 404,
+    );
     expect(await plain(mockEvent())).toEqual({ plain: true });
     await runtime.dispose();
   });
@@ -491,6 +497,6 @@ describe("runAction", () => {
   it("uses a throw-only opts.translateError for the action too", async () => {
     await expect(
       runAction(() => Effect.fail(new NotFound({ resource: "notes" })), event, { translateError }),
-    ).rejects.toSatisfy((e) => isHttpError(e) && e.status === 404);
+    ).rejects.toSatisfy((entry) => isHttpError(entry) && entry.status === 404);
   });
 });

@@ -10,8 +10,8 @@ import eslintPluginSvelte from "eslint-plugin-svelte";
 // blocks, so its template rules never fire.
 const svelteRecommended = Object.assign(
   {},
-  ...eslintPluginSvelte.configs.recommended.flatMap((c) =>
-    c.name === "svelte:recommended:rules" ? [c.rules] : [],
+  ...eslintPluginSvelte.configs.recommended.flatMap((config) =>
+    config.name === "svelte:recommended:rules" ? [config.rules] : [],
   ),
 );
 
@@ -211,6 +211,12 @@ export default defineConfig({
       ],
     },
     overrides: [
+      // `ScopedAtom.make` defines a scoped atom, not a service; the rule matches
+      // the `make` name alone.
+      {
+        files: ["packages/svelte/tests/dom/ParityScopedParent.svelte"],
+        rules: { "effect/no-service-constructor-imports": "off" },
+      },
       {
         files: ["scripts/verify-release-artifact.ts"],
         rules: {
@@ -227,7 +233,7 @@ export default defineConfig({
           "effect/no-length-comparison": "off",
           "effect/no-runtime-typeof": "off",
           "effect/no-unsafe-dictionary-type": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-effect-is": "off",
           "effect/prefer-option-over-null": "off",
           "effect/use-command-executor-service": "off",

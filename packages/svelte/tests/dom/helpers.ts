@@ -1,4 +1,4 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import { mount, tick, unmount } from "svelte";
 
@@ -17,7 +17,7 @@ export const makeMounter = () => {
       return target;
     },
     cleanup: () => {
-      Arr.forEach(mounted.splice(0), ({ component, target }) => {
+      Array.forEach(mounted.splice(0), ({ component, target }) => {
         void unmount(component);
         target.remove();
       });

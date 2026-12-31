@@ -61,7 +61,7 @@ describe("makeMutation", () => {
     const runtime = ManagedRuntime.make(Layer.empty);
     const state = fakeResult<number, never>();
 
-    const core = makeMutation(runtime, state, (n: number) => Effect.succeed(n * 2));
+    const core = makeMutation(runtime, state, (count: number) => Effect.succeed(count * 2));
     core.mutate(21);
     await flush();
 
@@ -187,7 +187,7 @@ describe("makeMutation", () => {
     );
     await flush();
 
-    const core = makeMutation(runtime, state, (n: number) => Effect.succeed(n), {
+    const core = makeMutation(runtime, state, (count: number) => Effect.succeed(count), {
       invalidates: ["count"],
     });
     core.mutate(1);
@@ -204,7 +204,7 @@ describe("makeMutation", () => {
     const runtime = ManagedRuntime.make(Layer.empty);
     const state = fakeResult<number, never>();
 
-    const core = makeMutation(runtime, state, (n: number) => Effect.succeed(n));
+    const core = makeMutation(runtime, state, (count: number) => Effect.succeed(count));
     core.mutate(1);
     await flush();
     core.reset();

@@ -3,11 +3,11 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { ambientRuntime } from "./internal/context.js";
 import { runSync, type RuntimeLike } from "./internal/run.js";
 import { useStream } from "./StreamHooks.svelte.js";
@@ -73,7 +73,7 @@ const fallbackMessage = "Search failed.";
  */
 const defaultErrorMessage: NonNullable<
   UseDebouncedSearchOptions<never, unknown, never>["errorMessage"]
-> = (error) => (P.isError(error) ? error.message : fallbackMessage);
+> = (error) => (Predicate.isError(error) ? error.message : fallbackMessage);
 
 /**
  * Debounced, latest-wins typeahead search on {@link useStream}.
@@ -184,7 +184,7 @@ export function useDebouncedSearch<T, E = never, R = never>(
     Stream.debounce(debounce),
     Stream.switchMap((raw): Stream.Stream<Phase<T, E>, never, R> => {
       const query = raw.trim();
-      if (Str.isEmpty(query)) return Stream.succeed<Phase<T, E>>({ kind: "empty" });
+      if (String.isEmpty(query)) return Stream.succeed<Phase<T, E>>({ kind: "empty" });
       return Stream.concat(
         Stream.succeed<Phase<T, E>>({ kind: "pending" }),
         Stream.fromEffect(outcome(query)),

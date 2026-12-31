@@ -122,6 +122,7 @@ export class SignalEmitter<A> {
               this.connected -= 1;
             }),
         );
+
         return Stream.concat(Stream.fromIterable(buffered), Stream.fromSubscription(subscription));
       }),
     );

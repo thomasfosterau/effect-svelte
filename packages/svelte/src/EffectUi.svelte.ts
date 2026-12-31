@@ -1,6 +1,6 @@
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type * as Scope from "effect/Scope";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -344,7 +344,8 @@ export function useEffectUiHydrate<
 }
 
 /** Whether `props` is a getter rather than the props themselves. */
-const isGetter = <Props>(props: Props | (() => Props)): props is () => Props => P.isFunction(props);
+const isGetter = <Props>(props: Props | (() => Props)): props is () => Props =>
+  Predicate.isFunction(props);
 
 /**
  * An attachment that mounts an [`effect/ui`](https://effect.website)

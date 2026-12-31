@@ -4,7 +4,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import {
   callCommand,
@@ -67,7 +67,7 @@ describe("Remote call helpers: success", () => {
     Effect.gen(function* () {
       const inputs: Array<Option.Option<string>> = [];
       const remote = remoteFunction((input) => {
-        inputs.push(P.isString(input) ? Option.some(input) : Option.none());
+        inputs.push(Predicate.isString(input) ? Option.some(input) : Option.none());
         return resolving(42);
       });
 
@@ -167,7 +167,7 @@ describe("Remote call helpers: a rejected call fails on the error channel", () =
   it.effect("reaches an Effect.catch handler", () =>
     Effect.gen(function* () {
       const recovered = yield* callQuery(reject).pipe(
-        Effect.catchIf(P.isError, (error) => Effect.succeed(error)),
+        Effect.catchIf(Predicate.isError, (error) => Effect.succeed(error)),
       );
       expect(recovered).toBe(boom);
     }),

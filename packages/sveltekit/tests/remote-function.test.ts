@@ -7,7 +7,7 @@
 import { error as kitError, type HttpError } from "@sveltejs/kit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { remoteErrorBodyKey } from "../src/internal/remote-error.js";
@@ -25,7 +25,7 @@ const { handlers, record } = vi.hoisted(() => {
     handlers: recorded,
     // A validator or "unchecked" comes before the handler, and options after it.
     record: (...args: ReadonlyArray<Handler | string>) => {
-      recorded.push(...args.filter((arg) => P.isFunction(arg)));
+      recorded.push(...args.filter((arg) => Predicate.isFunction(arg)));
       return {};
     },
   };

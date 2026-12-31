@@ -114,6 +114,7 @@ const postWith = (
   Effect.gen(function* () {
     const client = yield* testClient(options);
     const response = yield* client.post("/api/things", { body });
+
     return { status: response.status, text: yield* response.text };
   }).pipe(
     Effect.scoped,
@@ -144,6 +145,7 @@ describe("makeHandler", () => {
         Effect.gen(function* () {
           const client = yield* HttpClient.HttpClient;
           const response = yield* client.get("/favicon.png");
+
           return { status: response.status, text: yield* response.text };
         }),
       );
@@ -158,6 +160,7 @@ describe("makeHandler", () => {
         Effect.gen(function* () {
           const client = yield* HttpClient.HttpClient;
           const response = yield* client.get("/_app/immutable/chunks/app.js");
+
           expect(response.status).toBe(200);
           return response.headers;
         }),
@@ -172,6 +175,7 @@ describe("makeHandler", () => {
         Effect.gen(function* () {
           const client = yield* HttpClient.HttpClient;
           const response = yield* client.get("/favicon.png");
+
           return response.headers;
         }),
       );
@@ -188,6 +192,7 @@ describe("makeHandler", () => {
           // to SSR instead of paying a `stat`.
           const unlisted = yield* client.get("/_app/immutable/chunks/app.js");
           const listed = yield* client.get("/favicon.png");
+
           return { unlistedSsr: unlisted.headers["x-ssr"], listedStatus: listed.status };
         }),
         { clientFiles: ["/favicon.png"] },
@@ -223,6 +228,7 @@ describe("makeHandler", () => {
           const revalidated = yield* client.get("/favicon.png", {
             headers: { "if-none-match": etag },
           });
+
           return {
             status: revalidated.status,
             etag: revalidated.headers["etag"],
@@ -244,6 +250,7 @@ describe("makeHandler", () => {
           const response = yield* client.get("/favicon.png", {
             headers: { "if-none-match": '"stale-etag"' },
           });
+
           return response.status;
         }),
       );
@@ -263,6 +270,7 @@ describe("makeHandler", () => {
           const revalidated = yield* client.get("/about", {
             headers: { "if-modified-since": lastModified },
           });
+
           return { status: revalidated.status, lastModified: revalidated.headers["last-modified"] };
         }),
       );

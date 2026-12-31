@@ -54,11 +54,11 @@ import {
   redirect as kitRedirect,
   type ActionFailure,
 } from "@sveltejs/kit";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { causeToThrowable, throwKitError, type KitErrorBody } from "./internal/error.js";
 
@@ -71,7 +71,7 @@ const RedirectStatus = Schema.Literals([300, 301, 302, 303, 304, 305, 306, 307, 
 
 /** A {@link KitErrorBody}: checked as far as being a string or an object. */
 const ErrorBody = Schema.declare(
-  (body): body is KitErrorBody => P.isString(body) || P.isObject(body),
+  (body): body is KitErrorBody => Predicate.isString(body) || Predicate.isObject(body),
 );
 
 /**
@@ -350,7 +350,7 @@ export const makeTranslator =
   (extraCases: ReadonlyArray<KitTranslatorCase>): KitErrorTranslator =>
   (cause) => {
     const squashed = Cause.squash(cause);
-    Arr.forEach(extraCases, (matcher) => {
+    Array.forEach(extraCases, (matcher) => {
       matcher(squashed);
     });
     return baseTranslate(cause);
@@ -396,7 +396,7 @@ export const makeActionTranslator =
   ): KitActionErrorTranslator<Data> =>
   (cause) => {
     const squashed = Cause.squash(cause);
-    const returned = Arr.findFirst(cases, (matcher) =>
+    const returned = Array.findFirst(cases, (matcher) =>
       Option.liftPredicate(matcher(squashed), isActionFailureOf<Data>),
     );
     return Option.getOrElse(returned, () => fallback(cause));

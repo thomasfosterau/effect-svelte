@@ -3,7 +3,7 @@ import type { Transport } from "@sveltejs/kit/hooks";
 import * as devalue from "devalue";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { optionTransporter, transport } from "../src/internal/transport.js";
 
@@ -16,9 +16,9 @@ const roundTrip = <A>(hooks: Transport, value: A): A =>
   devalue.parse(
     devalue.stringify(
       value,
-      R.map(hooks, (entry) => entry.encode),
+      Record.map(hooks, (entry) => entry.encode),
     ),
-    R.map(hooks, (entry) => entry.decode),
+    Record.map(hooks, (entry) => entry.decode),
   );
 
 const hooks = transport({ Option: optionTransporter });
@@ -73,7 +73,7 @@ describe("optionTransporter", () => {
 
     const sent = devalue.stringify(
       lookAlikes,
-      R.map(hooks, (entry) => entry.encode),
+      Record.map(hooks, (entry) => entry.encode),
     );
 
     expect(sent).not.toContain('"Option"');

@@ -39,7 +39,10 @@ const AppLayer = Layer.empty;
 
 export const { serverLoad, endpoint } = makeRuntimeAdapter(RequestRuntime.fromLayer(AppLayer), {
   translateError: Errors.toSvelteKit<AppError>({
-    NotFound: { status: 404, message: (e) => `${e.resource} ${e.id} not found` },
+    NotFound: {
+      status: 404,
+      message: (notFound) => `${notFound.resource} ${notFound.id} not found`,
+    },
     Forbidden: 403, // body: the error's own `message`, else "Forbidden"
     Redirect: "redirect", // redirect(e.status, e.to)
     HttpError: "status", // error(e.status, e.message)

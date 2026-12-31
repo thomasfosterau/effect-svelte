@@ -200,8 +200,9 @@ describe("makeLiveStream", () => {
     core.subscribe(
       Stream.fromEffect(
         Effect.gen(function* () {
-          const m = yield* Multiplier;
-          return m.factor * 5;
+          const currentMultiplier = yield* Multiplier;
+
+          return currentMultiplier.factor * 5;
         }),
       ),
     );
@@ -227,7 +228,7 @@ describe("useLiveStream promise mapping (unit)", () => {
     const marker = Symbol("pending");
     const race = await Promise.race([
       resultToPromise(pending).then(() => "settled" as const),
-      new Promise<typeof marker>((r) => setTimeout(() => r(marker), 10)),
+      new Promise<typeof marker>((resolve) => setTimeout(() => resolve(marker), 10)),
     ]);
     expect(race).toBe(marker);
 

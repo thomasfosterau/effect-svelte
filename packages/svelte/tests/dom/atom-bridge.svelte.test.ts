@@ -14,7 +14,7 @@
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { Atom } from "effect/reactivity";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { tick } from "svelte";
@@ -139,8 +139,8 @@ describe("useAtomResult", () => {
     } satisfies Record<string, ProbeAtom>;
     let key = $state("first");
     const target = mounter.mount(AtomProbe, {
-      select: (k: string) => {
-        const atom = Option.getOrUndefined(R.get<string, ProbeAtom>(atoms, k));
+      select: (value: string) => {
+        const atom = Option.getOrUndefined(Record.get<string, ProbeAtom>(atoms, value));
         assert.isDefined(atom);
         return atom;
       },

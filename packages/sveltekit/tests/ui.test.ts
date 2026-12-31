@@ -2,7 +2,7 @@ import { it } from "@effect/vitest";
 import * as devalue from "devalue";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as Html from "effect/ui/html/Html";
@@ -25,10 +25,10 @@ class ViewDefect extends Schema.TaggedError<ViewDefect>()("ViewDefect", {}) {}
 /** A child whose view throws, under a page that renders around it. */
 const Broken = Html.component({
   name: "Broken",
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: Schema.Never,
 }).make({
-  init: () => ({}),
+  init: () => null,
   update: ($) => $.model,
   view: () => {
     throw new ViewDefect();
@@ -36,10 +36,10 @@ const Broken = Html.component({
 });
 const Page = Html.component({
   name: "Page",
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: Schema.Never,
 }).make({
-  init: () => ({}),
+  init: () => null,
   update: ($) => $.model,
   view: (h) => h.main(h.p("before"), Broken(h, { props: {}, fallback: () => h.p("fallback") })),
 });
@@ -49,7 +49,7 @@ describe("renderUi", () => {
       const rendered = yield* renderUi(Greeting, { name: "Ada" }, { includeProps: true });
 
       expect(rendered.html).toContain("Hello, Ada");
-      expect(R.keys(rendered)).toEqual(["html", "state", "head"]);
+      expect(Record.keys(rendered)).toEqual(["html", "state", "head"]);
       // SvelteKit serialises load data with devalue: the render survives it.
       expect(devalue.parse(devalue.stringify(rendered))).toEqual(rendered);
       expect(rendered.state["~props"]).toEqual({ name: "Ada" });

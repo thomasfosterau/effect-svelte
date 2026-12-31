@@ -5,7 +5,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { callQuery, RemoteTransportError } from "../src/Remote.js";
 import { makeRunHelpers } from "../src/internal/remote-run.js";
@@ -30,6 +30,7 @@ const PostErrors = Schema.Union([PostNotFound, Forbidden]);
 const failureOf = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<E> =>
   Effect.gen(function* () {
     const exit = yield* Effect.exit(effect);
+
     assert(Exit.isFailure(exit), "expected the effect to fail");
     const reason = Cause.findErrorOption(exit.cause);
     assert(Option.isSome(reason), "expected a typed failure, not a defect");
@@ -63,7 +64,9 @@ const rejectionOf = async (
 // oxlint-disable-next-line effect/no-unknown-parameters -- a rejection reason is untyped by design
 const bodyOf = (rejection: unknown) => {
   assert(
-    P.isObject(rejection) && P.hasProperty(rejection, "body") && P.isObject(rejection.body),
+    Predicate.isObject(rejection) &&
+      Predicate.hasProperty(rejection, "body") &&
+      Predicate.isObject(rejection.body),
     "expected an HttpError-shaped rejection",
   );
   return rejection.body;

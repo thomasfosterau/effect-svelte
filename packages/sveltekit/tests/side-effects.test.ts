@@ -8,11 +8,11 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import config from "../vite.config.js";
 import manifest from "../package.json";
 
@@ -70,32 +70,38 @@ const effectful: ReadonlyArray<string> = [
  * nodes, lists of nodes and scalar fields, as `parseAst` returns them.
  */
 const effectsIn = (values: ReadonlyArray<unknown>): ReadonlyArray<string> =>
-  Arr.flatMap(values, (value): ReadonlyArray<string> => {
-    if (Arr.isArray(value)) return effectsIn(value);
-    if (!P.isObject(value)) return [];
-    const type = P.isString(value["type"]) ? value["type"] : "";
-    if (Arr.contains(deferred, type)) return [];
-    const nested = effectsIn(R.values(value));
-    return Arr.contains(effectful, type) ? [type, ...nested] : nested;
+  Array.flatMap(values, (value): ReadonlyArray<string> => {
+    if (Array.isArray(value)) return effectsIn(value);
+    if (!Predicate.isObject(value)) return [];
+    const type = Predicate.isString(value["type"]) ? value["type"] : "";
+    if (Array.contains(deferred, type)) return [];
+    const nested = effectsIn(Record.values(value));
+    return Array.contains(effectful, type) ? [type, ...nested] : nested;
   });
 
 /** Describes each top-level statement of `source` that does more than declare. */
 const topLevelEffects = (source: string): ReadonlyArray<string> =>
-  Arr.flatMap(parseAst(source, { lang: "ts" }).body, (statement) => {
+  Array.flatMap(parseAst(source, { lang: "ts" }).body, (statement) => {
     const text = source.slice(statement.start, statement.end).split("\n")[0] ?? "";
     const label = (kind: string): string => `${kind}: ${text}`;
     return Match.value(statement).pipe(
-      Match.when({ type: "ImportDeclaration" }, (s) =>
-        Arr.isReadonlyArrayEmpty(s.specifiers) && s.importKind !== "type"
+      Match.when({ type: "ImportDeclaration" }, (importDeclaration) =>
+        Array.isReadonlyArrayEmpty(importDeclaration.specifiers) &&
+        importDeclaration.importKind !== "type"
           ? [label("import for effect")]
           : [],
       ),
-      Match.when({ type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") }, (s) =>
-        Arr.map(effectsIn([s.declaration]), label),
+      Match.when(
+        { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
+        (state) => Array.map(effectsIn([state.declaration]), label),
       ),
-      Match.when({ type: "TSModuleDeclaration" }, (s) => (s.declare ? [] : [label("namespace")])),
-      Match.orElse((s) =>
-        Arr.contains(declarations, s.type) ? Arr.map(effectsIn([s]), label) : [label(s.type)],
+      Match.when({ type: "TSModuleDeclaration" }, (state) =>
+        state.declare ? [] : [label("namespace")],
+      ),
+      Match.orElse((state) =>
+        Array.contains(declarations, state.type)
+          ? Array.map(effectsIn([state]), label)
+          : [label(state.type)],
       ),
     );
   });
@@ -156,14 +162,14 @@ const bundledModules = async (
       },
     },
   });
-  const outputs = Array.isArray(result) ? result : [result];
+  const outputs = globalThis.Array.isArray(result) ? result : [result];
   const modules = outputs
     .flatMap((output) => ("output" in output ? output.output : []))
-    .flatMap((chunk) => (chunk.type === "chunk" ? R.toEntries(chunk.modules) : []))
+    .flatMap((chunk) => (chunk.type === "chunk" ? Record.toEntries(chunk.modules) : []))
     // A module whose every binding was shaken away is still listed, with no code.
     .flatMap(([id, module]) => (module.renderedLength > 0 && id.startsWith(root) ? [id] : []))
     .map((id) => id.slice(root.length));
-  return Arr.sort(modules, Order.String);
+  return Array.sort(modules, Order.String);
 };
 
 /**
@@ -182,7 +188,7 @@ const packedModules = (probes: ReadonlyArray<string>, entry = "index.js") =>
     const fs = yield* FileSystem.FileSystem;
     const outDir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-sveltekit-dist-" });
     const packConfig = config.pack;
-    if (packConfig === undefined || Arr.isArray(packConfig) || P.isFunction(packConfig))
+    if (packConfig === undefined || Array.isArray(packConfig) || Predicate.isFunction(packConfig))
       return yield* Effect.die("vite.config.ts must declare a single `pack` config");
     yield* Effect.tryPromise(() =>
       pack({
@@ -217,14 +223,14 @@ const bundleTimeout = 60_000;
 
 describe('"sideEffects": false', () => {
   it("finds the source modules", () => {
-    expect(R.keys(sources)).toContain("../src/index.ts");
+    expect(Record.keys(sources)).toContain("../src/index.ts");
     expect(topLevelEffects("globalThis.x = 1;\nimport './polyfill.js';\nawait f();")).toHaveLength(
       3,
     );
   });
 
   it("no source module does anything at load beyond declaring", () => {
-    const offenders = R.toEntries(sources).flatMap(([file, source]) =>
+    const offenders = Record.toEntries(sources).flatMap(([file, source]) =>
       topLevelEffects(source).map((effect) => `${file}: ${effect}`),
     );
     expect(offenders).toEqual([]);

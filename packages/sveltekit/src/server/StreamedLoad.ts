@@ -83,6 +83,7 @@ export const defer: <A, E, R>(
   const lifetime = yield* RequestLifetime;
   // Detached, so it outlives the `load` effect that returns its promise.
   const fiber = yield* Effect.forkDetach(effect);
+
   lifetime.track(fiber);
   return runPromise(Fiber.join(fiber));
 });

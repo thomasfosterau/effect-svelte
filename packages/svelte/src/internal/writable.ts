@@ -29,8 +29,8 @@ export function refWriter<A, R = never>(
     set: (value) => {
       runFork(runtime)(SubscriptionRef.set(ref, value));
     },
-    update: (f) => {
-      runFork(runtime)(SubscriptionRef.update(ref, f));
+    update: (transform) => {
+      runFork(runtime)(SubscriptionRef.update(ref, transform));
     },
   };
 }

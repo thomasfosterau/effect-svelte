@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { assert, describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -48,9 +48,9 @@ const connect = (emitter: SignalEmitter<number>) =>
     return { fiber, next };
   });
 
-/** Runs a fresh run of `emitter.stream` until it has received `n` values. */
-const collect = (emitter: SignalEmitter<number>, n: number) =>
-  Stream.take(emitter.stream, n).pipe(
+/** Runs a fresh run of `emitter.stream` until it has received `count` values. */
+const collect = (emitter: SignalEmitter<number>, count: number) =>
+  Stream.take(emitter.stream, count).pipe(
     Stream.runCollect,
     // Bounded only so a regression fails fast instead of hanging the suite.
     Effect.timeout("2 seconds"),
@@ -70,6 +70,7 @@ describe("SignalEmitter", () => {
         const second = yield* next;
         const third = yield* next;
         yield* Fiber.interrupt(fiber);
+
         return [first, second, third];
       });
 
@@ -89,6 +90,7 @@ describe("SignalEmitter", () => {
         emitter.emit(4);
         const received = [yield* next, yield* next];
         yield* Fiber.interrupt(fiber);
+
         return received;
       });
 
@@ -112,7 +114,7 @@ describe("SignalEmitter", () => {
   it.live("keeps only the most recent `bufferSize` values while no run is connected", () =>
     Effect.gen(function* () {
       const emitter = new SignalEmitter<number>({ bufferSize: 2 });
-      Arr.forEach([1, 2, 3, 4], (value) => emitter.emit(value));
+      Array.forEach([1, 2, 3, 4], (value) => emitter.emit(value));
 
       const values = yield* collect(emitter, 2);
 
@@ -130,6 +132,7 @@ describe("SignalEmitter", () => {
         emitter.emit(2);
         const received = yield* next;
         yield* Fiber.interrupt(fiber);
+
         return received;
       });
 
@@ -140,7 +143,7 @@ describe("SignalEmitter", () => {
   it.live("rounds a fractional `bufferSize` down and treats a negative one as 0", () =>
     Effect.gen(function* () {
       const fractional = new SignalEmitter<number>({ bufferSize: 2.7 });
-      Arr.forEach([1, 2, 3], (value) => fractional.emit(value));
+      Array.forEach([1, 2, 3], (value) => fractional.emit(value));
       const negative = new SignalEmitter<number>({ bufferSize: -1 });
       negative.emit(1);
 
@@ -150,6 +153,7 @@ describe("SignalEmitter", () => {
         negative.emit(2);
         const fromNegative = yield* next;
         yield* Fiber.interrupt(fiber);
+
         return { fromFractional, fromNegative };
       });
 
@@ -169,11 +173,12 @@ describe("SignalEmitter", () => {
       const values = yield* Effect.gen(function* () {
         const first = yield* connect(emitter);
         const second = yield* connect(emitter);
-        Arr.forEach([1, 2, 3], (value) => emitter.emit(value));
+        Array.forEach([1, 2, 3], (value) => emitter.emit(value));
         const firstValues = [yield* first.next, yield* first.next, yield* first.next];
         const secondValues = [yield* second.next, yield* second.next, yield* second.next];
         yield* Fiber.interrupt(first.fiber);
         yield* Fiber.interrupt(second.fiber);
+
         return { firstValues, secondValues };
       });
 
@@ -203,6 +208,7 @@ describe("SignalEmitter", () => {
           // rather than published to nobody.
           emitter.emit(5);
           const [received] = yield* collect(emitter, 1);
+
           return received;
         });
 
@@ -222,6 +228,7 @@ describe("SignalEmitter", () => {
         emitter.emit(7);
         const received = yield* newer.next;
         yield* Fiber.interrupt(newer.fiber);
+
         return received;
       });
 

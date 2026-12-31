@@ -9,11 +9,11 @@
  * closes, so a `Stream.take` / component teardown tears down the connection.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
@@ -87,8 +87,12 @@ export interface FromEventSourceOptions {
 /** A listener that offers each event it receives to `queue` as an {@link SseMessage}. */
 const offerSseMessage =
   (queue: Queue.Queue<SseMessage, EventSourceError | Cause.Done>) =>
-  (e: EventSourceMessage): void => {
-    Queue.offerUnsafe(queue, { event: e.type, data: e.data, lastEventId: e.lastEventId });
+  (eventSourceMessage: EventSourceMessage): void => {
+    Queue.offerUnsafe(queue, {
+      event: eventSourceMessage.type,
+      data: eventSourceMessage.data,
+      lastEventId: eventSourceMessage.lastEventId,
+    });
   };
 
 /**
@@ -138,7 +142,9 @@ export const fromEventSource = (
             const onMessage = offerSseMessage(queue);
 
             source.addEventListener("message", onMessage);
-            Arr.forEach(options?.events ?? [], (name) => source.addEventListener(name, onMessage));
+            Array.forEach(options?.events ?? [], (name) =>
+              source.addEventListener(name, onMessage),
+            );
 
             source.addEventListener("error", () => {
               // EventSource reconnects on its own unless it has closed for good.
@@ -222,7 +228,9 @@ export interface FromWebSocketOptions {
 
 /** `protocols` as the platform `WebSocket` constructor types it: a list as a mutable `string[]`. */
 const mutableProtocols = (protocols: FromWebSocketOptions["protocols"]) =>
-  P.isString(protocols) || protocols === undefined ? protocols : Arr.fromIterable(protocols);
+  Predicate.isString(protocols) || protocols === undefined
+    ? protocols
+    : Array.fromIterable(protocols);
 
 /**
  * Consume a `WebSocket` as a `Stream` of its message payloads
@@ -264,21 +272,21 @@ export const fromWebSocket = (
                 : new options.implementation(url, options.protocols);
             if (options?.binaryType !== undefined) socket.binaryType = options.binaryType;
 
-            socket.addEventListener("message", (e) => {
-              Queue.offerUnsafe(queue, e.data);
+            socket.addEventListener("message", (entry) => {
+              Queue.offerUnsafe(queue, entry.data);
             });
 
             socket.addEventListener("error", () => {
               Queue.failCauseUnsafe(queue, Cause.fail(new WebSocketError({ url })));
             });
 
-            socket.addEventListener("close", (e) => {
-              if (e.wasClean) {
+            socket.addEventListener("close", (entry) => {
+              if (entry.wasClean) {
                 Queue.endUnsafe(queue);
               } else {
                 Queue.failCauseUnsafe(
                   queue,
-                  Cause.fail(new WebSocketError({ url, code: e.code, reason: e.reason })),
+                  Cause.fail(new WebSocketError({ url, code: entry.code, reason: entry.reason })),
                 );
               }
             });
