@@ -30,9 +30,9 @@
  * unchanged, so the plugin is safe to enable on existing projects.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { MagicString } from "magic-string";
@@ -115,7 +115,7 @@ const getFileKind = (id: string): Option.Option<EffectKitFileKind> => {
   // Drop the query (everything from the first `?`), then normalise separators.
   const path = id.replace(/\?[\s\S]*$/, "").replace(/\\/g, "/");
   return Option.map(
-    Arr.findFirst(kindPatterns, ([pattern]) => pattern.test(path)),
+    Array.findFirst(kindPatterns, ([pattern]) => pattern.test(path)),
     ([, kind]) => kind,
   );
 };
@@ -160,7 +160,7 @@ const textAt = (pattern: RegExp, source: string, index: number): Option.Option<s
  */
 const expressionEnd = (source: string, from: number): number => {
   let depth = 1;
-  const closing = Arr.findFirst(source.slice(from).matchAll(/[{}]/g), (brace) => {
+  const closing = Array.findFirst(source.slice(from).matchAll(/[{}]/g), (brace) => {
     depth += brace[0] === "{" ? 1 : -1;
     return depth === 0;
   });
@@ -219,7 +219,7 @@ const maskChunk = (source: string, index: number): readonly [string, MaskPositio
  * tokens inside comments or strings.
  */
 const maskCommentsAndStrings = (source: string): string =>
-  Arr.unfold<MaskPosition, string>({ index: 0, inTemplate: false }, (position) =>
+  Array.unfold<MaskPosition, string>({ index: 0, inTemplate: false }, (position) =>
     position.index >= source.length
       ? Option.none()
       : Option.some(
@@ -248,12 +248,12 @@ function findExports(masked: string, isTarget: (name: string) => boolean): Array
   const pattern =
     /^[ \t]*(export)[ \t]+(?:async[ \t]+)?(?:const|let|var|function)[ \t]+([A-Za-z_$][\w$]*)/gm;
 
-  return Arr.filterMap(masked.matchAll(pattern), (m) => {
-    const [full, , name] = m;
+  return Array.filterMap(masked.matchAll(pattern), (match) => {
+    const [full, , name] = match;
     if (name === undefined || !isTarget(name)) return Result.failVoid;
 
-    const exportStart = m.index + full.indexOf("export");
-    const nameEnd = m.index + full.length;
+    const exportStart = match.index + full.indexOf("export");
+    const nameEnd = match.index + full.length;
     const renamed = `${ORIG_PREFIX}${name}`;
 
     const slice = masked.slice(exportStart, nameEnd);
@@ -307,27 +307,29 @@ const transformModule = (options: EffectKitPluginOptions, code: string, id: stri
   const fileKind = getFileKind(id);
   if (Option.isNone(fileKind)) return null;
   const kind = fileKind.value;
-  if (include && !Arr.contains(include, kind)) return null;
+  if (include && !Array.contains(include, kind)) return null;
 
   const wrappers = wrapperByKind[kind];
 
   const masked = maskCommentsAndStrings(code);
-  const found = findExports(masked, (name) => R.has(wrappers, name));
-  if (Arr.isReadonlyArrayEmpty(found)) return null;
+  const found = findExports(masked, (name) => Record.has(wrappers, name));
+  if (Array.isReadonlyArrayEmpty(found)) return null;
 
-  const s = new MagicString(code);
+  const magicString = new MagicString(code);
 
-  Arr.forEach(found, (match) => {
-    s.overwrite(match.start, match.end, match.replacement);
+  Array.forEach(found, (match) => {
+    magicString.overwrite(match.start, match.end, match.replacement);
   });
 
-  const wrapperImports = Arr.dedupe(
-    Arr.filterMap(found, (m) => Result.fromOption(R.get(wrappers, m.name), () => m.name)),
+  const wrapperImports = Array.dedupe(
+    Array.filterMap(found, (exportMatch) =>
+      Result.fromOption(Record.get(wrappers, exportMatch.name), () => exportMatch.name),
+    ),
   );
 
   // Server-only files get the server runtime module; universal/client
   // files get the client runtime module (it must be browser-safe).
-  const runtimeSpecifier = Arr.contains(serverKinds, kind)
+  const runtimeSpecifier = Array.contains(serverKinds, kind)
     ? options.serverRuntime
     : options.clientRuntime;
 
@@ -337,15 +339,16 @@ const transformModule = (options: EffectKitPluginOptions, code: string, id: stri
   const runtimeArg = runtimeSpecifier ? `, ${RUNTIME_IDENT}` : "";
   const exports = found
     .map(
-      (m) => `export const ${m.name} = ${wrappers[m.name]}(${ORIG_PREFIX}${m.name}${runtimeArg});`,
+      (exportMatch) =>
+        `export const ${exportMatch.name} = ${wrappers[exportMatch.name]}(${ORIG_PREFIX}${exportMatch.name}${runtimeArg});`,
     )
     .join("\n");
 
-  s.append(`\n${imports}${exports}\n`);
+  magicString.append(`\n${imports}${exports}\n`);
 
   return {
-    code: s.toString(),
-    map: s.generateMap({ hires: "boundary", source: id }),
+    code: magicString.toString(),
+    map: magicString.generateMap({ hires: "boundary", source: id }),
   };
 };
 

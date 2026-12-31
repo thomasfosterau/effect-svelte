@@ -20,7 +20,7 @@ import type {
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { SvelteKitServices } from "../RequestServices.js";
 import type { CheckTransportable } from "../Transportable.js";
@@ -101,7 +101,7 @@ function requireHandler<A>(
   name: string,
   handler: A,
 ): asserts handler is Extract<A, (...args: never) => void> {
-  if (!P.isFunction(handler)) {
+  if (!Predicate.isFunction(handler)) {
     throw new RemoteFunctionUsageError({
       message: `${name} requires a handler function when a schema is provided`,
     });
@@ -178,7 +178,7 @@ const makeQuery = <Env>(runner: Runner<Env>): QueryFn<Env> => {
     arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
-    const options = P.isFunction(arg2) ? arg3 : arg2;
+    const options = Predicate.isFunction(arg2) ? arg3 : arg2;
     const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
@@ -256,7 +256,9 @@ const makeQueryBatch = <Env>(runner: Runner<Env>): QueryBatchFn<Env> => {
 function getQueryLive(): typeof AppServer.query.live {
   // An older kit has no `query.live`: reading it there gives `None`.
   return Option.getOrElse(
-    Option.filter(Option.fromUndefinedOr(AppServer.query.live), (live) => P.isFunction(live)),
+    Option.filter(Option.fromUndefinedOr(AppServer.query.live), (live) =>
+      Predicate.isFunction(live),
+    ),
     () => unavailable("query.live"),
   );
 }
@@ -354,7 +356,7 @@ const makeForm = <Env>(runners: RunHelpers<Env>): FormFn<Env> => {
       | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
-    const options = P.isFunction(arg2) ? arg3 : arg2;
+    const options = Predicate.isFunction(arg2) ? arg3 : arg2;
     const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
@@ -412,7 +414,7 @@ const makeCommand = <Env>(runner: Runner<Env>): CommandFn<Env> => {
     arg2?: EffectHandler<In, Out, never, Env> | RemoteFunctionOptions<unknown>,
     arg3?: RemoteFunctionOptions<unknown>,
   ) => {
-    const options = P.isFunction(arg2) ? arg3 : arg2;
+    const options = Predicate.isFunction(arg2) ? arg3 : arg2;
     const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
@@ -484,13 +486,13 @@ const makePrerender = <Env>(runner: Runner<Env>): PrerenderFn<Env> => {
       | (PrerenderOptions<void> & RemoteFunctionOptions<unknown>),
     arg3?: PrerenderOptions<In> & RemoteFunctionOptions<unknown>,
   ) => {
-    const options = P.isFunction(arg2) ? arg3 : arg2;
+    const options = Predicate.isFunction(arg2) ? arg3 : arg2;
     const { error, runOptions } = errorOptions(options);
     if (isBareHandler(arg1)) {
       const handler = arg1;
       // In the bare-handler overload the second argument is the (optional)
       // options object, never a handler.
-      if (P.isFunction(arg2)) {
+      if (Predicate.isFunction(arg2)) {
         throw new RemoteFunctionUsageError({
           message: "prerender takes options, not a second handler, when no schema is provided",
         });
@@ -525,7 +527,7 @@ const makePrerender = <Env>(runner: Runner<Env>): PrerenderFn<Env> => {
  */
 export const requested: typeof AppServer.requested = Option.getOrElse(
   // An older kit has no `requested`: reading it there gives `None`.
-  Option.filter(Option.fromUndefinedOr(AppServer.requested), (fn) => P.isFunction(fn)),
+  Option.filter(Option.fromUndefinedOr(AppServer.requested), (fn) => Predicate.isFunction(fn)),
   () => () => unavailable("requested"),
 );
 

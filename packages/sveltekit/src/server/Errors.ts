@@ -54,8 +54,8 @@
 import { redirect as kitRedirect, type ActionFailure } from "@sveltejs/kit";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import { throwKitError } from "../internal/error.js";
 import * as SvelteKit from "../SvelteKit.js";
 import type { KitErrorTranslator } from "../SvelteKit.js";
@@ -133,7 +133,7 @@ export const rethrowSquashed: KitErrorTranslator = (cause) => {
 };
 
 const isTagged = (value: unknown): value is Tagged =>
-  P.hasProperty(value, "_tag") && P.isString(value._tag);
+  Predicate.hasProperty(value, "_tag") && Predicate.isString(value._tag);
 
 const isErrorStatus = (status: number): boolean =>
   Number.isInteger(status) && status >= 400 && status <= 599;
@@ -146,8 +146,8 @@ const isRedirectStatus = (
 /** The error's own non-empty `message` field, else its `_tag`. */
 const defaultBody = (error: Tagged): string =>
   Object.hasOwn(error, "message") &&
-  P.hasProperty(error, "message") &&
-  P.isString(error.message) &&
+  Predicate.hasProperty(error, "message") &&
+  Predicate.isString(error.message) &&
   error.message !== ""
     ? error.message
     : error._tag;
@@ -156,14 +156,14 @@ const throwError = (status: number, body: string | App.Error): never => throwKit
 
 /** The error's `key` field: `None` when it has none, or holds `null` / `undefined`. */
 const fieldOf = (error: Tagged, key: string): Option.Option<unknown> =>
-  P.hasProperty(error, key) ? Option.fromNullishOr(error[key]) : Option.none();
+  Predicate.hasProperty(error, key) ? Option.fromNullishOr(error[key]) : Option.none();
 
 /** The error's numeric `status` field: `None` when it has none. */
 const statusField = (error: Tagged): Option.Option<number> =>
-  Option.filter(fieldOf(error, "status"), P.isNumber);
+  Option.filter(fieldOf(error, "status"), Predicate.isNumber);
 
 const isLocation = (value: unknown): value is string | URL =>
-  P.isString(value) || value instanceof URL;
+  Predicate.isString(value) || value instanceof URL;
 
 /**
  * The error's redirect target: its `to` field, else its `location`. `None`
@@ -179,8 +179,8 @@ const apply = <Returned extends ActionFailure<unknown>>(
   entry: CatalogueEntry<Tagged, Returned>,
   error: Tagged,
 ): Returned => {
-  if (P.isNumber(entry)) return throwError(entry, defaultBody(error));
-  if (P.isFunction(entry)) return entry(error);
+  if (Predicate.isNumber(entry)) return throwError(entry, defaultBody(error));
+  if (Predicate.isFunction(entry)) return entry(error);
   const status = statusField(error);
   if (entry === "status") {
     return throwError(
@@ -261,7 +261,7 @@ export const toSvelteKit = <
     const squashed = Cause.squash(cause);
     if (!isTagged(squashed)) return fallback(cause);
     // A key a JavaScript caller set to `undefined` counts as absent.
-    const entry = Option.filter(R.get(entries, squashed._tag), P.isNotUndefined);
+    const entry = Option.filter(Record.get(entries, squashed._tag), Predicate.isNotUndefined);
     return Option.isSome(entry) ? apply(entry.value, squashed) : fallback(cause);
   };
 };

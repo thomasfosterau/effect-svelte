@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as HttpClient from "effect/http/HttpClient";
 import { reroute, transport, transporter } from "../src/Hooks.js";
 
@@ -22,6 +22,7 @@ describe("Hooks.reroute", () => {
     const hook = reroute(() =>
       Effect.gen(function* () {
         const client = yield* HttpClient.HttpClient;
+
         return client !== undefined ? "/has-client" : "/no-client";
       }),
     );
@@ -31,7 +32,7 @@ describe("Hooks.reroute", () => {
 
 describe("Hooks.transport", () => {
   it("re-exports the transport helpers", () => {
-    expect(P.isFunction(transport)).toBe(true);
-    expect(P.isFunction(transporter)).toBe(true);
+    expect(Predicate.isFunction(transport)).toBe(true);
+    expect(Predicate.isFunction(transporter)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { untrack } from "svelte";
 import { ambientRuntime } from "./internal/context.js";
@@ -21,7 +21,7 @@ import * as ResultState from "./internal/result.svelte.js";
  */
 const isUpdater = <A>(
   updater: A | ((previous: Option.Option<A>) => A),
-): updater is (previous: Option.Option<A>) => A => P.isFunction(updater);
+): updater is (previous: Option.Option<A>) => A => Predicate.isFunction(updater);
 
 /** Options for {@link useEffect}. */
 export interface UseEffectOptions<R = never> {

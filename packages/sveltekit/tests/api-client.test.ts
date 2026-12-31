@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { apiClient } from "../src/ApiClient.js";
@@ -31,7 +31,9 @@ describe("apiClient", () => {
     Effect.gen(function* () {
       const seen: Array<string> = [];
       const fakeFetch: typeof globalThis.fetch = (input) => {
-        seen.push(P.isString(input) ? input : input instanceof URL ? input.href : input.url);
+        seen.push(
+          Predicate.isString(input) ? input : input instanceof URL ? input.href : input.url,
+        );
         return Promise.resolve(
           Response.json(
             { id: "1", name: "Ada" },

@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -47,7 +47,8 @@ const collect = Effect.fn("collect")(function* (dir: string) {
   const files = yield* Effect.filter(entries, (entry) =>
     Effect.map(fs.stat(path.join(dir, entry)), (info) => info.type === "File"),
   );
-  return Arr.map(files, (file) => path.normalize(file).replaceAll("\\", "/"));
+
+  return Array.map(files, (file) => path.normalize(file).replaceAll("\\", "/"));
 });
 
 describe("published module naming vs SvelteKit remote-module matcher", () => {
@@ -68,10 +69,10 @@ describe("published module naming vs SvelteKit remote-module matcher", () => {
         // Under `unbundle: true` (see vite.config.ts) dist mirrors src filenames, so
         // the source tree is the source of truth for the published module names.
         const offenders = (yield* collect(path.join(yield* pkgRoot(), "src")))
-          .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
+          .filter((field) => field.endsWith(".ts") && !field.endsWith(".d.ts"))
           // model the built output name (`.ts` -> `.js`)
-          .map((f) => f.replace(/\.ts$/, ".js"))
-          .filter((f) => REMOTE_MODULE_PATTERN.test(f));
+          .map((field) => field.replace(/\.ts$/, ".js"))
+          .filter((field) => REMOTE_MODULE_PATTERN.test(field));
 
         expect(offenders).toEqual([]);
       }),
@@ -84,7 +85,8 @@ describe("published module naming vs SvelteKit remote-module matcher", () => {
         const path = yield* Path.Path;
         // dist is only present after `vp pack`; `collect` finds nothing without it.
         const offenders = (yield* collect(path.join(yield* pkgRoot(), "dist"))).filter(
-          (f) => (f.endsWith(".js") || f.endsWith(".d.ts")) && REMOTE_MODULE_PATTERN.test(f),
+          (field) =>
+            (field.endsWith(".js") || field.endsWith(".d.ts")) && REMOTE_MODULE_PATTERN.test(field),
         );
         expect(offenders).toEqual([]);
       }),

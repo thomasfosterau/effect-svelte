@@ -39,6 +39,7 @@ const subscribe = <A>(stream: Stream.Stream<A>) =>
       Stream.runForEach((value) => Queue.offer(out, value)),
       Effect.forkChild,
     );
+
     return { next: Queue.take(out), fiber };
   });
 
@@ -78,6 +79,7 @@ describe("State.navigating", () => {
 
           clearNavigation();
           const done = yield* next;
+
           return { idle, active, done };
         }),
       );
@@ -133,6 +135,7 @@ describe("State.navigating", () => {
           const { next, fiber } = yield* subscribe(State.navigating());
           yield* next;
           yield* Fiber.interrupt(fiber);
+
           const before = navigatingReads();
           // With the root effect destroyed, a change re-runs nothing.
           setNavigation(navigation("goto", "/later"));
@@ -154,6 +157,7 @@ describe("State.updated", () => {
           const before = yield* next;
           setUpdated(true);
           const after = yield* next;
+
           return [before, after];
         }),
       );
@@ -217,6 +221,7 @@ describe("State.CurrentPage", () => {
           // Shallow routing changes `state` without a navigation.
           setPage({ state: { modal: true } });
           const shallow = yield* next;
+
           return { first, navigated, shallow };
         }),
       ).pipe(Effect.provide(State.CurrentPage.layer));

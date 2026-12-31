@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { assert, describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import { onNavigateWith, registeredStream } from "../src/internal/navigation-events.js";
 import { runPromise } from "../src/internal/run.js";
@@ -71,7 +71,7 @@ describe("onNavigateWith", () => {
     );
 
     const cleanup = await captured("/a");
-    assert(P.isFunction(cleanup), "expected a cleanup function");
+    assert(Predicate.isFunction(cleanup), "expected a cleanup function");
     cleanup();
     expect(cleanedUp).toBe(true);
   });

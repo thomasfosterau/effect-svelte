@@ -48,6 +48,7 @@ const forward = <A>(stream: Stream.Stream<A>) =>
     const fiber = yield* Effect.forkChild(
       Stream.runForEach(stream, (value) => Queue.offer(received, value)),
     );
+
     // Bounded only so a regression fails fast instead of hanging the suite;
     // the passing path never waits on the clock.
     const next = Queue.take(received).pipe(Effect.timeout("2 seconds"));
@@ -95,6 +96,7 @@ describe("Store.toStream", () => {
         store.set(2);
         const third = yield* next;
         yield* Fiber.interrupt(fiber);
+
         return [first, second, third];
       });
 
@@ -112,6 +114,7 @@ describe("Store.toStream", () => {
         const active = store.active;
         // `Fiber.interrupt` waits for the stream's scope to close.
         yield* Fiber.interrupt(fiber);
+
         return active;
       });
 
@@ -132,6 +135,7 @@ describe("Store.toStream", () => {
         // `Stream.take` ends the stream after the second element; joining
         // waits for its scope to close.
         yield* Fiber.join(fiber);
+
         return [first, second];
       });
 

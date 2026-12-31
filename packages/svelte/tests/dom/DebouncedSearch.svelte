@@ -28,11 +28,11 @@
   const search = useDebouncedSearch<Option, unknown>(
     untrack(() =>
       runtime === undefined
-        ? { search: (q: string) => onSearch(q), debounce: debounceMs }
-        : { search: (q: string) => onSearch(q), debounce: debounceMs, runtime },
+        ? { search: (query: string) => onSearch(query), debounce: debounceMs }
+        : { search: (query: string) => onSearch(query), debounce: debounceMs, runtime },
     ),
   );
-  untrack(() => expose({ emit: (q) => search.emit(q) }));
+  untrack(() => expose({ emit: (query) => search.emit(query) }));
 </script>
 
 <div data-testid="pending">{search.current.pending ? "pending" : "idle"}</div>

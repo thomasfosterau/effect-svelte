@@ -42,10 +42,10 @@
 
 import type { ActionFailure, Cookies, RequestEvent, ServerLoad } from "@sveltejs/kit";
 import * as Effect from "effect/Effect";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as RequestRuntime from "./server/RequestRuntime.js";
 import type { ErrorTranslator, RequestRuntimeProvider } from "./server/RequestRuntime.js";
@@ -76,35 +76,37 @@ class TestCookies implements Cookies {
   private store: ReadonlyArray<TestCookie>;
 
   constructor(initial: Readonly<Record<string, string>> = {}) {
-    this.store = Arr.map(R.toEntries(initial), ([name, value]) => ({ name, value }));
+    this.store = Array.map(Record.toEntries(initial), ([name, value]) => ({ name, value }));
   }
 
   get(name: string, _opts?: CookieParseOptions): ReturnType<Cookies["get"]> {
     return Option.getOrUndefined(
       Option.map(
-        Arr.findFirst(this.store, (cookie) => cookie.name === name),
+        Array.findFirst(this.store, (cookie) => cookie.name === name),
         (cookie) => cookie.value,
       ),
     );
   }
 
   getAll(_opts?: CookieParseOptions): Array<{ name: string; value: string }> {
-    return Arr.map(this.store, ({ name, value }) => ({ name, value }));
+    return Array.map(this.store, ({ name, value }) => ({ name, value }));
   }
 
   set(name: string, value: string, _opts?: CookieSerializeOptions): void {
     this.store = Option.match(
-      Arr.findFirstIndex(this.store, (cookie) => cookie.name === name),
+      Array.findFirstIndex(this.store, (cookie) => cookie.name === name),
       {
-        onNone: () => Arr.append(this.store, { name, value }),
+        onNone: () => Array.append(this.store, { name, value }),
         onSome: (index) =>
-          Arr.map(this.store, (cookie, i) => (i === index ? { name, value } : cookie)),
+          Array.map(this.store, (cookie, position) =>
+            position === index ? { name, value } : cookie,
+          ),
       },
     );
   }
 
   delete(name: string, _opts?: CookieSerializeOptions): void {
-    this.store = Arr.filter(this.store, (cookie) => cookie.name !== name);
+    this.store = Array.filter(this.store, (cookie) => cookie.name !== name);
   }
 
   serialize(name: string, value: string, _opts?: CookieSerializeOptions): string {

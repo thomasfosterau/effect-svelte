@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect, expectTypeOf } from "vite-plus/test";
@@ -38,15 +38,15 @@ import { ForeignError } from "../fixtures/foreign-error.js";
 afterEach(resetFormsStubs);
 
 /**
- * `f` with `fallback`'s signatures as further overloads, so a call that `f`'s
+ * `value` with `fallback`'s signatures as further overloads, so a call that `value`'s
  * own signature rejects resolves to `fallback`'s and takes its return type,
  * `Rejected`, where a call under an expect-error directive would not compile.
- * The call site is the real one: TypeScript infers `f`'s type parameters and
- * types the arguments as it does for a call to `f`, and only then falls back.
- * At runtime it is `f` itself (`fallback` has no properties to copy).
+ * The call site is the real one: TypeScript infers `value`'s type parameters and
+ * types the arguments as it does for a call to `value`, and only then falls back.
+ * At runtime it is `value` itself (`fallback` has no properties to copy).
  */
-const orRejected = <F extends object, Fallback>(f: F, fallback: Fallback): F & Fallback =>
-  Object.assign(f, fallback);
+const orRejected = <F extends object, Fallback>(value: F, fallback: Fallback): F & Fallback =>
+  Object.assign(value, fallback);
 
 /** `Forms.enhance`, typing a call it rejects as a {@link RejectedSubmit}. */
 const enhanceOrRejected = orRejected(Forms.enhance, rejectedEnhance);
@@ -61,6 +61,7 @@ const deserializeOrRejected = orRejected(Forms.deserialize, rejectedDeserialize)
 const failureOf = <E>(effect: Effect.Effect<unknown, E>): Effect.Effect<E> =>
   Effect.gen(function* () {
     const exit = yield* Effect.exit(effect);
+
     assert(Exit.isFailure(exit), "expected the effect to fail");
     expect(Cause.hasDies(exit.cause)).toBe(false);
     expect(exit.cause.reasons).toHaveLength(1);
@@ -119,7 +120,7 @@ describe("Forms.applyAction", () => {
 
       const recovered = yield* Forms.applyAction(redirect).pipe(
         Effect.as("applied"),
-        Effect.catchTag("ApplyActionError", (e) => Effect.succeed(e.cause)),
+        Effect.catchTag("ApplyActionError", (entry) => Effect.succeed(entry.cause)),
       );
       expect(recovered).toBe(cause);
     }),
@@ -187,7 +188,7 @@ const submitInput = () => {
  */
 const runEnhanced = async (submit: SubmitFunction, result: ActionResult): Promise<number> => {
   const callback = await submit(submitInput().input);
-  assert(P.isFunction(callback), "expected a result callback");
+  assert(Predicate.isFunction(callback), "expected a result callback");
   let updates = 0;
   const update = () => {
     updates++;
@@ -350,7 +351,9 @@ describe("Forms.enhance with failing handlers", () => {
       { readonly report: (e: HandlerError) => void }
     >()("Reporter") {}
     const reported: Array<unknown> = [];
-    const runtime = Context.make(Reporter, { report: (e) => reported.push(e) });
+    const runtime = Context.make(Reporter, {
+      report: (handlerError) => reported.push(handlerError),
+    });
     const submit = Forms.enhance(
       {
         onSubmit: () => Effect.fail(new Invalid({ field: "title" })),

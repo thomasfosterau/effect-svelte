@@ -20,7 +20,7 @@ const OPTIONS = [
 ];
 
 const filter = (query: string) =>
-  OPTIONS.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()));
+  OPTIONS.filter((options) => options.label.toLowerCase().includes(query.toLowerCase()));
 
 describe("@effect-svelte/testing renderWithRuntime", () => {
   it.effect("drives useDebouncedSearch on the TestClock — no real sleeps", () =>
@@ -29,9 +29,9 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
       const view = yield* renderWithRuntime(DebouncedSearch, {
         props: {
           debounceMs: 100,
-          onSearch: (q: string) => Effect.succeed(filter(q)),
-          expose: (c: { emit: (q: string) => void }) => {
-            emit = Option.some(c.emit);
+          onSearch: (query: string) => Effect.succeed(filter(query)),
+          expose: (current: { emit: (q: string) => void }) => {
+            emit = Option.some(current.emit);
           },
         },
         layer: Layer.empty,
@@ -48,6 +48,7 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
       // Past the debounce: the search runs and its results render.
       yield* TestClock.adjust("150 millis");
       yield* flushEffects;
+
       expect(view.text("pending")).toEqual(Option.some("idle"));
       const labels = [...view.target.querySelectorAll('[data-testid="results"] li')].map((li) =>
         li.textContent?.trim(),
@@ -62,7 +63,7 @@ describe("@effect-svelte/testing renderWithRuntime", () => {
     return Effect.gen(function* () {
       const view = yield* renderWithRuntime(DebouncedSearch, {
         props: {
-          onSearch: (q: string) => Effect.succeed(filter(q)),
+          onSearch: (query: string) => Effect.succeed(filter(query)),
           expose: () => {},
         },
         layer: Layer.empty,

@@ -21,7 +21,7 @@ catalog:
   "@effect/platform-node": 4.2.0
   "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.2.0
-  "@enfect/oxlint": ^0.10.0
+  "@enfect/oxlint": ^0.15.0
   "@standard-schema/spec": ^1.1.0
   "@sveltejs/kit": ^3.4.1
   "@sveltejs/vite-plugin-svelte": ^7.3.2

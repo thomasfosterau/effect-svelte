@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { assert, describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -23,6 +23,7 @@ const awaitSocket = (): Effect.Effect<FakeSocket, ForeignError> =>
       try: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
       catch: (cause) => new ForeignError("macrotask yield rejected", { cause }),
     });
+
     return socket;
   });
 
@@ -86,7 +87,7 @@ class FakeSocket {
       reason: "",
       ...fields,
     };
-    Arr.forEach(this.listeners[type] ?? [], (fn) => fn(event));
+    Array.forEach(this.listeners[type] ?? [], (fn) => fn(event));
   }
 }
 
@@ -121,6 +122,7 @@ const ThrowingEventSource: Realtime.EventSourceConstructor = ThrowingSocket;
 const runToError = <E>(stream: Stream.Stream<unknown, E>): Effect.Effect<E> =>
   Effect.gen(function* () {
     const exit = yield* stream.pipe(Stream.runCollect, Effect.timeout("2 seconds"), Effect.exit);
+
     assert(Exit.isFailure(exit), "expected the stream to fail");
     const [reason, ...rest] = exit.cause.reasons;
     expect(rest).toEqual([]);

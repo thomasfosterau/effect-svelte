@@ -28,7 +28,7 @@ describe("refWriter", () => {
     const ref = await runtime.runPromise(SubscriptionRef.make(10));
 
     const writer = refWriter(runtime, ref);
-    writer.update((n) => n + 5);
+    writer.update((count) => count + 5);
     await flush();
 
     expect(await runtime.runPromise(SubscriptionRef.get(ref))).toBe(15);
@@ -43,9 +43,9 @@ describe("refWriter", () => {
     const writer = refWriter(runtime, ref);
     writer.set(1);
     await flush();
-    writer.update((n) => n * 10);
+    writer.update((count) => count * 10);
     await flush();
-    writer.update((n) => n + 3);
+    writer.update((count) => count + 3);
     await flush();
 
     expect(await runtime.runPromise(SubscriptionRef.get(ref))).toBe(13);
@@ -60,9 +60,9 @@ describe("refWriter", () => {
     // `changes` re-emits the current value on subscribe, then each write.
     const observed: Array<string> = [];
     const fiber = runtime.runFork(
-      Stream.runForEach(SubscriptionRef.changes(ref), (v) =>
+      Stream.runForEach(SubscriptionRef.changes(ref), (value) =>
         Effect.sync(() => {
-          observed.push(v);
+          observed.push(value);
         }),
       ),
     );

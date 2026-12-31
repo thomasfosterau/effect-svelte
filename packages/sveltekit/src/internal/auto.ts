@@ -31,8 +31,8 @@ import type {
 } from "@sveltejs/kit/hooks";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type { ServerRuntime } from "../server/ServerRuntime.js";
 import { defaultServerRuntime } from "./default-runtime.js";
 import { runPromiseExit } from "./run.js";
@@ -234,9 +234,9 @@ export function wrapActions(value: undefined, runtimeMod?: RuntimeModule): undef
 export function wrapActions(value?: UserActions, runtimeMod?: RuntimeModule) {
   return Option.fromUndefinedOr(value).pipe(
     Option.map((actions): Actions => {
-      if (!P.isObjectOrArray(actions)) return actions;
-      return R.getSomes(
-        R.map(actions, (action) =>
+      if (!Predicate.isObjectOrArray(actions)) return actions;
+      return Record.getSomes(
+        Record.map(actions, (action) =>
           Option.map(Option.fromUndefinedOr(action), (present) =>
             actionHandler(present, runtimeMod),
           ),

@@ -1,6 +1,6 @@
 import * as Scope from "effect/Scope";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { untrack } from "svelte";
 import { closeScopeInBackground } from "./internal/run.js";
 
@@ -90,7 +90,7 @@ export function useScopeCallback(callback: (scope: Scope.Closeable) => void | ((
     // Clean up
     return () => {
       // Call user's cleanup if provided
-      if (P.isFunction(cleanup)) {
+      if (Predicate.isFunction(cleanup)) {
         cleanup();
       }
 

@@ -20,6 +20,7 @@ describe("runWithSvelteKitRuntime", () => {
       Effect.gen(function* () {
         const event = yield* SvelteKitRequestEvent;
         const client = yield* HttpClient.HttpClient;
+
         return { url: event.url.toString(), hasClient: client !== undefined };
       }),
     );

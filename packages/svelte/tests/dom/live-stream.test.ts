@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { afterEach, assert, describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
@@ -80,7 +80,7 @@ const track = (component: Mounted, target: HTMLElement): void => {
 };
 
 afterEach(() => {
-  Arr.forEach(mounted.splice(0), ({ component, target }) => {
+  Array.forEach(mounted.splice(0), ({ component, target }) => {
     void unmount(component);
     target.remove();
   });

@@ -5,7 +5,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as RequestRuntime from "../src/server/RequestRuntime.js";
 import { makeRuntimeAdapter } from "../src/server/RequestRuntime.js";
 import { defer } from "../src/server/StreamedLoad.js";
@@ -23,7 +23,7 @@ interface RuntimeLocals {
 
 /** Whether `locals` carries a runtime (see {@link RuntimeLocals}). */
 const hasRuntime = (locals: App.Locals): locals is RuntimeLocals =>
-  P.hasProperty(locals, "runtime") && ManagedRuntime.isManagedRuntime(locals.runtime);
+  Predicate.hasProperty(locals, "runtime") && ManagedRuntime.isManagedRuntime(locals.runtime);
 
 const greeterLayer = Layer.succeed(Greeter, { greet: (name) => `hello ${name}` });
 
@@ -40,7 +40,7 @@ describe("RequestRuntime constructors", () => {
   it("fromManagedRuntime runs effects against the runtime's services", async () => {
     const rt = ManagedRuntime.make(greeterLayer);
     const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromManagedRuntime(rt));
-    const load = serverLoad(() => Effect.map(Greeter, (g) => ({ message: g.greet("a") })));
+    const load = serverLoad(() => Effect.map(Greeter, (group) => ({ message: group.greet("a") })));
     expect(await load(mockEvent())).toEqual({ message: "hello a" });
     await rt.dispose();
   });
@@ -51,11 +51,11 @@ describe("RequestRuntime constructors", () => {
       Greeter,
       Effect.sync(() => {
         builds++;
-        return { greet: (n: string) => n };
+        return { greet: (name: string) => name };
       }),
     );
     const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromLayer(counting));
-    const load = serverLoad(() => Effect.map(Greeter, (g) => ({ message: g.greet("x") })));
+    const load = serverLoad(() => Effect.map(Greeter, (group) => ({ message: group.greet("x") })));
     await load(mockEvent());
     await load(mockEvent());
     expect(builds).toBe(1);
@@ -70,7 +70,7 @@ describe("RequestRuntime constructors", () => {
         return event.locals.runtime;
       }),
     );
-    const load = serverLoad(() => Effect.map(Greeter, (g) => ({ who: g.greet("") })));
+    const load = serverLoad(() => Effect.map(Greeter, (group) => ({ who: group.greet("") })));
 
     const locals: RuntimeLocals = { runtime: rtA };
     const event = mockEvent({ locals });
@@ -85,9 +85,9 @@ describe("RequestRuntime constructors", () => {
   });
 
   it("fromLocals accepts a built service Context", async () => {
-    const context = Context.make(Greeter, { greet: (n) => `ctx ${n}` });
+    const context = Context.make(Greeter, { greet: (name) => `ctx ${name}` });
     const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromLocals(() => context));
-    const load = serverLoad(() => Effect.map(Greeter, (g) => ({ message: g.greet("z") })));
+    const load = serverLoad(() => Effect.map(Greeter, (group) => ({ message: group.greet("z") })));
     expect(await load(mockEvent())).toEqual({ message: "ctx z" });
   });
 
@@ -99,13 +99,13 @@ describe("RequestRuntime constructors", () => {
         Effect.acquireRelease(
           Effect.sync(() => {
             events.push("build");
-            return { greet: (n: string) => n };
+            return { greet: (name: string) => name };
           }),
           () => Effect.sync(() => events.push("dispose")),
         ),
       );
     const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromLayerPerRequest(layer));
-    const load = serverLoad(() => Effect.map(Greeter, (g) => ({ message: g.greet("x") })));
+    const load = serverLoad(() => Effect.map(Greeter, (group) => ({ message: group.greet("x") })));
     await load(mockEvent());
     expect(events).toEqual(["build", "dispose"]);
   });
@@ -116,7 +116,7 @@ describe("RequestRuntime constructors", () => {
     const layer = () =>
       Layer.effect(
         Greeter,
-        Effect.acquireRelease(Effect.succeed({ greet: (n: string) => n }), () =>
+        Effect.acquireRelease(Effect.succeed({ greet: (name: string) => name }), () =>
           Effect.sync(() => events.push("dispose")),
         ),
       );
@@ -125,7 +125,7 @@ describe("RequestRuntime constructors", () => {
         afterResponse: (_event, dispose) => deferred.push(dispose),
       }),
     );
-    const load = serverLoad(() => Effect.map(Greeter, (g) => ({ message: g.greet("x") })));
+    const load = serverLoad(() => Effect.map(Greeter, (group) => ({ message: group.greet("x") })));
     await load(mockEvent());
 
     // Disposal has not run yet; it was deferred.
@@ -149,7 +149,7 @@ const recordingLayer = (events: string[]) => () =>
     Effect.acquireRelease(
       Effect.sync(() => {
         events.push("build");
-        return { greet: (n: string) => n };
+        return { greet: (name: string) => name };
       }),
       () => Effect.sync(() => events.push("dispose")),
     ),
@@ -165,9 +165,9 @@ describe("request lifetime", () => {
       Effect.gen(function* () {
         const later = Effect.sleep("10 millis").pipe(
           Effect.andThen(Greeter),
-          Effect.map((g) => {
+          Effect.map((group) => {
             events.push("deferred");
-            return g.greet("late");
+            return group.greet("late");
           }),
         );
         return { later: yield* defer(later) };
@@ -228,17 +228,17 @@ describe("makeRuntimeAdapter wrappers", () => {
     const provider = RequestRuntime.fromLayer(greeterLayer);
     const { action, actions, endpoint } = makeRuntimeAdapter(provider);
 
-    const single = action(() => Effect.map(Greeter, (g) => ({ ok: g.greet("act") })));
+    const single = action(() => Effect.map(Greeter, (group) => ({ ok: group.greet("act") })));
     expect(await single(mockEvent())).toEqual({ ok: "hello act" });
 
     const map = actions({
-      create: () => Effect.map(Greeter, (g) => ({ created: g.greet("c") })),
+      create: () => Effect.map(Greeter, (group) => ({ created: group.greet("c") })),
     });
     const create = map.create;
     assert(create !== undefined, "expected `create` to be wrapped");
     expect(await create(mockEvent())).toEqual({ created: "hello c" });
 
-    const get = endpoint(() => Effect.map(Greeter, (g) => new Response(g.greet("e"))));
+    const get = endpoint(() => Effect.map(Greeter, (group) => new Response(group.greet("e"))));
     expect(await (await get(mockEvent())).text()).toBe("hello e");
   });
 
@@ -288,12 +288,12 @@ describe("boundary error translation", () => {
 
     const notFound = serverLoad(() => Effect.fail(new NotFound()));
     await expect(notFound(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
+      (entry) => isHttpError(entry) && entry.status === 404,
     );
 
     const invalid = serverLoad(() => Effect.fail(new ValidationFailure("email")));
     await expect(invalid(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.body.message === "invalid:email",
+      (entry) => isHttpError(entry) && entry.body.message === "invalid:email",
     );
   });
 
@@ -316,6 +316,8 @@ describe("boundary error translation", () => {
       translateError: () => error(403, "forbidden"),
     });
     const handler = endpoint(() => Effect.fail(new NotFound()));
-    await expect(handler(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 403);
+    await expect(handler(mockEvent())).rejects.toSatisfy(
+      (entry) => isHttpError(entry) && entry.status === 403,
+    );
   });
 });

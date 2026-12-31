@@ -6,7 +6,7 @@
  */
 
 import type { Transport, Transporter } from "@sveltejs/kit/hooks";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as BigDecimal from "effect/BigDecimal";
 import * as Cause from "effect/Cause";
 import * as Chunk from "effect/Chunk";
@@ -17,7 +17,7 @@ import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import {
@@ -71,13 +71,13 @@ const encodeReason = (reason: Cause.Reason<unknown>): WireReason =>
     Fail: ({ error }): WireReason => ({ _tag: "Fail", error }),
     Die: ({ defect }): WireReason => ({
       _tag: "Die",
-      defect: P.isError(defect)
+      defect: Predicate.isError(defect)
         ? { _tag: "Error", name: defect.name, message: defect.message }
         : { _tag: "Value", value: defect },
     }),
     Interrupt: ({ fiberId }): WireReason => ({
       _tag: "Interrupt",
-      fiberId: Arr.fromOption(Option.fromUndefinedOr(fiberId)),
+      fiberId: Array.fromOption(Option.fromUndefinedOr(fiberId)),
     }),
   });
 
@@ -94,7 +94,8 @@ const decodeReason = (reason: WireReason): Cause.Reason<unknown> =>
           Value: ({ value }) => value,
         }),
       ),
-    Interrupt: ({ fiberId }) => Cause.makeInterruptReason(Option.getOrUndefined(Arr.head(fiberId))),
+    Interrupt: ({ fiberId }) =>
+      Cause.makeInterruptReason(Option.getOrUndefined(Array.head(fiberId))),
   });
 
 /**
@@ -105,8 +106,8 @@ const decodeReason = (reason: WireReason): Cause.Reason<unknown> =>
  * stack frames) stay on the server.
  */
 export const causeTransporter: Transporter<Cause.Cause<unknown>, ReadonlyArray<WireReason>> = {
-  encode: (value) => Cause.isCause(value) && Arr.map(value.reasons, encodeReason),
-  decode: (reasons) => Cause.fromReasons(Arr.map(reasons, decodeReason)),
+  encode: (value) => Cause.isCause(value) && Array.map(value.reasons, encodeReason),
+  decode: (reasons) => Cause.fromReasons(Array.map(reasons, decodeReason)),
 };
 
 /**
@@ -143,9 +144,9 @@ type WireDateTime =
  * its nanoseconds (a `bigint`, so nothing is rounded), an infinite one as `[]`.
  */
 export const durationTransporter: Transporter<Duration.Duration, ReadonlyArray<bigint>> = {
-  encode: (value) => Duration.isDuration(value) && Arr.fromOption(Duration.toNanos(value)),
+  encode: (value) => Duration.isDuration(value) && Array.fromOption(Duration.toNanos(value)),
   decode: (wire) =>
-    Arr.match(wire, {
+    Array.match(wire, {
       onEmpty: () => Duration.infinity,
       onNonEmpty: ([nanos]) => Duration.nanos(nanos),
     }),
@@ -171,13 +172,13 @@ export const hashMapTransporter: Transporter<
   HashMap.HashMap<unknown, unknown>,
   ReadonlyArray<readonly [unknown, unknown]>
 > = {
-  encode: (value) => HashMap.isHashMap(value) && Arr.fromIterable(value),
+  encode: (value) => HashMap.isHashMap(value) && Array.fromIterable(value),
   decode: HashMap.fromIterable,
 };
 
 /** The {@link Transporter} for any `HashSet`: its members, as an array. */
 export const hashSetTransporter: Transporter<HashSet.HashSet<unknown>, ReadonlyArray<unknown>> = {
-  encode: (value) => HashSet.isHashSet(value) && Arr.fromIterable(value),
+  encode: (value) => HashSet.isHashSet(value) && Array.fromIterable(value),
   decode: HashSet.fromIterable,
 };
 
@@ -190,9 +191,9 @@ export const hashSetTransporter: Transporter<HashSet.HashSet<unknown>, ReadonlyA
  */
 export const redactedTransporter: Transporter<Redacted.Redacted<unknown>, ReadonlyArray<string>> = {
   encode: (value) =>
-    Redacted.isRedacted(value) && Arr.fromOption(Option.fromNullishOr(value.label)),
+    Redacted.isRedacted(value) && Array.fromOption(Option.fromNullishOr(value.label)),
   decode: (wire) =>
-    Arr.match(wire, {
+    Array.match(wire, {
       onEmpty: () => Redacted.make(undefined),
       onNonEmpty: ([label]) => Redacted.make(undefined, { label }),
     }),

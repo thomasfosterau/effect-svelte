@@ -19,14 +19,14 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -552,7 +552,7 @@ export function useAtomSet<R, W>(
   // oxlint-disable-next-line effect/no-unknown-returns -- same union as the implementation signature above; the overloads narrow it for callers
   return (value: W | ((value: R) => W)): void | Promise<unknown> => {
     if (mode === "value") {
-      if (P.isFunction(value)) {
+      if (Predicate.isFunction(value)) {
         registry.update(atom, value);
       } else {
         registry.set(atom, value);
@@ -619,7 +619,7 @@ export interface UseAtomSubscribeOptions extends UseAtomOptions {
  */
 export const useAtomSubscribe = <A>(
   atom: Atom.Atom<A>,
-  f: (value: A) => void,
+  transform: (value: A) => void,
   options: UseAtomSubscribeOptions = {},
 ): void => {
   const resolved = resolveRegistry(options);
@@ -628,7 +628,7 @@ export const useAtomSubscribe = <A>(
   $effect(() =>
     registry.subscribe(
       atom,
-      f,
+      transform,
       options.immediate === undefined ? undefined : { immediate: options.immediate },
     ),
   );
@@ -657,7 +657,7 @@ export const useAtomInitialValues = (
   options: UseAtomOptions = {},
 ): void => {
   const registry = getOrThrow(resolveRegistry(options));
-  Arr.forEach(Arr.fromIterable(initialValues), ([atom, value]) => {
+  Array.forEach(Array.fromIterable(initialValues), ([atom, value]) => {
     const target = initialValueTarget(atom);
     if (registry.getNodes().has(target)) return;
     registry.ensureNode(target).setInitialValue(value);
@@ -707,7 +707,7 @@ export function useAtomRef<A>(
     };
   }
   const view = $derived(refSubscription(ref));
-  if ("set" in ref && P.isFunction(ref.set)) {
+  if ("set" in ref && Predicate.isFunction(ref.set)) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: the presence of a callable `set` is exactly `AtomRef.AtomRef`'s shape; the writable overload passes one
     const writable = ref as AtomRef.AtomRef<A>;
     return {

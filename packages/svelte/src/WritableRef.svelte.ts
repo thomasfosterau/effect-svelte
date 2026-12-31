@@ -88,11 +88,11 @@ export function useWritableRef<A, R = never>(
     writer.set(next);
   };
 
-  const update = (f: (current: A) => A): void => {
+  const update = (transform: (current: A) => A): void => {
     // Optimistic locally, atomic on the ref: `f` runs again on the ref's own
     // current value, so a write that has not reached `value` yet is kept.
-    value = f(value);
-    writer.update(f);
+    value = transform(value);
+    writer.update(transform);
   };
 
   // Keep `value` in sync with updates made anywhere else in the app. The

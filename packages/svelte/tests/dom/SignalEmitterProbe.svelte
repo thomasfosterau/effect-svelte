@@ -30,7 +30,7 @@
 
   // Props seed the fixture once at construction.
   const doubled = useStream(
-    emitter.stream.pipe(Stream.map((n) => n * 2)),
+    emitter.stream.pipe(Stream.map((emitted) => emitted * 2)),
     untrack(() => ({ runtime })),
   );
   untrack(() =>

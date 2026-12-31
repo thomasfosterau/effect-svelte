@@ -104,7 +104,7 @@ describe("useAtomSubscribe", () => {
     const seen: Array<number> = [];
     const target = mounter.mount(ParitySubscribeProbe, {
       atom,
-      onValue: (n: number) => seen.push(n),
+      onValue: (count: number) => seen.push(count),
       immediate: true,
       registry,
     });
@@ -122,7 +122,7 @@ describe("useAtomSubscribe", () => {
     const seen: Array<number> = [];
     const target = mounter.mount(ParitySubscribeProbe, {
       atom,
-      onValue: (n: number) => seen.push(n),
+      onValue: (count: number) => seen.push(count),
       immediate: false,
       registry,
     });
@@ -212,9 +212,9 @@ describe("ScopedAtom", () => {
   });
 
   it("use() outside provide() throws ScopedAtomUnavailable", async () => {
-    const { Atom: A } = await import("effect/reactivity");
+    const { Atom: atom } = await import("effect/reactivity");
     const ScopedAtom = await import("../../src/ScopedAtom.js");
-    const Counter = ScopedAtom.make((start: number) => A.make(start));
+    const Counter = ScopedAtom.make((start: number) => atom.make(start));
 
     expect(() => mounter.mount(ParityScopedChild, { counter: Counter })).toThrow(
       /no ancestor provide/,

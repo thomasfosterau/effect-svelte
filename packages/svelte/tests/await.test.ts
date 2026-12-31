@@ -13,7 +13,7 @@ const isPending = (promise: Promise<unknown>): Promise<boolean> => {
       () => false,
     ),
     new Promise<typeof marker>((resolve) => setTimeout(() => resolve(marker), 10)),
-  ]).then((r) => r === marker);
+  ]).then((result) => result === marker);
 };
 
 describe("resultToPromise", () => {

@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import * as Option from "effect/Option";
-  import * as R from "effect/Record";
+  import * as Record from "effect/Record";
   import { AsyncResult, type Atom } from "effect/reactivity";
   import { useAtomResult, type AtomRegistry } from "../../src/AtomHooks.svelte.js";
 
@@ -23,7 +23,7 @@
   // svelte-ignore state_referenced_locally
   const view = useAtomResult(
     () => select(key),
-    R.getSomes({ registry: Option.fromUndefinedOr(registry) }),
+    Record.getSomes({ registry: Option.fromUndefinedOr(registry) }),
   );
 
   const text = $derived(

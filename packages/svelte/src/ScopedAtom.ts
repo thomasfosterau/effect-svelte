@@ -1,6 +1,6 @@
 /** Atoms owned by a component subtree, provided through Svelte context. */
 
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Atom from "effect/reactivity/Atom";
@@ -42,12 +42,12 @@ export interface ScopedAtom<A extends Atom.Atom<any>, Input = never> {
  * ```
  */
 export const make = <A extends Atom.Atom<any>, Input = never>(
-  f: (input: Input) => A,
+  transform: (input: Input) => A,
 ): ScopedAtom<A, Input> => {
   const key = Symbol("@thomasfosterau/effect-svelte/scoped-atom");
   const provide = (input?: Input): A => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion, effect/casting-awareness, effect/require-safety-comment-for-type-assertion -- SAFETY: with `Input = never` the factory is a zero-arg lambda (assignable to `(input: never) => A`) and ignores the argument; otherwise `provide` requires the input
-    const atom = P.isUndefined(input) ? (f as () => A)() : f(input);
+    const atom = Predicate.isUndefined(input) ? (transform as () => A)() : transform(input);
     setContext(key, atom);
     return atom;
   };
@@ -56,7 +56,7 @@ export const make = <A extends Atom.Atom<any>, Input = never>(
       const attempt = Result.try(() => getContext<A>(key));
       if (Result.isFailure(attempt)) throw attempt.failure;
       // `getContext` returns `undefined` for a key no ancestor set.
-      if (P.isUndefined(attempt.success)) {
+      if (Predicate.isUndefined(attempt.success)) {
         throw new ScopedAtomUnavailable({
           message:
             "effect-svelte: ScopedAtom.use() called with no ancestor provide() — call provide() in the subtree's root component",

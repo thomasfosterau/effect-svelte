@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "vite-plus/test";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { effectKit, type EffectKitPluginOptions } from "../src/Vite.js";
 
@@ -9,7 +9,7 @@ const TransformedModule = Schema.NullOr(Schema.Struct({ code: Schema.String }));
 /** Runs the plugin's `transform` hook on `code` (as module `id`), or `null` if it is left alone. */
 function runTransform(code: string, id: string, options?: EffectKitPluginOptions) {
   const { transform } = effectKit(options);
-  assert(P.isFunction(transform), "expected transform function");
+  assert(Predicate.isFunction(transform), "expected transform function");
   return Schema.decodeUnknownSync(TransformedModule)(transform(code, id));
 }
 
@@ -95,7 +95,7 @@ describe("effectKit() vite plugin", () => {
     assert(importLine !== null, "expected a wrapper import line");
     const imported = importLine[1];
     assert(imported !== undefined, "expected the import line to name wrappers");
-    const importedNames = imported.split(",").map((s: string) => s.trim());
+    const importedNames = imported.split(",").map((part: string) => part.trim());
     expect(importedNames).toEqual(["wrapEndpoint"]);
   });
 

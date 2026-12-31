@@ -4,7 +4,7 @@
  */
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { flushSync } from "svelte";
@@ -69,12 +69,12 @@ describe("the shared runtime context", () => {
     });
 
     const failure = Option.flatMap(outcome, Result.getFailure);
-    expect(Option.exists(failure, P.isTagged("RuntimeNotFoundError"))).toBe(true);
+    expect(Option.exists(failure, Predicate.isTagged("RuntimeNotFoundError"))).toBe(true);
     expect(
       Option.exists(
         failure,
         (error) =>
-          P.hasProperty(error, "message") &&
+          Predicate.hasProperty(error, "message") &&
           error.message ===
             "effect-svelte: No Effect runtime found in context. " +
               "Make sure you have called provideRuntime() in a parent component.",

@@ -56,12 +56,13 @@ class JsonapiError extends Schema.TaggedError<JsonapiError>()("JsonapiError", {
 type AppError = NotFound | Unauthorized | Forbidden | Redirect | HttpError | JsonapiError;
 
 const translateError = Errors.toSvelteKit<AppError>({
-  NotFound: { status: 404, message: (e) => `${e.resource} ${e.id} not found` },
+  NotFound: { status: 404, message: (notFound) => `${notFound.resource} ${notFound.id} not found` },
   Unauthorized: 401,
   Forbidden: 403,
   Redirect: "redirect",
   HttpError: "status",
-  JsonapiError: (e) => error(e.status, Schema.encodeSync(JsonapiDocumentJson)(e.toDocument())),
+  JsonapiError: (entry) =>
+    error(entry.status, Schema.encodeSync(JsonapiDocumentJson)(entry.toDocument())),
 });
 
 /** What `translate` throws for `cause`; fails the test if it returns instead. */
@@ -149,10 +150,10 @@ describe("Errors.toSvelteKit", () => {
     const withCode = Errors.toSvelteKit<NotFound>({
       NotFound: {
         status: 404,
-        message: (e) => {
+        message: (notFound) => {
           // An App.Error (Kit 3 requires its `status`) with an extra property,
           // which SvelteKit spreads into the body.
-          const body = { status: 404, message: `${e.resource} missing`, code: "NOT_FOUND" };
+          const body = { status: 404, message: `${notFound.resource} missing`, code: "NOT_FOUND" };
           return body;
         },
       },
@@ -261,10 +262,10 @@ describe("Errors.toSvelteKit", () => {
     Errors.toSvelteKit<AppError>({
       NotFound: {
         status: 404,
-        message: (e) => {
-          expectTypeOf(e).toEqualTypeOf<NotFound>();
-          expectTypeOf(e).not.toHaveProperty("to");
-          return e.resource;
+        message: (notFound) => {
+          expectTypeOf(notFound).toEqualTypeOf<NotFound>();
+          expectTypeOf(notFound).not.toHaveProperty("to");
+          return notFound.resource;
         },
       },
     });

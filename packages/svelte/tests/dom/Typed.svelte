@@ -14,8 +14,9 @@
     () =>
       Stream.fromEffect(
         Effect.gen(function* () {
-          const m = yield* Multiplier;
-          return m.factor * 4;
+          const multiplier = yield* Multiplier;
+
+          return multiplier.factor * 4;
         }),
       ),
     { runtime: untrack(() => runtime) },

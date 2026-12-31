@@ -66,6 +66,7 @@ describe("defer", () => {
 
       const slow = Effect.fn("slow")(function* () {
         yield* Deferred.await(gate);
+
         resolved = true;
         return "done";
       });
@@ -114,11 +115,13 @@ describe("defer", () => {
 
       const task1 = Effect.fn("task1")(function* () {
         yield* Deferred.await(gate1);
+
         order.push(1);
         return 1;
       });
       const task2 = Effect.fn("task2")(function* () {
         yield* Deferred.await(gate2);
+
         order.push(2);
         return 2;
       });

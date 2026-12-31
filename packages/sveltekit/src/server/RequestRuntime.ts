@@ -52,7 +52,7 @@ import * as Exit from "effect/Exit";
 import type * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import type { SvelteRouteId, SvelteRouteParams } from "../internal/route-params.js";
 import { openRequestLifetime, type RequestLifetimeHandle } from "../internal/request-lifetime.js";
@@ -401,7 +401,7 @@ export const makeRuntimeAdapter = <R, Returned extends ActionFailure<unknown> = 
       ),
     action,
     actions: (map) => {
-      return R.map(map, (fn) => action(fn));
+      return Record.map(map, (fn) => action(fn));
     },
     endpoint: (fn, options) => async (event) => {
       const effect = fn(event).pipe(

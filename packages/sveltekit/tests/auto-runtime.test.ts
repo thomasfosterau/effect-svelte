@@ -5,7 +5,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as HttpClient from "effect/http/HttpClient";
 import { makeServerRuntime } from "../src/server/ServerRuntime.js";
 import { makeUniversalRuntime } from "../src/UniversalRuntime.js";
@@ -87,6 +87,7 @@ describe("wrapServerLoad", () => {
     const fn = wrapServerLoad(() =>
       Effect.gen(function* () {
         const client = yield* HttpClient.HttpClient;
+
         return { hasClient: client !== undefined };
       }),
     );
@@ -106,6 +107,7 @@ describe("wrapLoad (universal)", () => {
     const fn = wrapLoad(() =>
       Effect.gen(function* () {
         const client = yield* HttpClient.HttpClient;
+
         return { hasClient: client !== undefined };
       }),
     );
@@ -147,7 +149,7 @@ describe("wrapActions", () => {
       create: () => Effect.succeed({ created: true }),
       remove: undefined,
     });
-    expect(R.keys(actions)).toEqual(["create"]);
+    expect(Record.keys(actions)).toEqual(["create"]);
     const create = actions.create;
     assert(create !== undefined, "expected `create` to be wrapped");
     expect(await create(mockEvent())).toEqual({ created: true });
@@ -260,7 +262,7 @@ describe("runtime module support", () => {
   it("wrapServerLoad resolves services from a server runtime module", async () => {
     const runtimeMod = { runtime: makeServerRuntime(greeterLayer) };
     const fn = wrapServerLoad(
-      () => Effect.map(Greeter, (g) => ({ message: g.greet("server") })),
+      () => Effect.map(Greeter, (group) => ({ message: group.greet("server") })),
       runtimeMod,
     );
     const result = await fn(mockEvent());
@@ -270,7 +272,7 @@ describe("runtime module support", () => {
   it("wrapServerLoad accepts the runtime as a default export", async () => {
     const runtimeMod = { default: makeServerRuntime(greeterLayer) };
     const fn = wrapServerLoad(
-      () => Effect.map(Greeter, (g) => ({ message: g.greet("default") })),
+      () => Effect.map(Greeter, (group) => ({ message: group.greet("default") })),
       runtimeMod,
     );
     const result = await fn(mockEvent());
@@ -280,7 +282,7 @@ describe("runtime module support", () => {
   it("wrapLoad resolves services from a universal runtime module", async () => {
     const runtimeMod = { runtime: makeUniversalRuntime(greeterLayer) };
     const fn = wrapLoad(
-      () => Effect.map(Greeter, (g) => ({ message: g.greet("universal") })),
+      () => Effect.map(Greeter, (group) => ({ message: group.greet("universal") })),
       runtimeMod,
     );
     const result = await fn(mockLoadEvent());
@@ -290,7 +292,7 @@ describe("runtime module support", () => {
   it("wrapActions passes the runtime module to each action", async () => {
     const runtimeMod = { runtime: makeServerRuntime(greeterLayer) };
     const actions = wrapActions(
-      { create: () => Effect.map(Greeter, (g) => ({ created: g.greet("action") })) },
+      { create: () => Effect.map(Greeter, (group) => ({ created: group.greet("action") })) },
       runtimeMod,
     );
     const create = actions.create;
@@ -304,8 +306,8 @@ describe("runtime module support", () => {
     let initialised = "";
     const init = wrapInit(
       () =>
-        Effect.map(Greeter, (g) => {
-          initialised = g.greet("init");
+        Effect.map(Greeter, (group) => {
+          initialised = group.greet("init");
         }),
       runtimeMod,
     );

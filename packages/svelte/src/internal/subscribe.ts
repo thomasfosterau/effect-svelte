@@ -1,4 +1,4 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -87,7 +87,7 @@ export function streamState<A, E, R>(
     },
     get latest() {
       subscribe();
-      return Arr.last(values);
+      return Array.last(values);
     },
   };
 }

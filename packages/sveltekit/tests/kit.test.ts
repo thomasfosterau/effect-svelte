@@ -48,36 +48,36 @@ const untypedKitError = (status: number, body: UntypedBody): KitError =>
 
 describe("KitRedirect", () => {
   it("has the KitRedirect _tag", () => {
-    const e = new KitRedirect({ status: 302, location: "/home" });
-    expect(e._tag).toBe("KitRedirect");
-    expect(e).toBeInstanceOf(Error);
-    expect(e.status).toBe(302);
-    expect(e.location).toBe("/home");
+    const kitRedirect = new KitRedirect({ status: 302, location: "/home" });
+    expect(kitRedirect._tag).toBe("KitRedirect");
+    expect(kitRedirect).toBeInstanceOf(Error);
+    expect(kitRedirect.status).toBe(302);
+    expect(kitRedirect.location).toBe("/home");
   });
 });
 
 describe("KitError", () => {
   it("has the KitError _tag", () => {
-    const e = new KitError({ status: 404, body: "Not found" });
-    expect(e._tag).toBe("KitError");
-    expect(e).toBeInstanceOf(Error);
-    expect(e.status).toBe(404);
-    expect(e.body).toBe("Not found");
+    const kitError = new KitError({ status: 404, body: "Not found" });
+    expect(kitError._tag).toBe("KitError");
+    expect(kitError).toBeInstanceOf(Error);
+    expect(kitError.status).toBe(404);
+    expect(kitError.body).toBe("Not found");
   });
 
   it("body is optional", () => {
-    const e = new KitError({ status: 500 });
-    expect(e.body).toBeUndefined();
+    const kitError = new KitError({ status: 500 });
+    expect(kitError.body).toBeUndefined();
   });
 });
 
 describe("KitActionFailure", () => {
   it("has the KitActionFailure _tag", () => {
-    const e = new KitActionFailure({ status: 422, data: { email: "taken" } });
-    expect(e._tag).toBe("KitActionFailure");
-    expect(e).toBeInstanceOf(Error);
-    expect(e.status).toBe(422);
-    expect(e.data).toEqual({ email: "taken" });
+    const kitActionFailure = new KitActionFailure({ status: 422, data: { email: "taken" } });
+    expect(kitActionFailure._tag).toBe("KitActionFailure");
+    expect(kitActionFailure).toBeInstanceOf(Error);
+    expect(kitActionFailure.status).toBe(422);
+    expect(kitActionFailure.data).toEqual({ email: "taken" });
   });
 });
 
@@ -137,7 +137,7 @@ describe("SvelteKit helper effects", () => {
   it.effect("redirect is usable with Effect.catchTag", () =>
     Effect.gen(function* () {
       const redirectStatus = yield* SvelteKit.redirect(303, "/login").pipe(
-        Effect.catchTag("KitRedirect", (e) => Effect.succeed(e.status)),
+        Effect.catchTag("KitRedirect", (kitRedirect) => Effect.succeed(kitRedirect.status)),
       );
       expect(redirectStatus).toBe(303);
     }),
@@ -153,7 +153,7 @@ describe("SvelteKit.translate", () => {
     });
     const load = serverLoad(() => SvelteKit.redirect(302, "/elsewhere"));
     await expect(load(mockEvent())).rejects.toSatisfy(
-      (e) => isRedirect(e) && e.location === "/elsewhere",
+      (entry) => isRedirect(entry) && entry.location === "/elsewhere",
     );
   });
 
@@ -162,7 +162,9 @@ describe("SvelteKit.translate", () => {
       translateError: SvelteKit.translate,
     });
     const load = serverLoad(() => SvelteKit.error(403, "Forbidden"));
-    await expect(load(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 403);
+    await expect(load(mockEvent())).rejects.toSatisfy(
+      (entry) => isHttpError(entry) && entry.status === 403,
+    );
   });
 
   it("translates KitActionFailure → fail() return (action path)", async () => {
@@ -213,14 +215,16 @@ describe("SvelteKit.translate is the default translateError", () => {
     const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromLayer(Layer.empty));
     const load = serverLoad(() => SvelteKit.redirect(302, "/default"));
     await expect(load(mockEvent())).rejects.toSatisfy(
-      (e) => isRedirect(e) && e.location === "/default",
+      (entry) => isRedirect(entry) && entry.location === "/default",
     );
   });
 
   it("makeRuntimeAdapter default translates KitError", async () => {
     const { serverLoad } = makeRuntimeAdapter(RequestRuntime.fromLayer(Layer.empty));
     const load = serverLoad(() => SvelteKit.error(401, "Unauthorized"));
-    await expect(load(mockEvent())).rejects.toSatisfy((e) => isHttpError(e) && e.status === 401);
+    await expect(load(mockEvent())).rejects.toSatisfy(
+      (entry) => isHttpError(entry) && entry.status === 401,
+    );
   });
 });
 
@@ -236,11 +240,11 @@ class Forbidden {
 
 describe("SvelteKit.makeTranslator", () => {
   const translateError = SvelteKit.makeTranslator([
-    (e) => {
-      if (e instanceof NotFound) error(404, "not found");
+    (entry) => {
+      if (entry instanceof NotFound) error(404, "not found");
     },
-    (e) => {
-      if (e instanceof Forbidden) error(403, e.reason);
+    (entry) => {
+      if (entry instanceof Forbidden) error(403, entry.reason);
     },
   ]);
 
@@ -251,12 +255,12 @@ describe("SvelteKit.makeTranslator", () => {
 
     const notFound = serverLoad(() => Effect.fail(new NotFound()));
     await expect(notFound(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
+      (entry) => isHttpError(entry) && entry.status === 404,
     );
 
     const forbidden = serverLoad(() => Effect.fail(new Forbidden("access denied")));
     await expect(forbidden(mockEvent())).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.body.message === "access denied",
+      (entry) => isHttpError(entry) && entry.body.message === "access denied",
     );
   });
 
@@ -266,7 +270,7 @@ describe("SvelteKit.makeTranslator", () => {
     });
     const load = serverLoad(() => SvelteKit.redirect(302, "/kit-redirect"));
     await expect(load(mockEvent())).rejects.toSatisfy(
-      (e) => isRedirect(e) && e.location === "/kit-redirect",
+      (entry) => isRedirect(entry) && entry.location === "/kit-redirect",
     );
   });
 
@@ -281,13 +285,13 @@ describe("SvelteKit.makeTranslator", () => {
   it("multiple cases are tried in order", async () => {
     const order: string[] = [];
     const translator = SvelteKit.makeTranslator([
-      (e) => {
+      (entry) => {
         order.push("first");
-        if (e instanceof NotFound) error(404, "not found");
+        if (entry instanceof NotFound) error(404, "not found");
       },
-      (e) => {
+      (entry) => {
         order.push("second");
-        if (e instanceof Forbidden) error(403, "forbidden");
+        if (entry instanceof Forbidden) error(403, "forbidden");
       },
     ]);
 

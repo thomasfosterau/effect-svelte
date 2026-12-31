@@ -34,8 +34,8 @@ describe("Endpoint.fromStream", () => {
 
   it("uses a custom data encoder and id", async () => {
     const handler = Endpoint.fromStream(Stream.make(1, 2), {
-      data: (n) => `n=${n}`,
-      id: (n) => Option.some(String(n)),
+      data: (count) => `n=${count}`,
+      id: (count) => Option.some(String(count)),
     });
     expect(await readBody(handler)).toBe("id: 1\ndata: n=1\n\nid: 2\ndata: n=2\n\n");
   });
@@ -47,8 +47,8 @@ describe("Endpoint.fromStream", () => {
 
   it("derives the event name per element", async () => {
     const handler = Endpoint.fromStream(Stream.make({ kind: "add" }, { kind: "remove" }), {
-      event: (v) => Option.some(v.kind),
-      data: (v) => v.kind,
+      event: (value) => Option.some(value.kind),
+      data: (value) => value.kind,
     });
     expect(await readBody(handler)).toBe(
       "event: add\ndata: add\n\nevent: remove\ndata: remove\n\n",
@@ -68,7 +68,7 @@ describe("Endpoint.fromStream", () => {
   it("omits the id field for an element whose id callback returns None", async () => {
     const handler = Endpoint.fromStream(Stream.make(1, 2, 3), {
       event: "n",
-      id: (n) => (n === 2 ? Option.none() : Option.some(String(n))),
+      id: (count) => (count === 2 ? Option.none() : Option.some(String(count))),
     });
     expect(await readBody(handler)).toBe(
       "id: 1\nevent: n\ndata: 1\n\nevent: n\ndata: 2\n\nid: 3\nevent: n\ndata: 3\n\n",

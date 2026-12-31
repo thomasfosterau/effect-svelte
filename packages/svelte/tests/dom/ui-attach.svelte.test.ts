@@ -3,7 +3,7 @@
  * keeps the tree across prop changes given a getter, and remounts it when
  * props given by value change.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import { flushSync, mount, unmount } from "svelte";
@@ -36,7 +36,7 @@ const setup = (byValue: boolean) => {
 
 /** Clicks the counter through the first root `onRoot` received. */
 const sendFirst = (roots: ReadonlyArray<CounterRoot>) =>
-  Option.map(Arr.head(roots), (root) => root.send(CounterMessage.Clicked()));
+  Option.map(Array.head(roots), (root) => root.send(CounterMessage.Clicked()));
 
 const shows = (target: HTMLElement, id: string, value: string) =>
   vi.waitFor(() => expect(text(target, id)).toEqual(Option.some(value)));

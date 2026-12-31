@@ -43,8 +43,8 @@ describe("useWritableRef", () => {
 
       // A write elsewhere before the change has reached `current` (the
       // subscription starts with the mount effects), then `update`.
-      yield* SubscriptionRef.update(ref, (n) => n + 1);
-      count.update((n) => n + 1);
+      yield* SubscriptionRef.update(ref, (total) => total + 1);
+      count.update((total) => total + 1);
 
       flushSync();
       yield* Effect.sleep("5 millis");

@@ -58,7 +58,7 @@ describe("Endpoint.fromApi per-request context", () => {
     ),
   );
   const MeLive = HttpApiBuilder.group(UserApi, "me", (handlers) =>
-    handlers.handle("who", () => Effect.map(CurrentUser, (u) => ({ name: u.name }))),
+    handlers.handle("who", () => Effect.map(CurrentUser, (input) => ({ name: input.name }))),
   );
 
   it("provides request-scoped services via a Context resolver", async () => {
@@ -93,7 +93,7 @@ describe("Endpoint.fromRouter per-request context", () => {
       router.add(
         "GET",
         "/me",
-        Effect.map(CurrentUser, (u) => HttpServerResponse.text(`hi ${u.name}`)),
+        Effect.map(CurrentUser, (input) => HttpServerResponse.text(`hi ${input.name}`)),
       ),
     );
     const fallback = Endpoint.fromRouter(MeLive, {
@@ -113,6 +113,7 @@ describe("Endpoint.fromRouter", () => {
         "/echo",
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
+
           return HttpServerResponse.text(`echo:${yield* request.text}`);
         }),
       ),

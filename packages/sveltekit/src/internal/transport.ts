@@ -26,9 +26,9 @@
  */
 
 import type { Transport, Transporter } from "@sveltejs/kit/hooks";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
 /**
@@ -122,7 +122,7 @@ export interface MarkerTransporterOptions<T> {
  */
 export const optionTransporter: Transporter<Option.Option<unknown>, ReadonlyArray<unknown>> = {
   encode: (value) => Option.isOption(value) && (Option.isSome(value) ? [value.value] : []),
-  decode: Arr.head,
+  decode: Array.head,
 };
 
 /** An entry accepted by {@link transport}: an Effect schema or a ready Transporter. */
@@ -157,7 +157,7 @@ export function transport<const Entries extends Record<string, TransportEntry>>(
   entries: Entries,
 ): TransportOf<Entries>;
 export function transport(entries: Record<string, TransportEntry>): Transport {
-  return R.map(entries, (entry): Transporter =>
+  return Record.map(entries, (entry): Transporter =>
     Schema.isSchema(entry) ? transporter(entry) : entry,
   );
 }

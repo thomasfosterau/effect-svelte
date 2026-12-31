@@ -20,7 +20,7 @@ const OPTIONS = [
 ];
 
 const filter = (query: string) =>
-  OPTIONS.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()));
+  OPTIONS.filter((options) => options.label.toLowerCase().includes(query.toLowerCase()));
 
 /** An async, interruptible search (a microtask yield before filtering — no wall clock). */
 const asyncSearch = (query: string) =>
@@ -50,8 +50,8 @@ const setup = (
     runtime,
     debounceMs,
     onSearch,
-    expose: (c: { emit: (q: string) => void }) => {
-      controller = Option.some(c);
+    expose: (current: { emit: (q: string) => void }) => {
+      controller = Option.some(current);
     },
   });
   assert(Option.isSome(controller), "the fixture did not expose its controller");
@@ -83,14 +83,14 @@ describe("useDebouncedSearch", () => {
     // only "idle".
     const gate = Deferred.makeUnsafe<void>();
     const { target, emit, runtime } = setup(
-      (q) =>
-        (q === "beta"
+      (query) =>
+        (query === "beta"
           ? Deferred.await(gate)
           : Effect.tryPromise({
               try: () => Promise.resolve(),
               catch: (cause) => new ForeignError("yield rejected", { cause }),
             })
-        ).pipe(Effect.map(() => filter(q))),
+        ).pipe(Effect.map(() => filter(query))),
       10,
     );
     await flush();
@@ -111,8 +111,8 @@ describe("useDebouncedSearch", () => {
   });
 
   it("surfaces a failed search as an error message and clears the results", async () => {
-    const { target, emit, runtime } = setup((q) =>
-      q === "boom" ? Effect.fail(new ForeignError("search exploded")) : asyncSearch(q),
+    const { target, emit, runtime } = setup((query) =>
+      query === "boom" ? Effect.fail(new ForeignError("search exploded")) : asyncSearch(query),
     );
     await flush();
 
@@ -126,8 +126,8 @@ describe("useDebouncedSearch", () => {
   });
 
   it("reports a defect in one search and keeps searching for the next query", async () => {
-    const { target, emit, runtime } = setup((q) =>
-      q === "crash" ? Effect.die(new ForeignError("thrown inside search")) : asyncSearch(q),
+    const { target, emit, runtime } = setup((query) =>
+      query === "crash" ? Effect.die(new ForeignError("thrown inside search")) : asyncSearch(query),
     );
     await flush();
 

@@ -5,7 +5,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as HttpClient from "effect/http/HttpClient";
 import { makeServerRuntime } from "../src/server/ServerRuntime.js";
 import { makeUniversalRuntime } from "../src/UniversalRuntime.js";
@@ -26,6 +26,7 @@ describe("makeServerRuntime", () => {
     const load = runtime.serverLoad(() =>
       Effect.gen(function* () {
         const greeter = yield* Greeter;
+
         return { message: greeter.greet("world") };
       }),
     );
@@ -40,6 +41,7 @@ describe("makeServerRuntime", () => {
         const greeter = yield* Greeter;
         const event = yield* SvelteKitRequestEvent;
         const client = yield* HttpClient.HttpClient;
+
         return {
           message: greeter.greet("world"),
           url: event.url.toString(),
@@ -66,7 +68,9 @@ describe("makeServerRuntime", () => {
     );
 
     const runtime = makeServerRuntime(countingLayer);
-    const load = runtime.serverLoad(() => Effect.map(Greeter, (g) => ({ message: g.greet("x") })));
+    const load = runtime.serverLoad(() =>
+      Effect.map(Greeter, (group) => ({ message: group.greet("x") })),
+    );
 
     await load(mockEvent());
     await load(mockEvent());
@@ -79,14 +83,14 @@ describe("makeServerRuntime", () => {
     const runtime = makeServerRuntime(greeterLayer);
 
     const actions = runtime.actions({
-      create: () => Effect.map(Greeter, (g) => ({ created: g.greet("create") })),
+      create: () => Effect.map(Greeter, (group) => ({ created: group.greet("create") })),
     });
     const create = actions.create;
     assert(create !== undefined, "expected `create` to be wrapped");
     expect(await create(mockEvent())).toEqual({ created: "hello create" });
 
     const get = runtime.endpoint(() =>
-      Effect.map(Greeter, (g) => new Response(g.greet("endpoint"))),
+      Effect.map(Greeter, (group) => new Response(group.greet("endpoint"))),
     );
     expect(await (await get(mockEvent())).text()).toBe("hello endpoint");
 
@@ -105,6 +109,7 @@ describe("makeServerRuntime", () => {
       Effect.gen(function* () {
         const greeter = yield* Greeter;
         const requestEvent = yield* SvelteKitRequestEvent;
+
         const target = new URL(request.url).pathname;
         return new Response(`${greeter.greet("fetch")} ${requestEvent.url.pathname} ${target}`);
       }),
@@ -117,8 +122,8 @@ describe("makeServerRuntime", () => {
     expect(await fetchResponse.text()).toBe("hello fetch / /api");
 
     const handleError = runtime.handleError(({ error: failure }) =>
-      Effect.map(Greeter, (g) => ({
-        message: g.greet(P.isError(failure) ? failure.message : String(failure)),
+      Effect.map(Greeter, (group) => ({
+        message: group.greet(Predicate.isError(failure) ? failure.message : String(failure)),
       })),
     );
     const appError = await handleError({
@@ -130,8 +135,8 @@ describe("makeServerRuntime", () => {
 
     let initialised = "";
     const init = runtime.init(
-      Effect.map(Greeter, (g) => {
-        initialised = g.greet("init");
+      Effect.map(Greeter, (group) => {
+        initialised = group.greet("init");
       }),
     );
     await init();
@@ -212,7 +217,7 @@ describe("makeServerRuntime", () => {
     const runtime = makeServerRuntime(scopedLayer);
     await runtime.runPromise(
       mockEvent(),
-      Effect.map(Greeter, (g) => g.greet("x")),
+      Effect.map(Greeter, (group) => group.greet("x")),
     );
     expect(released).toBe(false);
 
@@ -235,6 +240,7 @@ describe("per-request runtime", () => {
         const greeter = yield* Greeter;
         const requestEvent = yield* SvelteKitRequestEvent;
         const client = yield* HttpClient.HttpClient;
+
         return {
           message: greeter.greet(requestEvent.url.pathname),
           hasClient: client !== undefined,
@@ -293,7 +299,9 @@ describe("per-request runtime", () => {
 
     class Other extends Context.Service<Other, { who: () => string }>()("test/Other") {}
     const runtimeB = makeServerRuntime(Layer.succeed(Other, { who: () => "B" }));
-    const loadB = runtimeB.serverLoad(() => Effect.map(Other, (o) => ({ who: o.who() })));
+    const loadB = runtimeB.serverLoad(() =>
+      Effect.map(Other, (options) => ({ who: options.who() })),
+    );
 
     const handleA = runtimeA.handle(({ event, resolve }) =>
       Effect.tryPromise(async () => resolve(event)),
@@ -350,6 +358,7 @@ describe("makeUniversalRuntime", () => {
       Effect.gen(function* () {
         const greeter = yield* Greeter;
         const client = yield* HttpClient.HttpClient;
+
         return { message: greeter.greet("client"), hasClient: client !== undefined };
       }),
     );
@@ -359,7 +368,9 @@ describe("makeUniversalRuntime", () => {
 
   it("provides app layer services on server-style events", async () => {
     const runtime = makeUniversalRuntime(greeterLayer);
-    const load = runtime.load(() => Effect.map(Greeter, (g) => ({ message: g.greet("server") })));
+    const load = runtime.load(() =>
+      Effect.map(Greeter, (group) => ({ message: group.greet("server") })),
+    );
     // A server-side universal load: the event carries the `request`.
     const result = await load({ ...mockEvent(), data: {} });
     expect(result).toEqual({ message: "hello server" });
@@ -376,7 +387,9 @@ describe("makeUniversalRuntime", () => {
     );
 
     const runtime = makeUniversalRuntime(countingLayer);
-    const load = runtime.load(() => Effect.map(Greeter, (g) => ({ message: g.greet("x") })));
+    const load = runtime.load(() =>
+      Effect.map(Greeter, (group) => ({ message: group.greet("x") })),
+    );
 
     await load(mockLoadEvent());
     await load({ ...mockEvent(), data: {} });

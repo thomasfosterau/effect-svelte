@@ -19,7 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { interruptFiber, runFork, type RuntimeLike } from "./run.js";
 
 /** A cache entry: the shared result state plus fetch bookkeeping. */
@@ -85,6 +85,7 @@ export const fetchEntry = <A, E, R>(
   const fiber = runFork(runtime)(
     Effect.gen(function* () {
       const exit = yield* Effect.exit(effect);
+
       // oxlint-disable-next-line effect/use-clock-service -- see isStale
       const now = Date.now();
       return { exit, now };
@@ -127,7 +128,7 @@ export const setEntryData = <A, E>(
   updater: A | ((previous: Option.Option<A>) => A),
 ): void => {
   const previous = AsyncResult.value(entry.result);
-  const next = P.isFunction(updater) ? updater(previous) : updater;
+  const next = Predicate.isFunction(updater) ? updater(previous) : updater;
   entry.result = AsyncResult.success<A, E>(next);
 };
 
@@ -141,7 +142,7 @@ export const scheduleGc = (
   idleTimeToLive: Duration.Duration,
 ): void => {
   Option.match(entry.gcTimer, { onNone: () => {}, onSome: clearTimeout });
-  const key = [...entries].find(([, e]) => e === entry)?.[0];
+  const key = [...entries].find(([, queryCacheEntry]) => queryCacheEntry === entry)?.[0];
   if (key === undefined) return;
   entry.gcTimer = Option.some(
     setTimeout(() => {

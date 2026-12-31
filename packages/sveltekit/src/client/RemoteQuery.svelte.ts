@@ -1,5 +1,5 @@
 import type { RemoteResource } from "$app/server";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   decodeResourceError,
@@ -62,7 +62,7 @@ export function useRemoteQuery<T, E = unknown>(
   // Derived, so the resource is re-created only when the thunk's dependencies
   // change, and held meanwhile: SvelteKit evicts a cached query once no
   // resource for it is reachable.
-  const resource = $derived(P.isFunction(query) ? query() : query);
+  const resource = $derived(Predicate.isFunction(query) ? query() : query);
   return {
     get current() {
       const current = resource;

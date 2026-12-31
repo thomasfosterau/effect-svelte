@@ -3,7 +3,7 @@ import { isActionFailure, isHttpError, isRedirect } from "@sveltejs/kit";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import {
   TestCookiesParseError,
   TestRequestEvent,
@@ -56,7 +56,7 @@ describe("TestRequestEvent", () => {
       locals: { user: { id: "u1" } },
     });
     expect(event.params.id).toBe("99");
-    assert(P.hasProperty(event.locals, "user"), "expected locals.user");
+    assert(Predicate.hasProperty(event.locals, "user"), "expected locals.user");
     expect(event.locals.user).toEqual({ id: "u1" });
   });
 
@@ -81,7 +81,7 @@ describe("TestRequestEvent", () => {
     const event = TestRequestEvent({ cookies: { a: "1", b: "2" } });
     const all = event.cookies.getAll();
     expect(all).toHaveLength(2);
-    expect(all.find((c) => c.name === "a")?.value).toBe("1");
+    expect(all.find((current) => current.name === "a")?.value).toBe("1");
   });
 
   it("accepts a custom fetch function", async () => {
@@ -125,13 +125,13 @@ class Counter extends Context.Service<
 
 /** Factory: each call produces a layer with independent mutable state. */
 const makeCounterLayer = (): Layer.Layer<Counter> => {
-  let n = 0;
+  let count = 0;
   return Layer.succeed(Counter, {
     increment: () =>
       Effect.sync(() => {
-        n++;
+        count++;
       }),
-    value: () => Effect.sync(() => n),
+    value: () => Effect.sync(() => count),
   });
 };
 
@@ -140,7 +140,10 @@ const makeCounterLayer = (): Layer.Layer<Counter> => {
 describe("runServerLoad", () => {
   it("returns the effect's success value", async () => {
     const event = TestRequestEvent({ params: { id: "7" } });
-    const data = await runServerLoad((e) => Effect.succeed({ id: e.params.id }), event);
+    const data = await runServerLoad(
+      (requestEvent) => Effect.succeed({ id: requestEvent.params.id }),
+      event,
+    );
     expect(data).toEqual({ id: "7" });
   });
 
@@ -151,6 +154,7 @@ describe("runServerLoad", () => {
         Effect.gen(function* () {
           const counter = yield* Counter;
           yield* counter.increment();
+
           return { count: yield* counter.value() };
         }),
       event,
@@ -169,7 +173,7 @@ describe("runServerLoad", () => {
   it("translates KitError → error() throw", async () => {
     const event = TestRequestEvent();
     await expect(runServerLoad(() => SvelteKit.error(404, "Not found"), event)).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 404,
+      (entry) => isHttpError(entry) && entry.status === 404,
     );
   });
 
@@ -187,15 +191,15 @@ describe("runServerLoad", () => {
     }
     const { error } = await import("@sveltejs/kit");
     const translateError = SvelteKit.makeTranslator([
-      (e) => {
-        if (e instanceof AppError) error(503, e.message);
+      (entry) => {
+        if (entry instanceof AppError) error(503, entry.message);
       },
     ]);
 
     const event = TestRequestEvent();
     await expect(
       runServerLoad(() => Effect.fail(new AppError("down")), event, { translateError }),
-    ).rejects.toSatisfy((e) => isHttpError(e) && e.status === 503);
+    ).rejects.toSatisfy((entry) => isHttpError(entry) && entry.status === 503);
   });
 });
 
@@ -215,6 +219,7 @@ describe("runAction", () => {
         Effect.gen(function* () {
           const counter = yield* Counter;
           yield* counter.increment();
+
           return { count: yield* counter.value() };
         }),
       event,
@@ -234,7 +239,7 @@ describe("runAction", () => {
   it("throws on KitError", async () => {
     const event = TestRequestEvent({ method: "POST" });
     await expect(runAction(() => SvelteKit.error(403, "Forbidden"), event)).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 403,
+      (entry) => isHttpError(entry) && entry.status === 403,
     );
   });
 });
@@ -259,6 +264,7 @@ describe("runEndpoint", () => {
         Effect.gen(function* () {
           const counter = yield* Counter;
           yield* counter.increment();
+
           return Response.json({ count: yield* counter.value() });
         }),
       event,
@@ -323,7 +329,7 @@ describe("runRemote", () => {
     const event = TestRequestEvent();
     const { run } = runRemote(event);
     await expect(run(SvelteKit.error(401, "Unauthorized"))).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 401,
+      (entry) => isHttpError(entry) && entry.status === 401,
     );
   });
 
@@ -358,7 +364,7 @@ describe("runRemote", () => {
     const { runForm } = runRemote(event);
     await expect(
       runForm(SvelteKit.error(503, "Service unavailable"), { issue: {}, data: {} }),
-    ).rejects.toSatisfy((e) => isHttpError(e) && e.status === 503);
+    ).rejects.toSatisfy((entry) => isHttpError(entry) && entry.status === 503);
   });
 
   it("each runRemote call gets an independent runtime", async () => {
@@ -387,15 +393,15 @@ describe("runRemote", () => {
     }
     const { error } = await import("@sveltejs/kit");
     const translateError = SvelteKit.makeTranslator([
-      (e) => {
-        if (e instanceof ServiceUnavailable) error(503, "unavailable");
+      (entry) => {
+        if (entry instanceof ServiceUnavailable) error(503, "unavailable");
       },
     ]);
 
     const event = TestRequestEvent();
     const { run } = runRemote(event, { translateError });
     await expect(run(Effect.fail(new ServiceUnavailable()))).rejects.toSatisfy(
-      (e) => isHttpError(e) && e.status === 503,
+      (entry) => isHttpError(entry) && entry.status === 503,
     );
   });
 });
@@ -407,11 +413,12 @@ describe("Layer injection round-trip", () => {
     const event = TestRequestEvent({ params: { id: "5" } });
 
     const loadData = await runServerLoad(
-      (e) =>
+      (requestEvent) =>
         Effect.gen(function* () {
           const counter = yield* Counter;
           yield* counter.increment();
-          return { id: e.params.id, count: yield* counter.value() };
+
+          return { id: requestEvent.params.id, count: yield* counter.value() };
         }),
       event,
       { layer: makeCounterLayer() },

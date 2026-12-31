@@ -29,10 +29,10 @@
  */
 
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { SvelteKitRequestEvent } from "../SvelteKitRuntime.js";
 import { toStandardValidator } from "../internal/remote-validators.js";
@@ -93,7 +93,7 @@ const settleResult = <O>(result: StandardSchemaV1.Result<O>): Effect.Effect<O, P
 const validate = <I, O>(schema: StandardSchemaV1<I, O>, value: I): Effect.Effect<O, ParseError> =>
   Effect.suspend(() => {
     const result = schema["~standard"].validate(value);
-    return P.isPromise(result)
+    return Predicate.isPromise(result)
       ? Effect.tryPromise({
           try: () => result,
           catch: (err) => new ParseError({ issues: [{ message: String(err) }] }),
@@ -112,7 +112,7 @@ const normalise = <O>(
 /** A field's values: the sole value of a single-valued field, else all of them. */
 const fieldValue = (values: Array<string>): string | Array<string> => {
   const [first, ...others] = values;
-  return first !== undefined && Arr.isReadonlyArrayEmpty(others) ? first : values;
+  return first !== undefined && Array.isReadonlyArrayEmpty(others) ? first : values;
 };
 
 /**
@@ -123,7 +123,7 @@ const collectFields = (
   keys: Iterable<string>,
   getAll: (key: string) => Array<string>,
 ): Record<string, string | Array<string>> =>
-  R.fromIterableWith(keys, (key) => [key, fieldValue(getAll(key))]);
+  Record.fromIterableWith(keys, (key) => [key, fieldValue(getAll(key))]);
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -229,6 +229,6 @@ export const decodeFormData: <O>(
     catch: (err) =>
       new ParseError({ issues: [{ message: `Failed to read form data: ${String(err)}` }] }),
   });
-  const raw = collectFields(formData.keys(), (key) => Arr.map(formData.getAll(key), String));
+  const raw = collectFields(formData.keys(), (key) => Array.map(formData.getAll(key), String));
   return yield* validate(normalise<O>(schema), raw);
 });
