@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-svelte
 
+## 0.18.3
+
+### Patch Changes
+
+- 5db0e2b: Bundlers now drop the parts of the library an app doesn't use: the calls each module makes while loading are marked pure.
+
 ## 0.18.2
 
 ### Patch Changes
