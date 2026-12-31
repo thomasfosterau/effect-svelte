@@ -13,14 +13,15 @@
 
 [Vite+](https://viteplus.dev) (`vp`) manages Node and pnpm and runs every task. `vp install` installs dependencies and the git hooks; the pre-commit hook runs `vp staged` (format and lint) and then `vp run fallow:audit`.
 
-| Command               | What it does                                                                           |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `vp check`            | Format (Oxfmt) and lint (Oxlint with the Effect preset, type-aware)                    |
-| `vp run check`        | Type gate: svelte-check over every package, `.svelte` files included                   |
-| `vp run -r test:unit` | Every package's tests; `vp test run <file>` from inside a package for one              |
-| `vp run -r build`     | `vp pack` → each package's `dist/`                                                     |
-| `vp run ci`           | Everything CI runs, in order (`pnpm audit` needs the network)                          |
-| `vp run fallow:audit` | [Fallow](https://docs.fallow.tools) on your change (dead code, boundaries, complexity) |
+| Command                 | What it does                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `vp check`              | Format (Oxfmt) and lint (Oxlint with the Effect preset, type-aware)                                                          |
+| `vp run check`          | Type gate: svelte-check over every package, `.svelte` files included                                                         |
+| `vp run -r test:unit`   | Every package's tests; `vp test run <file>` from inside a package for one                                                    |
+| `vp run -r build`       | `vp pack` → each package's `dist/`                                                                                           |
+| `vp run bundle:budgets` | Checks what each entry costs an app, and that it tree-shakes, against `bundle-budgets.json`; `-- --write` resets the budgets |
+| `vp run ci`             | Everything CI runs, in order (`pnpm audit` needs the network)                                                                |
+| `vp run fallow:audit`   | [Fallow](https://docs.fallow.tools) on your change (dead code, boundaries, complexity)                                       |
 
 Fallow is a guide, not dogma: use it to polish your work. Before deleting "unused" code, trace it (`vp exec fallow dead-code --trace <file>:<export>`). Every external version lives in the `pnpm-workspace.yaml` catalog; never edit one in a `package.json`.
 
@@ -32,12 +33,13 @@ Fallow is a guide, not dogma: use it to polish your work. Before deleting "unuse
 - Exports follow Effect's layout: `index.ts` re-exports PascalCase module namespaces (`export * as Runtime from "./Runtime.js"`), and each module is also importable from a PascalCase subpath (`"./Runtime"`). A lowercase subpath is a directory of modules (`"./server"`, `"./server/Route"`). Give a module whose name one of Effect's has a `Hooks` suffix (`StreamHooks`).
 - Absence is `Option`. `exactOptionalPropertyTypes` is on: options-bag members are `readonly x?: T`, optional parameters `x?: T`.
 - Fix lint findings in code; a rule is relaxed only in `vite.config.ts`, with its reason. Type assertions live only in `packages/sveltekit/src/internal/unchecked.ts`, each with a `// SAFETY:` comment.
+- **Tree shaking.** An app that uses one export must not ship the rest: `vp pack` writes one file per module (`unbundle`), so `export * as X` stays a namespace a bundler can take apart, and `scripts/pure-calls.ts` marks every call a module makes while loading as pure. So a call made for its effect is a statement of its own, never the value of a `const`.
 - **Comments.** A short file header only where it adds context. Doc comments on exports where they add to IntelliSense (and name the error channel); inline comments only for the non-obvious. No references to issues, PRs or history.
 - **Tests** follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): they check logic and edge cases, not what the type system or a lint already checks. Import from `vite-plus/test`; an Effect test uses `@effect/vitest`'s `it.effect` (or `it.live` on real time) and never calls `Effect.run*`. `packages/svelte` runs `tests/dom/` under happy-dom and `tests/ssr/` through `svelte/server`; `packages/sveltekit` runs `tests/client/` under happy-dom with `$app/*` stand-ins.
 
 ## Before pushing
 
-Run `vp run ci`, or each of `vp check`, `vp run check`, `vp run -r test:unit`, `vp run -r build`. Say in the PR body which gates couldn't run.
+Run `vp run ci`, or each of `vp check`, `vp run check`, `vp run -r test:unit`, `vp run -r build`, `vp run bundle:budgets`. Say in the PR body which gates couldn't run.
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and builds) on `latest`, with no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 

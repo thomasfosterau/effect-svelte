@@ -1,0 +1,226 @@
+{
+  "@thomasfosterau/effect-svelte": {
+    "gzip": 8600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-svelte/AtomHooks": {
+    "gzip": 2300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-svelte/AtomHydration": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-svelte/DebouncedSearch": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/Derived": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/EffectHooks": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/EffectUi": {
+    "gzip": 1600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/LiveStream": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/Mutation": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/Query": {
+    "gzip": 2400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/QueryPromise": {
+    "gzip": 2500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/ReactivityHooks": {
+    "gzip": 1500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/Runtime": {
+    "gzip": 700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/ScopeHooks": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-svelte/ScopedAtom": {
+    "gzip": 500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/SignalEmitter": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-svelte/Store": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-svelte/StreamHooks": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/Subscription": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/Testing": {
+    "gzip": 700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-svelte/WritableRef": {
+    "gzip": 700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit": {
+    "gzip": 4400,
+    "unused": 1600
+  },
+  "@thomasfosterau/effect-sveltekit/Adapter": {
+    "gzip": 2000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/ApiClient": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/EnvConfig": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/Hooks": {
+    "gzip": 2900,
+    "unused": 1500
+  },
+  "@thomasfosterau/effect-sveltekit/Remote": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/RequestServices": {
+    "gzip": 500,
+    "unused": 1200
+  },
+  "@thomasfosterau/effect-sveltekit/ResponseHeaders": {
+    "gzip": 400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/SvelteKit": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/SvelteKitRuntime": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/Testing": {
+    "gzip": 3300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-sveltekit/Transportable": {
+    "gzip": 100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/UniversalRuntime": {
+    "gzip": 1600,
+    "unused": 1300
+  },
+  "@thomasfosterau/effect-sveltekit/Vite": {
+    "gzip": 2000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/server": {
+    "gzip": 7900,
+    "unused": 8900
+  },
+  "@thomasfosterau/effect-sveltekit/server/EffectUi": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/server/Endpoint": {
+    "gzip": 1500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/server/Errors": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/server/Hooks": {
+    "gzip": 3000,
+    "unused": 1300
+  },
+  "@thomasfosterau/effect-sveltekit/server/RemoteFunction": {
+    "gzip": 4200,
+    "unused": 8800
+  },
+  "@thomasfosterau/effect-sveltekit/server/RequestParse": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/server/RequestRuntime": {
+    "gzip": 2100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/server/Route": {
+    "gzip": 3000,
+    "unused": 1300
+  },
+  "@thomasfosterau/effect-sveltekit/server/ServerRuntime": {
+    "gzip": 2900,
+    "unused": 1300
+  },
+  "@thomasfosterau/effect-sveltekit/server/StreamedLoad": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/client": {
+    "gzip": 3500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/client/Forms": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/client/Hooks": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/client/Navigation": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/client/Realtime": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/client/RemoteQuery": {
+    "gzip": 700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/client/State": {
+    "gzip": 1000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/adapter/Handler": {
+    "gzip": 3400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-sveltekit/adapter/Serve": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-sveltekit/internal/auto": {
+    "gzip": 3600,
+    "unused": 1300
+  }
+}

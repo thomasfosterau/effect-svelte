@@ -8,6 +8,8 @@
     "moduleDetection": "force",
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    // For vite.config.ts, which Node runs as it is.
+    "allowImportingTsExtensions": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
