@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-svelte
 
+## 0.18.2
+
+### Patch Changes
+
+- ccf3b0b: Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+
 ## 0.18.1
 
 No changes in this release.
