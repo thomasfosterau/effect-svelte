@@ -1,5 +1,6 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite-plus";
+import { pureCalls } from "../../scripts/pure-calls.ts";
 
 export default defineConfig({
   /**
@@ -21,6 +22,7 @@ export default defineConfig({
     format: ["esm"],
     platform: "neutral",
     unbundle: true,
+    plugins: [pureCalls()],
     // Declarations come from the TS6 JS compiler (the `typescript` alias): the
     // `tsgo` generator only discovers `@typescript/native-preview` or an
     // unaliased TypeScript 7, neither of which the workspace installs.
