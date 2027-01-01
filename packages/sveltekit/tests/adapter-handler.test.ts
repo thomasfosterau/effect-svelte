@@ -4,6 +4,8 @@ import type { Server, ServerInitOptions } from "@sveltejs/kit";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -13,7 +15,12 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { makeHandler, type SvelteKitHandlerOptions } from "../src/adapter/Handler.js";
+import {
+  makeHandler,
+  makeHandlerWith,
+  type SvelteKitHandlerOptions,
+} from "../src/adapter/Handler.js";
+import { ForeignError } from "./fixtures/foreign-error.js";
 
 /**
  * Fake SvelteKit Server that records init options and echoes request details
@@ -366,6 +373,40 @@ describe("makeHandler", () => {
       );
       expect(body.url).toBe("https://example.com/some/page");
     }),
+  );
+
+  it.effect("keeps the app's origin whatever the request target is", () =>
+    Effect.gen(function* () {
+      const app = yield* makeHandlerWith({
+        server: new FakeServer(),
+        assets: { serveAsset: () => Effect.succeedNone },
+        read: () => new ReadableStream(),
+      });
+      const origin = "https://app.example";
+      const urlFor = Effect.fn("urlFor")(function* (target: string) {
+        const request = HttpServerRequest.fromWeb(new Request(origin)).modify({ url: target });
+        const response = yield* app.pipe(
+          Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+        );
+        const echoed = yield* Effect.tryPromise({
+          try: () => HttpServerResponse.toWeb(response).json(),
+          catch: (cause) => new ForeignError(String(cause)),
+        });
+        const { url } = yield* decodeEchoedRequest(echoed);
+
+        return url;
+      });
+      expect(yield* urlFor("//evil.example/a?/delete")).toBe(`${origin}//evil.example/a?/delete`);
+      expect(yield* urlFor("/\\evil.example/a")).toBe(`${origin}//evil.example/a`);
+      expect(yield* urlFor("http://evil.example/a?x=1")).toBe(`${origin}/a?x=1`);
+      expect(yield* urlFor("http://evil.example")).toBe(`${origin}/`);
+      expect(yield* urlFor("/a?to=http://b.example//c")).toBe(`${origin}/a?to=http://b.example//c`);
+    }).pipe(
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnv({ env: { ORIGIN: "https://app.example" } }),
+      ),
+    ),
   );
 
   it.live("reads the configuration under `envPrefix`", () =>
