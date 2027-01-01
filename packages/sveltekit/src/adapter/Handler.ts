@@ -200,6 +200,16 @@ const originOf = (request: HttpServerRequest.HttpServerRequest, config: HandlerC
 };
 
 /**
+ * The URL of a request on `origin`. The target is appended to the origin, not
+ * resolved against it, and an absolute target's own origin is dropped: a
+ * client writes the target, and `//evil.example/x` resolves to another host.
+ */
+const urlOf = (target: string, origin: string): URL => {
+  const path = target.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, "");
+  return new URL(`${new URL(origin).origin}${path.startsWith("/") ? "" : "/"}${path}`);
+};
+
+/**
  * The client address in an `X-Forwarded-For` value: the entry `xffDepth` hops
  * from the right, or the leftmost one when `xffDepth` is out of range.
  */
@@ -434,7 +444,7 @@ export const makeHandlerWith: <RAssets = never>(
       const requestContext = yield* Effect.context();
 
       const origin = originOf(request, config);
-      const url = new URL(request.url, origin);
+      const url = urlOf(request.url, origin);
 
       // A malformed percent-encoding (`decodeURIComponent` throws) is a 400.
       const decoded = Result.try(() => decodeURIComponent(url.pathname));
