@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-sveltekit
 
+## 0.18.4
+
+### Patch Changes
+
+- c8971e9: The adapter keeps the app's origin whatever the request target is. A path that starts with `//`, such as `//evil.example/account`, was read as a URL on `evil.example`, in spite of `ORIGIN`, so SvelteKit's check for cross-site form posts could pass for a post from that site.
+- @thomasfosterau/effect-svelte@0.18.4
+
 ## 0.18.3
 
 ### Patch Changes
